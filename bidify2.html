@@ -1009,6 +1009,263 @@ function ItemCard({
   }, item.res ? "✓ Riserva" : "✗ Riserva"))));
 }
 
+// ── Versamento della cauzione ─────────────────────────────────────
+// L'utente sceglie come pagare. Il bonifico e operativo: il sistema
+// registra il versamento in attesa e mostra coordinate e causale
+// univoca da riportare. Carta e PayPal restano annunciati ma non
+// attivi: senza un incassatore collegato prometterebbero un
+// pagamento che non avviene.
+const METODI_CAUZIONE = [{
+  k: "bonifico",
+  nome: "Bonifico bancario",
+  nota: "Coordinate e causale subito dopo la conferma",
+  attivo: true
+}, {
+  k: "carta",
+  nome: "Carta di credito",
+  nota: "Non ancora attivo",
+  attivo: false
+}, {
+  k: "paypal",
+  nome: "PayPal",
+  nota: "Non ancora attivo",
+  attivo: false
+}];
+function ModalCauzione({
+  item,
+  importo,
+  onChiudi,
+  onRegistrata
+}) {
+  const [metodo, setMetodo] = useState("bonifico");
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState("");
+  const [esito, setEsito] = useState(null); // { codice_causale, importo }
+  const [banca, setBanca] = useState(null);
+  const [copiato, setCopiato] = useState("");
+
+  // Le coordinate di incasso stanno nel database, non nel codice:
+  // cambiarle non deve richiedere una nuova pubblicazione del sito.
+  useEffect(() => {
+    if (!window.supabase) return;
+    getSB().from("impostazioni").select("intestatario, iban, bic, banca").limit(1).maybeSingle().then(({
+      data
+    }) => {
+      if (data) setBanca(data);
+    });
+  }, []);
+  const conferma = async () => {
+    setErr("");
+    const scelto = METODI_CAUZIONE.find(m => m.k === metodo);
+    if (!scelto?.attivo) {
+      setErr("Questo metodo non è ancora attivo: per ora la cauzione si versa con bonifico.");
+      return;
+    }
+    setBusy(true);
+    try {
+      const {
+        data,
+        error
+      } = await getSB().rpc("registra_cauzione", {
+        p_auction: item.id,
+        p_metodo: metodo
+      });
+      if (error) throw error;
+      const riga = Array.isArray(data) ? data[0] : data;
+      setEsito(riga);
+      onRegistrata && onRegistrata(riga);
+    } catch (e) {
+      setErr(String(e.message || e).replace(/^.*?:\s*/, ""));
+    } finally {
+      setBusy(false);
+    }
+  };
+  const copia = (testo, cosa) => {
+    try {
+      navigator.clipboard.writeText(testo);
+      setCopiato(cosa);
+      setTimeout(() => setCopiato(""), 1800);
+    } catch (e) {/* senza permesso resta la selezione manuale */}
+  };
+  const Riga = ({
+    etichetta,
+    valore,
+    chiave,
+    evidenzia
+  }) => /*#__PURE__*/React.createElement("div", {
+    style: {
+      display: "flex",
+      justifyContent: "space-between",
+      alignItems: "center",
+      gap: ".8rem",
+      padding: ".55rem .75rem",
+      marginBottom: ".4rem",
+      background: evidenzia ? "rgba(200,133,42,.1)" : "var(--cream)",
+      border: "1px solid " + (evidenzia ? "rgba(200,133,42,.45)" : "var(--border)"),
+      borderRadius: "2px"
+    }
+  }, /*#__PURE__*/React.createElement("div", {
+    style: {
+      minWidth: 0
+    }
+  }, /*#__PURE__*/React.createElement("div", {
+    style: {
+      fontSize: ".62rem",
+      letterSpacing: ".07em",
+      textTransform: "uppercase",
+      color: "var(--muted)"
+    }
+  }, etichetta), /*#__PURE__*/React.createElement("div", {
+    style: {
+      fontSize: evidenzia ? ".95rem" : ".82rem",
+      fontFamily: evidenzia ? "monospace" : "inherit",
+      fontWeight: evidenzia ? 700 : 400,
+      wordBreak: "break-all"
+    }
+  }, valore || "—")), valore && /*#__PURE__*/React.createElement("span", {
+    onClick: () => copia(valore, chiave),
+    style: {
+      fontSize: ".7rem",
+      color: "var(--amber)",
+      cursor: "pointer",
+      whiteSpace: "nowrap"
+    }
+  }, copiato === chiave ? "✓ copiato" : "copia"));
+  return /*#__PURE__*/React.createElement("div", {
+    className: "ov",
+    onClick: onChiudi
+  }, /*#__PURE__*/React.createElement("div", {
+    className: "modal",
+    onClick: e => e.stopPropagation(),
+    style: {
+      maxWidth: "560px"
+    }
+  }, /*#__PURE__*/React.createElement("div", {
+    className: "mhdr"
+  }, /*#__PURE__*/React.createElement("h2", null, esito ? "Come completare il versamento" : "Versa la cauzione"), /*#__PURE__*/React.createElement("button", {
+    className: "mcl",
+    onClick: onChiudi
+  }, "✕")), /*#__PURE__*/React.createElement("div", {
+    style: {
+      padding: "1.4rem",
+      maxHeight: "72vh",
+      overflowY: "auto"
+    }
+  }, !esito && /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement("div", {
+    style: {
+      marginBottom: "1rem",
+      fontSize: ".84rem",
+      lineHeight: 1.5
+    }
+  }, "Per partecipare a ", /*#__PURE__*/React.createElement("strong", null, item.title), " serve una cauzione di", " ", /*#__PURE__*/React.createElement("strong", null, "€ ", Number(importo).toLocaleString("it")), ". Ti viene restituita per intero se non risulti aggiudicatario."), /*#__PURE__*/React.createElement("div", {
+    style: {
+      fontSize: ".66rem",
+      letterSpacing: ".1em",
+      textTransform: "uppercase",
+      color: "var(--muted)",
+      marginBottom: ".5rem"
+    }
+  }, "Come preferisci pagare"), METODI_CAUZIONE.map(m => /*#__PURE__*/React.createElement("label", {
+    key: m.k,
+    style: {
+      display: "flex",
+      alignItems: "center",
+      gap: ".7rem",
+      padding: ".7rem .85rem",
+      marginBottom: ".45rem",
+      border: "1px solid " + (metodo === m.k ? "var(--amber)" : "var(--border)"),
+      background: metodo === m.k ? "rgba(200,133,42,.07)" : "transparent",
+      borderRadius: "2px",
+      cursor: m.attivo ? "pointer" : "not-allowed",
+      opacity: m.attivo ? 1 : .5
+    }
+  }, /*#__PURE__*/React.createElement("input", {
+    type: "radio",
+    name: "metodo-cauzione",
+    value: m.k,
+    checked: metodo === m.k,
+    disabled: !m.attivo,
+    onChange: () => setMetodo(m.k)
+  }), /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("div", {
+    style: {
+      fontSize: ".88rem"
+    }
+  }, m.nome), /*#__PURE__*/React.createElement("div", {
+    style: {
+      fontSize: ".72rem",
+      color: "var(--muted)"
+    }
+  }, m.nota)))), /*#__PURE__*/React.createElement("div", {
+    style: {
+      fontSize: ".74rem",
+      color: "var(--muted)",
+      marginTop: ".8rem",
+      lineHeight: 1.45
+    }
+  }, "Dopo il versamento l'amministrazione verifica l'incasso e abilita le tue offerte. Finché la verifica non è conclusa puoi seguire l'asta ma non rilanciare.")), esito && /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement("div", {
+    style: {
+      marginBottom: "1rem",
+      fontSize: ".84rem",
+      lineHeight: 1.5
+    }
+  }, "Versamento registrato. Esegui ora il bonifico con questi dati: la causale è il riferimento con cui riconosciamo il tuo pagamento,", /*#__PURE__*/React.createElement("strong", null, " riportala esattamente"), "."), /*#__PURE__*/React.createElement(Riga, {
+    etichetta: "Causale da riportare",
+    valore: esito.codice_causale,
+    chiave: "causale",
+    evidenzia: true
+  }), /*#__PURE__*/React.createElement(Riga, {
+    etichetta: "Importo",
+    valore: "€ " + Number(esito.importo).toLocaleString("it"),
+    chiave: "importo"
+  }), /*#__PURE__*/React.createElement(Riga, {
+    etichetta: "Intestatario",
+    valore: banca?.intestatario,
+    chiave: "intest"
+  }), /*#__PURE__*/React.createElement(Riga, {
+    etichetta: "IBAN",
+    valore: banca?.iban,
+    chiave: "iban"
+  }), banca?.bic && /*#__PURE__*/React.createElement(Riga, {
+    etichetta: "BIC / SWIFT",
+    valore: banca.bic,
+    chiave: "bic"
+  }), banca?.banca && /*#__PURE__*/React.createElement(Riga, {
+    etichetta: "Banca",
+    valore: banca.banca,
+    chiave: "banca"
+  }), /*#__PURE__*/React.createElement("div", {
+    style: {
+      fontSize: ".74rem",
+      color: "var(--muted)",
+      marginTop: "1rem",
+      lineHeight: 1.45
+    }
+  }, "Appena l'incasso risulta sul conto, l'amministrazione conferma la cauzione e da quel momento puoi offrire. Trovi lo stato aggiornato sulla scheda del lotto.")), err && /*#__PURE__*/React.createElement("div", {
+    style: {
+      marginTop: ".9rem",
+      fontSize: ".78rem",
+      color: "#b3261e"
+    }
+  }, err), /*#__PURE__*/React.createElement("div", {
+    style: {
+      display: "flex",
+      gap: ".7rem",
+      marginTop: "1.4rem"
+    }
+  }, !esito ? /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement("button", {
+    className: "baf",
+    onClick: conferma,
+    disabled: busy
+  }, busy ? "Registrazione…" : "Conferma e prosegui"), /*#__PURE__*/React.createElement("button", {
+    className: "bag",
+    onClick: onChiudi,
+    disabled: busy
+  }, "Annulla")) : /*#__PURE__*/React.createElement("button", {
+    className: "baf",
+    onClick: onChiudi
+  }, "Ho capito")))));
+}
+
 /* ─── DETAIL MODAL ─── */
 function DetailModal({
   item,
@@ -1043,6 +1300,9 @@ function DetailModal({
     ]);
     setOfferte(off || []);
     setNOfferenti(typeof n === "number" ? n : 0);
+    const { data: r } = await getSB().rpc("stato_riserva", { p_auction: item.id });
+    const riga = Array.isArray(r) ? r[0] : r;
+    if (riga) setRiserva({ ha: !!riga.ha_riserva, ok: !!riga.raggiunta, letto: true });
   }, [item.id, liveDB]);
 
   // Realtime: ogni offerta inserita sul lotto aggiorna la scheda aperta
@@ -1087,10 +1347,13 @@ function DetailModal({
     ? (offerteLive.length ? Math.max(...offerteLive.map(o => Number(o.importo))) : (item.basePrice || item.price))
     : (item.bestBid || item.price);
   const nOfferte = offerteLive ? offerteLive.length : item.bids;
-  // La riserva e la soglia minima accettabile: raggiunta anche se pareggiata.
-  const riservaRaggiunta = item.prezzoRiserva == null
-    ? true
-    : Number(bestBid) >= Number(item.prezzoRiserva);
+
+  // La riserva non arriva mai al browser: il server risponde solo
+  // se esiste e se e stata raggiunta. La soglia e il minimo
+  // accettabile, quindi pareggiarla significa raggiungerla.
+  const [riserva, setRiserva] = useState({ ha: false, ok: true, letto: false });
+  const [modalCauzione, setModalCauzione] = useState(false);
+  const riservaRaggiunta = riserva.ok;
   const basePrice = item.basePrice || Math.round(bestBid * 0.6);
   const cauzione = Math.round(basePrice * 10 / 100);
   const totalDaPagare = Math.round(bestBid * (1 + royalty / 100));
@@ -1137,7 +1400,7 @@ function DetailModal({
     }
   };
 
-  const versaCauzione = async () => {
+  const versaCauzione = () => {
     setMsg("");
     if (!user?.id) { setMsg("Accedi per partecipare all'asta."); return; }
     if (!liveDB) { setMsg("Cauzione registrata (modalità dimostrativa)."); return; }
@@ -1146,24 +1409,7 @@ function DetailModal({
       return;
     }
     if (cauzioneOk) { setMsg("Cauzione già confermata: puoi offrire."); return; }
-    setBusy(true);
-    try {
-      const { error } = await getSB().from("deposits").insert({
-        auction_id: item.id,
-        user_id: user.id,
-        importo: cauzione,
-        metodo: "bonifico",
-        status: "attesa",
-        causale: "Cauzione lotto " + (item.title || item.name || item.id)
-      });
-      if (error) throw error;
-      setCauzioneStato("attesa");
-      setMsg("Versamento registrato. Esegui il bonifico indicando la causale; appena l'amministrazione verifica l'incasso potrai offrire.");
-    } catch (e) {
-      setMsg(messaggioErrore(e));
-    } finally {
-      setBusy(false);
-    }
+    setModalCauzione(true);
   };
 
   const doBuyNow = async () => {
@@ -1453,9 +1699,9 @@ function DetailModal({
     }
   }, /*#__PURE__*/React.createElement("span", {
     style: {
-      color: !item.hasRes ? "var(--muted)" : riservaRaggiunta ? "var(--green)" : "var(--red)"
+      color: !riserva.ha ? "var(--muted)" : riservaRaggiunta ? "var(--green)" : "var(--red)"
     }
-  }, !item.hasRes ? "Nessuna riserva" : riservaRaggiunta ? "✓ Raggiunta" : "✗ Non raggiunta")))), showBids && /*#__PURE__*/React.createElement("div", {
+  }, !riserva.letto ? "—" : !riserva.ha ? "Nessuna riserva" : riservaRaggiunta ? "✓ Raggiunta" : "✗ Non raggiunta")))), showBids && /*#__PURE__*/React.createElement("div", {
     style: {
       background: "var(--warm)",
       border: "1px solid var(--border)",
@@ -1657,7 +1903,12 @@ function DetailModal({
       e.stopPropagation();
       setBuyNowModal(true);
     }
-  }, "⚡ Acquista subito"))))))), buyNowModal && /*#__PURE__*/React.createElement("div", {
+  }, "⚡ Acquista subito"))))))), modalCauzione && /*#__PURE__*/React.createElement(ModalCauzione, {
+    item: item,
+    importo: cauzione,
+    onChiudi: () => setModalCauzione(false),
+    onRegistrata: () => { setCauzioneStato("attesa"); }
+  }), buyNowModal && /*#__PURE__*/React.createElement("div", {
     style: {
       position: "fixed",
       inset: 0,
@@ -2686,7 +2937,6 @@ function SellModal({
         condizioni: f.cond,
         tipo_asta: f.auctionType,
         prezzo_base: parseFloat(f.base) || 0,
-        prezzo_riserva: f.reserve ? parseFloat(f.reserve) : null,
         incremento_min: parseFloat(f.step) || 10,
         buy_now: !!f.buyNow,
         buy_now_prezzo: f.buyNow && f.buyNowPrice ? parseFloat(f.buyNowPrice) : null,
@@ -2721,8 +2971,17 @@ function SellModal({
         riga.mista_ora = f.mistaOra || (f.start ? f.start.slice(11, 16) : null);
         riga.sinc_durata_min = parseInt(f.sincDurata) || 2;
       }
-      const { error } = await sbDB.createAuction(riga);
+      const { data: creata, error } = await sbDB.createAuction(riga);
       if (error) throw error;
+
+      // La riserva non e una colonna pubblica: si imposta a parte,
+      // finche il lotto e in bozza puo farlo il venditore stesso.
+      if (f.reserve && creata?.id) {
+        const { error: eRis } = await getSB().rpc("imposta_riserva", {
+          p_auction: creata.id, p_valore: parseFloat(f.reserve)
+        });
+        if (eRis) throw new Error("Riserva: " + String(eRis.message).replace(/^.*?:\s*/, ""));
+      }
       setStep(4);
     } catch (e) {
       setErrPub("Pubblicazione fallita: " + (e.message || e));
@@ -6798,7 +7057,7 @@ const astaDaDB = a => ({
   categoria: a.categoria || "Altro",
   condizioni: a.condizioni || "Ottimo",
   prezzoBase: a.prezzo_base,
-  prezzoRiserva: a.prezzo_riserva,
+  prezzoRiserva: null,   // letto da riserva_gestore all'apertura della scheda
   incrementoMin: a.incremento_min ?? 10,
   dataInizio: a.data_inizio ? new Date(a.data_inizio).toISOString().slice(0, 16) : "",
   dataFine: a.data_fine ? new Date(a.data_fine).toISOString().slice(0, 16) : "",
@@ -6846,11 +7105,15 @@ function ItemsTab() {
   };
   const [editAsta, setEditAsta] = React.useState(null); // asta in modifica
   const [editF, setEditF] = React.useState({});
-  const openEdit = a => {
+  const openEdit = async a => {
     setEditAsta(a);
-    setEditF({
-      ...a
-    });
+    setEditF({ ...a });
+    // L'importo della riserva non sta nella lista: e protetto e
+    // si chiede al server, che lo concede solo ad admin e venditore.
+    if (window.supabase && a.id && String(a.id).length > 20) {
+      const { data, error } = await getSB().rpc("riserva_gestore", { p_auction: a.id });
+      if (!error) setEditF(p => ({ ...p, prezzoRiserva: data == null ? "" : Number(data) }));
+    }
   };
   const openGaraPubblica = a => {
     const garaData = encodeURIComponent(JSON.stringify({
@@ -6885,7 +7148,6 @@ function ItemsTab() {
       categoria: editF.categoria,
       condizioni: editF.condizioni,
       prezzo_base: base,
-      prezzo_riserva: ris,
       incremento_min: parseFloat(editF.incrementoMin) || 10,
       status: editF.statusDB || "bozza",
       tipo_asta: editF.auctionType,
@@ -6908,6 +7170,12 @@ function ItemsTab() {
     const { data, error } = await getSB().from("auctions")
       .update(patch).eq("id", editF.id).select().single();
     if (error) { setErroreDB("Salvataggio: " + error.message); return; }
+
+    // La riserva si scrive solo tramite la funzione protetta
+    const { error: eRis } = await getSB().rpc("imposta_riserva", {
+      p_auction: editF.id, p_valore: ris
+    });
+    if (eRis) { setErroreDB("Riserva: " + String(eRis.message).replace(/^.*?:\s*/, "")); return; }
     setAste(prev => prev.map(a => a.id === editF.id ? astaDaDB(data) : a));
     setEditAsta(null);
   };
@@ -7538,6 +7806,30 @@ function AdminPanel({
   setRegisteredUsers
 }) {
   const [tab, setTab] = useState("items");
+
+  // Conteggi veri: prima erano numeri inventati, e un cruscotto
+  // che mente e peggio di un cruscotto assente.
+  const [stats, setStats] = React.useState(null);
+  React.useEffect(() => {
+    if (!window.supabase) return;
+    const oggi = new Date(); oggi.setHours(0, 0, 0, 0);
+    Promise.all([
+      getSB().from("auctions").select("id", { count: "exact", head: true }).in("status", ["attiva", "approvata"]),
+      getSB().from("auctions").select("id", { count: "exact", head: true }).in("status", ["bozza", "in_revisione"]),
+      getSB().from("bids").select("id", { count: "exact", head: true }).gte("created_at", oggi.toISOString()),
+      getSB().from("deposits").select("id", { count: "exact", head: true }).eq("status", "attesa"),
+      getSB().from("profiles").select("id", { count: "exact", head: true })
+    ]).then(([att, rev, off, cau, isc]) => {
+      setStats({
+        attive: att.count ?? 0,
+        daApprovare: rev.count ?? 0,
+        offerteOggi: off.count ?? 0,
+        cauzioniDaVerificare: cau.count ?? 0,
+        iscritti: isc.count ?? 0
+      });
+    });
+  }, []);
+
   const [royMobile, setRoyMobile] = useState(ROYALTY_MOBILE);
   const [fasce, setFasce] = useState(FASCE_IMMOBILE.map(f => ({
     ...f
@@ -7718,6 +8010,39 @@ function AdminPanel({
     ...p,
     [k]: v
   }));
+
+  // Le coordinate di incasso vivono nel database: sono quelle che
+  // il sito mostra a chi deve versare la cauzione.
+  const [bancaStato, setBancaStato] = React.useState("");
+  React.useEffect(() => {
+    if (!window.supabase) return;
+    getSB().from("impostazioni")
+      .select("intestatario, iban, bic, banca, prefisso_causale").limit(1).maybeSingle()
+      .then(({ data }) => {
+        if (data) setBanca(p => ({
+          ...p,
+          intestatario: data.intestatario || p.intestatario,
+          iban: data.iban || p.iban,
+          bic: data.bic || p.bic,
+          banca: data.banca || p.banca
+        }));
+      });
+  }, []);
+
+  const salvaBanca = async () => {
+    setBancaStato("");
+    if (!window.supabase) { setBancaStato("Supabase non raggiungibile."); return; }
+    const { error } = await getSB().from("impostazioni").upsert({
+      id: true,
+      intestatario: banca.intestatario,
+      iban: banca.iban,
+      bic: banca.bic,
+      banca: banca.banca,
+      updated_at: new Date().toISOString()
+    }, { onConflict: "id" });
+    setBancaStato(error ? "Salvataggio non riuscito: " + error.message : "Coordinate salvate.");
+    setTimeout(() => setBancaStato(""), 4000);
+  };
   return /*#__PURE__*/React.createElement("div", {
     className: "adm"
   }, docViewer && /*#__PURE__*/React.createElement("div", {
@@ -7835,7 +8160,10 @@ function AdminPanel({
     className: "admcont"
   }, /*#__PURE__*/React.createElement("div", {
     className: "admstats"
-  }, [["Aste Attive", "24"], ["In Scadenza", "6"], ["Approvazione", "3"], ["Offerte Oggi", "142"]].map(([l, n]) => /*#__PURE__*/React.createElement("div", {
+  }, [["Aste attive", stats ? String(stats.attive) : "…"],
+      ["Da approvare", stats ? String(stats.daApprovare) : "…"],
+      ["Cauzioni da verificare", stats ? String(stats.cauzioniDaVerificare) : "…"],
+      ["Offerte oggi", stats ? String(stats.offerteOggi) : "…"]].map(([l, n]) => /*#__PURE__*/React.createElement("div", {
     key: l,
     className: "asc"
   }, /*#__PURE__*/React.createElement("div", {
@@ -9219,7 +9547,14 @@ function AdminPanel({
       className: "afi",
       value: banca.causaleComm,
       onChange: e => updBanca("causaleComm", e.target.value)
-    }))))
+    }), /*#__PURE__*/React.createElement("div", {
+      style: { display: "flex", alignItems: "center", gap: ".8rem", marginTop: "1rem", gridColumn: "1/-1" }
+    }, /*#__PURE__*/React.createElement("button", {
+      className: "baf",
+      onClick: salvaBanca
+    }, "\uD83D\uDCBE Salva coordinate"), bancaStato ? /*#__PURE__*/React.createElement("span", {
+      style: { fontSize: ".76rem", color: /non riuscit/i.test(bancaStato) ? "#e05c4e" : "#3aaa78" }
+    }, bancaStato) : null))))
   }, {
     key: "flusso",
     icon: "⚙️",
@@ -10303,6 +10638,26 @@ function App() {
   const [showSell, setShowSell] = useState(false);
   const [showProfile, setShowProfile] = useState(false);
 
+  // Numeri della home: veri o niente. Mostrare cifre gonfiate a chi
+  // deve versare una cauzione e una dichiarazione falsa, non vetrina.
+  const [numeri, setNumeri] = useState(null);
+  useEffect(() => {
+    if (!window.supabase) return;
+    const inizioMese = new Date();
+    inizioMese.setDate(1); inizioMese.setHours(0, 0, 0, 0);
+    Promise.all([
+      getSB().from("auctions").select("id", { count: "exact", head: true }).in("status", ["attiva", "approvata"]),
+      getSB().from("profiles").select("id", { count: "exact", head: true }),
+      getSB().from("auctions").select("prezzo_aggiudicazione")
+        .eq("status", "aggiudicata").gte("data_aggiudicazione", inizioMese.toISOString())
+    ]).then(([a, p, v]) => {
+      const volume = (v.data || []).reduce((s, r) => s + (Number(r.prezzo_aggiudicazione) || 0), 0);
+      setNumeri({ attive: a.count ?? 0, iscritti: p.count ?? 0, volume });
+    }).catch(() => {});
+  }, []);
+
+  const formatta = n => n >= 1000 ? (n / 1000).toFixed(1).replace(".0", "") + "K" : String(n);
+
   // Auth listener Supabase
   useEffect(() => {
     if (!window.supabase) return;
@@ -10366,9 +10721,7 @@ function App() {
           basePrice: a.prezzo_base,
           bestBid: a.prezzo_base,
           bids: 0,
-          hasRes: a.prezzo_riserva != null,
-          prezzoRiserva: a.prezzo_riserva != null ? Number(a.prezzo_riserva) : null,
-          res: !!a.prezzo_riserva,
+          res: false,
           mistaOra: a.mista_ora,
           auctionType: a.tipo_asta,
           secondsLeft: a.sinc_durata_min * 60,
@@ -10729,21 +11082,17 @@ function App() {
     className: "sg"
   }, /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("div", {
     className: "sn"
-  }, "247"), /*#__PURE__*/React.createElement("div", {
+  }, numeri ? formatta(numeri.attive) : "—"), /*#__PURE__*/React.createElement("div", {
     className: "sl"
   }, "Aste attive")), /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("div", {
     className: "sn"
-  }, "1.4K"), /*#__PURE__*/React.createElement("div", {
+  }, numeri ? formatta(numeri.iscritti) : "—"), /*#__PURE__*/React.createElement("div", {
     className: "sl"
-  }, "Utenti online")), /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("div", {
+  }, "Iscritti")), /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("div", {
     className: "sn"
-  }, "€ 82K"), /*#__PURE__*/React.createElement("div", {
+  }, numeri ? "€ " + formatta(Math.round(numeri.volume)) : "—"), /*#__PURE__*/React.createElement("div", {
     className: "sl"
-  }, "Volume mensile")), /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("div", {
-    className: "sn"
-  }, "4.9★"), /*#__PURE__*/React.createElement("div", {
-    className: "sl"
-  }, "Media venditori"))), /*#__PURE__*/React.createElement("hr", {
+  }, "Aggiudicato nel mese"))), /*#__PURE__*/React.createElement("hr", {
     className: "sdiv"
   }), /*#__PURE__*/React.createElement("div", {
     className: "cdtitle"
