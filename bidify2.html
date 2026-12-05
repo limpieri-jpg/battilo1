@@ -6438,6 +6438,30 @@ function SchedaGara({
     return () => { vivo = false; canali.forEach(c => getSB().removeChannel(c)); };
   }, [asta.id, garaLive, isOperatore, ricaricaGara]);
 
+  // Chat: i messaggi vivono nel database, non piu solo nel browser
+  const [chat, setChat] = React.useState([]);
+  const [utenteId, setUtenteId] = React.useState(null);
+  React.useEffect(() => {
+    if (!window.supabase) return;
+    getSB().auth.getUser().then(({ data }) => setUtenteId(data?.user?.id || null));
+  }, []);
+  const mappaChat = righe => (righe || []).map(m => ({
+    id: m.id,
+    tipo: m.tipo === "pubblico" ? "operatore" : m.tipo === "privato_op" ? "operatore-privato" : "utente",
+    testo: m.testo,
+    ora: new Date(m.quando).toLocaleTimeString("it", { hour: "2-digit", minute: "2-digit" }),
+    dest: m.tipo === "pubblico" ? "tutti" : m.destinatario_id,
+    userId: m.mittente_id,
+    userName: m.mittente,
+    mio: m.mio
+  }));
+  const ricaricaChat = React.useCallback(async () => {
+    if (!garaLive) return;
+    const { data, error } = await getSB().rpc("messaggi_gara", { p_auction: asta.id });
+    if (!error) setChat(mappaChat(data));
+  }, [asta.id, garaLive]);
+  React.useEffect(() => { ricaricaChat(); }, [ricaricaChat]);
+
   // Rete di sicurezza, separata dai canali: se il socket cade o un
   // evento si perde la pagina si riallinea da sola. Durante la gara il
   // ripasso e fitto, perche negli ultimi secondi un dato vecchio pesa;
@@ -6538,29 +6562,7 @@ function SchedaGara({
   const [selectedPart, setSelectedPart] = React.useState(null);
   const [offertaErr, setOffertaErr] = React.useState("");
 
-  // Chat: i messaggi vivono nel database, non piu solo nel browser
-  const [chat, setChat] = React.useState([]);
-  const [utenteId, setUtenteId] = React.useState(null);
-  React.useEffect(() => {
-    if (!window.supabase) return;
-    getSB().auth.getUser().then(({ data }) => setUtenteId(data?.user?.id || null));
-  }, []);
-  const mappaChat = righe => (righe || []).map(m => ({
-    id: m.id,
-    tipo: m.tipo === "pubblico" ? "operatore" : m.tipo === "privato_op" ? "operatore-privato" : "utente",
-    testo: m.testo,
-    ora: new Date(m.quando).toLocaleTimeString("it", { hour: "2-digit", minute: "2-digit" }),
-    dest: m.tipo === "pubblico" ? "tutti" : m.destinatario_id,
-    userId: m.mittente_id,
-    userName: m.mittente,
-    mio: m.mio
-  }));
-  const ricaricaChat = React.useCallback(async () => {
-    if (!garaLive) return;
-    const { data, error } = await getSB().rpc("messaggi_gara", { p_auction: asta.id });
-    if (!error) setChat(mappaChat(data));
-  }, [asta.id, garaLive]);
-  React.useEffect(() => { ricaricaChat(); }, [ricaricaChat]);
+
   const [msgOp, setMsgOp] = React.useState("");
   const [chatDest, setChatDest] = React.useState("tutti");
   const [chatPriv, setChatPriv] = React.useState(null); // userId selezionato
