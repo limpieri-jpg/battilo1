@@ -1289,6 +1289,7 @@ function DetailModal({
   const [msg, setMsg] = useState("");
   const [busy, setBusy] = useState(false);
   const [statoAsta, setStatoAsta] = useState(item.statusDB || null);
+  const [fineAsta, setFineAsta] = useState(item.dataFine || null);
 
   const liveDB = !!window.supabase && !!item.id && String(item.id).length > 20;
 
@@ -1315,7 +1316,13 @@ function DetailModal({
           () => ricaricaOfferte())
       .on("postgres_changes",
           { event: "UPDATE", schema: "public", table: "auctions", filter: "id=eq." + item.id },
-          payload => { if (payload.new?.status) setStatoAsta(payload.new.status); })
+          payload => {
+            // Stato, scadenza e qualunque altra variazione del lotto
+            // devono comparire subito a chi ha la scheda aperta.
+            if (payload.new?.status) setStatoAsta(payload.new.status);
+            if (payload.new && "data_fine" in payload.new) setFineAsta(payload.new.data_fine || null);
+            ricaricaOfferte();
+          })
       .subscribe();
     return () => { getSB().removeChannel(canale); };
   }, [item.id, liveDB, ricaricaOfferte]);
@@ -1688,7 +1695,7 @@ function DetailModal({
       color: "var(--amber)",
       fontStyle: "italic"
     }
-  }, auctionType === "mista" ? (item.mistaData ? new Date(item.mistaData).toLocaleDateString("it") + (item.mistaOra ? " alle " + String(item.mistaOra).slice(0, 5) : "") : "Data da definire") + (item.mistaSede ? " — " + item.mistaSede : "") : "Valutazione offerte entro 48h"))), /*#__PURE__*/React.createElement("div", {
+  }, auctionType === "mista" ? (item.mistaData ? new Date(item.mistaData).toLocaleDateString("it") + (item.mistaOra ? " alle " + String(item.mistaOra).slice(0, 5) : "") : "Data da definire") + (item.mistaSede ? " — " + item.mistaSede : "") : (fineAsta ? "Chiude il " + new Date(fineAsta).toLocaleDateString("it") + " alle " + new Date(fineAsta).toLocaleTimeString("it", { hour: "2-digit", minute: "2-digit" }) : "Chiusura da definire")))), /*#__PURE__*/React.createElement("div", {
     className: "br"
   }, /*#__PURE__*/React.createElement("span", {
     className: "bk"
@@ -6250,6 +6257,12 @@ function SchedaGara({
           () => ricaricaGara())
       .on("postgres_changes",
           { event: "*", schema: "public", table: "auction_participants", filter: "auction_id=eq." + asta.id },
+          () => ricaricaGara())
+      .on("postgres_changes",
+          { event: "*", schema: "public", table: "deposits", filter: "auction_id=eq." + asta.id },
+          () => ricaricaGara())
+      .on("postgres_changes",
+          { event: "UPDATE", schema: "public", table: "auctions", filter: "id=eq." + asta.id },
           () => ricaricaGara())
       .subscribe();
     return () => { getSB().removeChannel(canale); };
@@ -10869,6 +10882,8 @@ function App() {
           res: perAsta[a.id] ? !!perAsta[a.id].raggiunta : false,
           mistaOra: a.mista_ora,
           auctionType: a.tipo_asta,
+          statusDB: a.status,
+          dataFine: a.data_fine,
           secondsLeft: a.sinc_durata_min * 60,
           imgs: a.foto_urls?.length ? a.foto_urls : [ITEMS[0].img],
           img: a.foto_urls?.[0] || ITEMS[0].img,
