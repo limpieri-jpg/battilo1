@@ -6161,6 +6161,125 @@ function BancoRicerca({
   }, "Nessuna password viene comunicata: l'interessato entrerà con \"Password dimenticata\".")));
 }
 
+// Riquadro della chat per chi segue la gara da casa: legge le
+// risposte dell'operatore e puo scrivergli. Compare solo a chi ha
+// fatto accesso: senza un'identita non si puo rispondere a nessuno.
+function ChatUtente({
+  messaggi,
+  onInvia
+}) {
+  const [testo, setTesto] = React.useState("");
+  const [busy, setBusy] = React.useState(false);
+  const [err, setErr] = React.useState("");
+  const fondo = React.useRef(null);
+  React.useEffect(() => {
+    if (fondo.current) fondo.current.scrollTop = fondo.current.scrollHeight;
+  }, [messaggi.length]);
+  const manda = async () => {
+    const t = testo.trim();
+    if (!t || busy) return;
+    setBusy(true);
+    setErr("");
+    const e = await onInvia(t);
+    setBusy(false);
+    if (e) {
+      setErr(e);
+      return;
+    }
+    setTesto("");
+  };
+  return /*#__PURE__*/React.createElement("div", {
+    style: {
+      background: "rgba(253,250,246,.03)",
+      border: "1px solid rgba(253,250,246,.08)",
+      borderRadius: "3px",
+      overflow: "hidden",
+      marginTop: ".8rem"
+    }
+  }, /*#__PURE__*/React.createElement("div", {
+    style: {
+      padding: ".7rem 1rem",
+      borderBottom: "1px solid rgba(253,250,246,.08)",
+      fontSize: ".65rem",
+      letterSpacing: ".1em",
+      textTransform: "uppercase",
+      color: "rgba(253,250,246,.35)"
+    }
+  }, "✉ Scrivi all'operatore"), /*#__PURE__*/React.createElement("div", {
+    ref: fondo,
+    style: {
+      padding: messaggi.length ? ".5rem 0" : 0,
+      maxHeight: "150px",
+      overflowY: "auto"
+    }
+  }, messaggi.map(m => /*#__PURE__*/React.createElement("div", {
+    key: m.id,
+    style: {
+      padding: ".4rem 1rem",
+      display: "flex",
+      justifyContent: m.mio ? "flex-end" : "flex-start"
+    }
+  }, /*#__PURE__*/React.createElement("div", {
+    style: {
+      maxWidth: "80%",
+      background: m.mio ? "rgba(200,133,42,.14)" : "rgba(253,250,246,.05)",
+      border: "1px solid " + (m.mio ? "rgba(200,133,42,.25)" : "rgba(253,250,246,.08)"),
+      borderRadius: "4px",
+      padding: ".4rem .6rem"
+    }
+  }, /*#__PURE__*/React.createElement("div", {
+    style: {
+      fontSize: ".74rem",
+      color: "rgba(253,250,246,.75)",
+      lineHeight: 1.5
+    }
+  }, m.testo), /*#__PURE__*/React.createElement("div", {
+    style: {
+      fontSize: ".6rem",
+      color: "rgba(253,250,246,.28)",
+      marginTop: ".15rem"
+    }
+  }, m.ora, " · ", m.mio ? "tu" : "Operatore"))))), /*#__PURE__*/React.createElement("div", {
+    style: {
+      display: "flex",
+      gap: ".4rem",
+      padding: ".6rem 1rem",
+      borderTop: messaggi.length ? "1px solid rgba(253,250,246,.06)" : "none"
+    }
+  }, /*#__PURE__*/React.createElement("input", {
+    value: testo,
+    maxLength: 500,
+    onChange: e => setTesto(e.target.value),
+    onKeyDown: e => {
+      if (e.key === "Enter") manda();
+    },
+    placeholder: "Una domanda all'operatore di gara…",
+    style: {
+      flex: 1,
+      background: "rgba(253,250,246,.04)",
+      border: "1px solid rgba(253,250,246,.12)",
+      borderRadius: "2px",
+      color: "rgba(253,250,246,.85)",
+      padding: ".4rem .6rem",
+      fontSize: ".76rem"
+    }
+  }), /*#__PURE__*/React.createElement("button", {
+    className: "baf",
+    disabled: busy || !testo.trim(),
+    style: {
+      fontSize: ".72rem",
+      padding: ".35rem .8rem"
+    },
+    onClick: manda
+  }, busy ? "…" : "Invia")), err && /*#__PURE__*/React.createElement("div", {
+    style: {
+      padding: "0 1rem .6rem",
+      fontSize: ".72rem",
+      color: "#d66a6a"
+    }
+  }, "⚠ ", err));
+}
+
 function SchedaGara({
   asta
 }) {
@@ -6325,9 +6444,25 @@ function SchedaGara({
   // a gara ferma basta molto meno.
   React.useEffect(() => {
     if (!garaLive) return;
-    const id = setInterval(() => ricaricaGara(), cd.running ? 2000 : 10000);
+    const id = setInterval(() => { ricaricaGara(); ricaricaChat(); }, cd.running ? 2000 : 10000);
     return () => clearInterval(id);
-  }, [garaLive, cd.running, ricaricaGara]);
+  }, [garaLive, cd.running, ricaricaGara, ricaricaChat]);
+
+  // Chat in diretta, su un canale suo
+  React.useEffect(() => {
+    if (!garaLive) return;
+    let vivo = true;
+    let ch = null;
+    getSB().auth.getSession().then(() => {
+      if (!vivo) return;
+      ch = getSB().channel("gara-chat-" + asta.id)
+        .on("postgres_changes",
+            { event: "*", schema: "public", table: "gara_messages", filter: "auction_id=eq." + asta.id },
+            () => ricaricaChat())
+        .subscribe();
+    });
+    return () => { vivo = false; if (ch) getSB().removeChannel(ch); };
+  }, [asta.id, garaLive, ricaricaChat]);
 
   const avviaGara = async () => {
     if (!liveTimer) { cdLocale.start(); return; }
@@ -6403,8 +6538,29 @@ function SchedaGara({
   const [selectedPart, setSelectedPart] = React.useState(null);
   const [offertaErr, setOffertaErr] = React.useState("");
 
-  // Chat
-  const [chat, setChat] = React.useState(DEMO_CHAT);
+  // Chat: i messaggi vivono nel database, non piu solo nel browser
+  const [chat, setChat] = React.useState([]);
+  const [utenteId, setUtenteId] = React.useState(null);
+  React.useEffect(() => {
+    if (!window.supabase) return;
+    getSB().auth.getUser().then(({ data }) => setUtenteId(data?.user?.id || null));
+  }, []);
+  const mappaChat = righe => (righe || []).map(m => ({
+    id: m.id,
+    tipo: m.tipo === "pubblico" ? "operatore" : m.tipo === "privato_op" ? "operatore-privato" : "utente",
+    testo: m.testo,
+    ora: new Date(m.quando).toLocaleTimeString("it", { hour: "2-digit", minute: "2-digit" }),
+    dest: m.tipo === "pubblico" ? "tutti" : m.destinatario_id,
+    userId: m.mittente_id,
+    userName: m.mittente,
+    mio: m.mio
+  }));
+  const ricaricaChat = React.useCallback(async () => {
+    if (!garaLive) return;
+    const { data, error } = await getSB().rpc("messaggi_gara", { p_auction: asta.id });
+    if (!error) setChat(mappaChat(data));
+  }, [asta.id, garaLive]);
+  React.useEffect(() => { ricaricaChat(); }, [ricaricaChat]);
   const [msgOp, setMsgOp] = React.useState("");
   const [chatDest, setChatDest] = React.useState("tutti");
   const [chatPriv, setChatPriv] = React.useState(null); // userId selezionato
@@ -6413,33 +6569,39 @@ function SchedaGara({
   React.useEffect(() => {
     if (chatRef.current) chatRef.current.scrollTop = chatRef.current.scrollHeight;
   }, [chat]);
-  const inviaMessaggio = () => {
+  const inviaMessaggio = async () => {
     if (!msgOp.trim()) return;
-    setChat(p => [...p, {
-      id: Date.now(),
-      tipo: "operatore",
-      testo: msgOp,
-      ora: new Date().toLocaleTimeString("it", {
-        hour: "2-digit",
-        minute: "2-digit"
-      }),
-      dest: chatDest
-    }]);
+    if (chatDest === "privato" && !chatPriv) {
+      setCaricaErr("Scegli prima a chi mandare il messaggio privato.");
+      return;
+    }
+    const { error } = await getSB().rpc("invia_messaggio", {
+      p_auction: asta.id,
+      p_testo: msgOp,
+      p_destinatario: chatDest === "privato" ? chatPriv : null
+    });
+    if (error) { setCaricaErr("Chat: " + error.message); return; }
     setMsgOp("");
+    ricaricaChat();
   };
-  const inviaPrivato = userId => {
+  const inviaPrivato = async userId => {
     if (!msgPriv.trim()) return;
-    setChat(p => [...p, {
-      id: Date.now(),
-      tipo: "operatore-privato",
-      testo: msgPriv,
-      ora: new Date().toLocaleTimeString("it", {
-        hour: "2-digit",
-        minute: "2-digit"
-      }),
-      dest: userId
-    }]);
+    const { error } = await getSB().rpc("invia_messaggio", {
+      p_auction: asta.id, p_testo: msgPriv, p_destinatario: userId
+    });
+    if (error) { setCaricaErr("Chat: " + error.message); return; }
     setMsgPriv("");
+    ricaricaChat();
+  };
+  // L'utente da casa scrive all'operatore: nessun destinatario da
+  // scegliere, il messaggio arriva al banco.
+  const inviaDaUtente = async testo => {
+    const { error } = await getSB().rpc("invia_messaggio", {
+      p_auction: asta.id, p_testo: testo, p_destinatario: null
+    });
+    if (error) return error.message;
+    ricaricaChat();
+    return null;
   };
   const rispondiUtente = msg => {
     setChatPriv(msg.userId);
@@ -6951,7 +7113,10 @@ function SchedaGara({
       color: "rgba(253,250,246,.25)",
       marginTop: ".15rem"
     }
-  }, m.ora, " · Operatore")))))), isOperatore && /*#__PURE__*/React.createElement("div", {
+  }, m.ora, " · Operatore")))))), !isOperatore && utenteId && /*#__PURE__*/React.createElement(ChatUtente, {
+    messaggi: chat.filter(m => m.tipo === "operatore-privato" || m.tipo === "utente"),
+    onInvia: inviaDaUtente
+  }), isOperatore && /*#__PURE__*/React.createElement("div", {
     style: {
       width: "380px",
       borderLeft: "1px solid rgba(200,133,42,.2)",
