@@ -5158,6 +5158,242 @@ const cauzioneDaDB = d => ({
   note: d.note_admin || ""
 });
 
+// Il lavoro dei giorni prima della gara: arrivano i bonifici, si
+// controllano gli accrediti, si abilita chi e a posto. Senza dover
+// aprire la scheda di gara.
+function AbilitazioniLotto() {
+  const [aste, setAste] = React.useState([]);
+  const [astaId, setAstaId] = React.useState("");
+  const [righe, setRighe] = React.useState([]);
+  const [caric, setCaric] = React.useState(false);
+  const [err, setErr] = React.useState("");
+  React.useEffect(() => {
+    getSB().from("auctions").select("id, titolo, prezzo_base, status").in("status", ["attiva", "approvata"]).order("created_at", {
+      ascending: false
+    }).then(({
+      data,
+      error
+    }) => {
+      if (error) setErr(error.message);else setAste(data || []);
+    });
+  }, []);
+  const carica = React.useCallback(async id => {
+    if (!id) {
+      setRighe([]);
+      return;
+    }
+    setCaric(true);
+    setErr("");
+    const {
+      data,
+      error
+    } = await getSB().rpc("abilitati_asta", {
+      p_auction: id
+    });
+    setCaric(false);
+    if (error) {
+      setErr(error.message);
+      return;
+    }
+    setRighe(data || []);
+  }, []);
+  React.useEffect(() => {
+    carica(astaId);
+  }, [astaId, carica]);
+  const eur = n => "€ " + Number(n || 0).toLocaleString("it", {
+    maximumFractionDigits: 2
+  });
+  const abilita = async (r, acceso) => {
+    let nota = null;
+    const manca = Number(r.cauzione_manca || 0);
+    if (acceso && manca > 0) {
+      nota = window.prompt(r.nome + " ha versato " + eur(r.importo_cauzione) + " su " + eur(r.cauzione_richiesta) + " richiesti: mancano " + eur(manca) + ".\n\nAbiliti lo stesso? Scrivi il motivo (resta agli atti).", "Accrediti verificati sul conto");
+      if (nota === null) return;
+    } else if (!acceso && !window.confirm("Togliere l'abilitazione a " + r.nome + "?")) return;
+    const {
+      error
+    } = await getSB().rpc("abilita_partecipante", {
+      p_auction: astaId,
+      p_user: r.user_id,
+      p_abilita: acceso,
+      p_nota: nota
+    });
+    if (error) {
+      setErr(String(error.message).replace(/^.*?:\s*/, ""));
+      return;
+    }
+    carica(astaId);
+  };
+  const versa = async r => {
+    const imp = window.prompt("Importo ricevuto da " + r.nome + " (€):", String(Number(r.cauzione_manca || 0) || ""));
+    if (imp === null) return;
+    const met = window.prompt("Metodo: bonifico, assegno, contanti, carta o paypal", "bonifico");
+    if (met === null) return;
+    const rif = window.prompt("Estremi (CRO del bonifico, n. assegno) — restano agli atti:");
+    if (rif === null) return;
+    const {
+      error
+    } = await getSB().rpc("registra_cauzione_banco", {
+      p_auction: astaId,
+      p_user: r.user_id,
+      p_importo: parseFloat(imp),
+      p_metodo: (met || "bonifico").trim().toLowerCase(),
+      p_riferimento: rif || null
+    });
+    if (error) {
+      setErr(String(error.message).replace(/^.*?:\s*/, ""));
+      return;
+    }
+    carica(astaId);
+  };
+  const cella = {
+    padding: ".5rem .6rem",
+    fontSize: ".78rem",
+    borderBottom: "1px solid rgba(253,250,246,.07)"
+  };
+  return /*#__PURE__*/React.createElement("div", {
+    style: {
+      marginBottom: "1.6rem",
+      padding: "1rem",
+      background: "rgba(253,250,246,.03)",
+      border: "1px solid rgba(253,250,246,.1)",
+      borderRadius: "3px"
+    }
+  }, /*#__PURE__*/React.createElement("div", {
+    style: {
+      fontFamily: "Georgia,serif",
+      fontSize: "1rem",
+      marginBottom: ".2rem"
+    }
+  }, "Abilitazioni per lotto"), /*#__PURE__*/React.createElement("div", {
+    style: {
+      fontSize: ".72rem",
+      color: "rgba(253,250,246,.4)",
+      marginBottom: ".8rem",
+      lineHeight: 1.5
+    }
+  }, "Le cauzioni dello stesso iscritto si sommano. L'abilitazione a offrire la dai tu, dopo aver controllato gli accrediti: il programma non la concede da solo."), /*#__PURE__*/React.createElement("select", {
+    value: astaId,
+    onChange: e => setAstaId(e.target.value),
+    style: {
+      width: "100%",
+      maxWidth: "440px",
+      background: "rgba(253,250,246,.08)",
+      border: "1px solid rgba(253,250,246,.15)",
+      color: "#FDFAF6",
+      padding: ".5rem .7rem",
+      borderRadius: "2px",
+      fontSize: ".8rem",
+      outline: "none",
+      marginBottom: ".8rem"
+    }
+  }, /*#__PURE__*/React.createElement("option", {
+    value: ""
+  }, "— Scegli il lotto —"), aste.map(a => /*#__PURE__*/React.createElement("option", {
+    key: a.id,
+    value: a.id
+  }, a.titolo, " (", eur(a.prezzo_base), ")"))), err && /*#__PURE__*/React.createElement("div", {
+    style: {
+      color: "#e05c4e",
+      fontSize: ".75rem",
+      marginBottom: ".5rem"
+    }
+  }, err), caric && /*#__PURE__*/React.createElement("div", {
+    style: {
+      fontSize: ".75rem",
+      color: "rgba(253,250,246,.4)"
+    }
+  }, "Carico…"), !caric && astaId && righe.length === 0 && /*#__PURE__*/React.createElement("div", {
+    style: {
+      fontSize: ".75rem",
+      color: "rgba(253,250,246,.4)"
+    }
+  }, "Nessun iscritto a questo lotto."), righe.length > 0 && /*#__PURE__*/React.createElement("table", {
+    style: {
+      width: "100%",
+      borderCollapse: "collapse"
+    }
+  }, /*#__PURE__*/React.createElement("thead", null, /*#__PURE__*/React.createElement("tr", {
+    style: {
+      fontSize: ".66rem",
+      color: "rgba(253,250,246,.35)",
+      textAlign: "left",
+      letterSpacing: ".06em"
+    }
+  }, /*#__PURE__*/React.createElement("th", {
+    style: cella
+  }, "ISCRITTO"), /*#__PURE__*/React.createElement("th", {
+    style: cella
+  }, "CAUZIONE"), /*#__PURE__*/React.createElement("th", {
+    style: cella
+  }, "STATO"), /*#__PURE__*/React.createElement("th", {
+    style: {
+      ...cella,
+      textAlign: "right"
+    }
+  }, "AZIONI"))), /*#__PURE__*/React.createElement("tbody", null, righe.map(r => {
+    const manca = Number(r.cauzione_manca || 0);
+    return /*#__PURE__*/React.createElement("tr", {
+      key: r.user_id
+    }, /*#__PURE__*/React.createElement("td", {
+      style: cella
+    }, /*#__PURE__*/React.createElement("div", null, r.nome), /*#__PURE__*/React.createElement("div", {
+      style: {
+        fontSize: ".65rem",
+        fontFamily: "monospace",
+        color: "rgba(253,250,246,.3)"
+      }
+    }, r.codice)), /*#__PURE__*/React.createElement("td", {
+      style: {
+        ...cella,
+        color: manca > 0 ? "#e05c4e" : "#3aaa78"
+      }
+    }, Number(r.cauzione_richiesta) === 0 ? "non richiesta" : eur(r.importo_cauzione) + " su " + eur(r.cauzione_richiesta) + (manca > 0 ? " — mancano " + eur(manca) : "")), /*#__PURE__*/React.createElement("td", {
+      style: cella
+    }, /*#__PURE__*/React.createElement("span", {
+      style: {
+        color: r.puo_offrire ? "#3aaa78" : "rgba(253,250,246,.35)"
+      }
+    }, r.puo_offrire ? "✓ abilitato" : "non abilitato"), r.abilitato_nota && /*#__PURE__*/React.createElement("div", {
+      style: {
+        fontSize: ".64rem",
+        color: "#E8C97A",
+        marginTop: ".15rem"
+      }
+    }, r.abilitato_nota)), /*#__PURE__*/React.createElement("td", {
+      style: {
+        ...cella,
+        textAlign: "right",
+        whiteSpace: "nowrap"
+      }
+    }, /*#__PURE__*/React.createElement("button", {
+      onClick: () => versa(r),
+      style: {
+        fontSize: ".66rem",
+        padding: ".2rem .5rem",
+        marginRight: ".3rem",
+        borderRadius: "2px",
+        cursor: "pointer",
+        background: "rgba(200,133,42,.16)",
+        border: "1px solid rgba(200,133,42,.4)",
+        color: "#E8C97A"
+      }
+    }, "+ Cauzione"), /*#__PURE__*/React.createElement("button", {
+      onClick: () => abilita(r, !r.puo_offrire),
+      style: {
+        fontSize: ".66rem",
+        padding: ".2rem .5rem",
+        borderRadius: "2px",
+        cursor: "pointer",
+        background: r.puo_offrire ? "transparent" : manca > 0 ? "rgba(224,92,78,.14)" : "rgba(58,170,120,.16)",
+        border: "1px solid " + (r.puo_offrire ? "rgba(253,250,246,.18)" : manca > 0 ? "rgba(224,92,78,.4)" : "rgba(58,170,120,.4)"),
+        color: r.puo_offrire ? "rgba(253,250,246,.45)" : manca > 0 ? "#e05c4e" : "#3aaa78"
+      }
+    }, r.puo_offrire ? "Togli" : manca > 0 ? "⚠ Abilita" : "✓ Abilita")));
+  }))));
+}
+
+
 function CauzioneTab() {
   const [cauzioni, setCauzioni] = React.useState([]);
   const [caricamento, setCaricamento] = React.useState(true);
@@ -5210,7 +5446,7 @@ function CauzioneTab() {
   const conferma    = id => cambiaStatoCauzione(trova(id), "versata");
   const restituisci = id => cambiaStatoCauzione(trova(id), "restituita");
   const trattieni   = id => cambiaStatoCauzione(trova(id), "trattenuta", "Aggiudicatario — caparra trattenuta");
-  return /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement("div", {
+  return /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement(AbilitazioniLotto, null), /*#__PURE__*/React.createElement("div", {
     className: "admtitle"
   }, "🔐 Gestione Cauzioni"), /*#__PURE__*/React.createElement("div", {
     style: {
