@@ -6287,6 +6287,72 @@ function ChatUtente({
   }, "⚠ ", err));
 }
 
+// Quando l'operatore offre per un partecipante che e collegato da
+// remoto, la domanda e legittima: come mai offri tu al posto suo?
+// Non e obbligatorio rispondere — al banco, in gara, non si ha tempo —
+// ma se si risponde la nota resta scritta accanto all'offerta.
+function MotivoOfferta({
+  valore,
+  onCambia
+}) {
+  const scelte = ["Problemi di linea", "Problemi col PC", "Richiesta a voce"];
+  return /*#__PURE__*/React.createElement("div", {
+    style: {
+      marginBottom: ".5rem",
+      padding: ".5rem .6rem",
+      background: "rgba(106,171,223,.07)",
+      border: "1px solid rgba(106,171,223,.22)",
+      borderRadius: "2px"
+    }
+  }, /*#__PURE__*/React.createElement("div", {
+    style: {
+      fontSize: ".68rem",
+      color: "#6aabdf",
+      marginBottom: ".4rem",
+      lineHeight: 1.4
+    }
+  }, "🌐 Offerta per un collegato da remoto. Come mai offri tu al posto suo?", /*#__PURE__*/React.createElement("span", {
+    style: {
+      color: "rgba(253,250,246,.3)"
+    }
+  }, " (facoltativo)")), /*#__PURE__*/React.createElement("div", {
+    style: {
+      display: "flex",
+      gap: ".3rem",
+      flexWrap: "wrap",
+      marginBottom: ".35rem"
+    }
+  }, scelte.map(s => /*#__PURE__*/React.createElement("button", {
+    key: s,
+    onClick: () => onCambia(valore === s ? "" : s),
+    style: {
+      fontSize: ".66rem",
+      padding: ".22rem .5rem",
+      borderRadius: "2px",
+      cursor: "pointer",
+      border: "1px solid " + (valore === s ? "rgba(106,171,223,.55)" : "rgba(253,250,246,.14)"),
+      background: valore === s ? "rgba(106,171,223,.2)" : "transparent",
+      color: valore === s ? "#6aabdf" : "rgba(253,250,246,.5)"
+    }
+  }, s))), /*#__PURE__*/React.createElement("input", {
+    value: valore,
+    maxLength: 200,
+    onChange: e => onCambia(e.target.value),
+    placeholder: "…oppure scrivi tu il motivo",
+    style: {
+      width: "100%",
+      background: "rgba(253,250,246,.05)",
+      border: "1px solid rgba(253,250,246,.12)",
+      borderRadius: "2px",
+      color: "rgba(253,250,246,.85)",
+      padding: ".3rem .5rem",
+      fontSize: ".72rem",
+      outline: "none"
+    }
+  }));
+}
+
+
 function SchedaGara({
   asta
 }) {
@@ -6578,6 +6644,7 @@ function SchedaGara({
   const [nuovaOfferta, setNuovaOfferta] = React.useState("");
   const [selectedPart, setSelectedPart] = React.useState(null);
   const [offertaErr, setOffertaErr] = React.useState("");
+  const [motivoOfferta, setMotivoOfferta] = React.useState("");
 
 
   const [msgOp, setMsgOp] = React.useState("");
@@ -6640,7 +6707,9 @@ function SchedaGara({
 
     if (garaLive) {
       const { error } = await getSB().rpc("place_bid_presenza", {
-        p_auction: asta.id, p_bidder: selectedPart, p_importo: val
+        p_auction: asta.id, p_bidder: selectedPart, p_importo: val,
+        p_motivo: (part && (part.canale || part.tipo) !== "presenza"
+                   ? ((motivoOfferta || "").trim() || null) : null)
       });
       if (error) {
         setOffertaErr(String(error.message).includes("CAUZIONE_MANCANTE")
@@ -6662,6 +6731,7 @@ function SchedaGara({
     }
     setNuovaOfferta("");
     setSelectedPart(null);
+    setMotivoOfferta("");
   };
   const urgentColor = cd.total < 60 ? "#C0392B" : cd.total < (asta.sincTrigger || 2) * 60 ? "#E6A817" : "#2D6A4F";
   const pad = cd.pad;
@@ -7333,7 +7403,14 @@ function SchedaGara({
       fontSize: "1.05rem",
       outline: "none"
     }
-  })), offertaErr && /*#__PURE__*/React.createElement("div", {
+  })), (() => {
+    const scelto = partecipanti.find(p => p.id === selectedPart);
+    if (!scelto || (scelto.canale || scelto.tipo) === "presenza") return null;
+    return /*#__PURE__*/React.createElement(MotivoOfferta, {
+      valore: motivoOfferta,
+      onCambia: setMotivoOfferta
+    });
+  })(), offertaErr && /*#__PURE__*/React.createElement("div", {
     style: {
       fontSize: ".7rem",
       color: "#e05c4e",
