@@ -24,7 +24,13 @@ const SUPABASE_URL = "https://oessqklxvbprkfgkxbwe.supabase.co";
 const SUPABASE_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im9lc3Nxa2x4dmJwcmtmZ2t4YndlIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODgyNzEwMzEsImV4cCI6MjEwMzg0NzAzMX0.yN8JUDASWarYaW-sbz9xhBrO8CiSw74mrHwi16_ts7U";
 let sb = null;
 const getSB = () => {
-  if (!sb && window.supabase) sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+  if (!sb && window.supabase) {
+    sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+    // Esposto per diagnosi: e lo stesso client, con la stessa chiave
+    // pubblica gia presente nella pagina. Serve a controllare lo stato
+    // dei canali realtime senza dover ricompilare.
+    window.__bidifySB = sb;
+  }
   return sb;
 };
 
