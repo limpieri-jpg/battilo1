@@ -5642,8 +5642,8 @@ const sbloccaAudio = () => {
 // Il termine e perentorio: oltre scade_at il server non accetta piu
 // nulla (tolleranza_chiusura = 0). Perche nessuno si veda rifiutare
 // un'offerta mentre legge ancora "01", le finestre mostrano lo zero
-// qualche istante PRIMA: quando c'e tempo a schermo, c'e davvero.
-const MARGINE_ANTICIPO_MS = 2000;
+// mezzo secondo PRIMA: quando c'e tempo a schermo, c'e davvero.
+const MARGINE_ANTICIPO_MS = 500;
 
 // ── Cronometro di gara ancorato al server ─────────────────────────
 // Le finestre non contano il tempo: leggono da gara_sessions
