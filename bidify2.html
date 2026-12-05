@@ -9245,7 +9245,7 @@ function AdminPanel({
     className: "ascn"
   }, n)))), /*#__PURE__*/React.createElement("div", {
     className: "tabs"
-  }, [["items", "Oggetti & Aste"], ["users", "Anagrafica Iscritti"], ["sellers", "Venditori"], ["royalties", "Royalties"], ["cauzione", "Cauzione"], ["contabilita", "📋 Contabilità"], ["settings", "Impostazioni"]].map(([k, v]) => /*#__PURE__*/React.createElement("div", {
+  }, [["items", "Oggetti & Aste"], ["users", "Anagrafica Iscritti"], ["sellers", "Venditori"], ["royalties", "Royalties"], ["cauzione", "Cauzione"], ["richieste", "✉ Richieste"], ["contabilita", "📋 Contabilità"], ["settings", "Impostazioni"]].map(([k, v]) => /*#__PURE__*/React.createElement("div", {
     key: k,
     className: `tab ${tab === k ? "on" : ""}`,
     onClick: () => setTab(k)
@@ -9905,7 +9905,7 @@ function AdminPanel({
       fontSize: ".72rem"
     },
     onClick: () => setResetEmailSent(false)
-  }, "Invia di nuovo")))))), tab === "sellers" && /*#__PURE__*/React.createElement(VenditoriTab, null), tab === "royalties" && /*#__PURE__*/React.createElement(RoyaltiesTab, null), tab === "cauzione" && /*#__PURE__*/React.createElement(CauzioneTab, null), tab === "contabilita" && /*#__PURE__*/React.createElement(ContabilitaTab, null), tab === "settings" && /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement("div", {
+  }, "Invia di nuovo")))))), tab === "sellers" && /*#__PURE__*/React.createElement(VenditoriTab, null), tab === "royalties" && /*#__PURE__*/React.createElement(RoyaltiesTab, null), tab === "cauzione" && /*#__PURE__*/React.createElement(CauzioneTab, null), tab === "richieste" && /*#__PURE__*/React.createElement(RichiesteTab, null), tab === "contabilita" && /*#__PURE__*/React.createElement(ContabilitaTab, null), tab === "settings" && /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement("div", {
     className: "admtitle"
   }, "Impostazioni piattaforma"), /*#__PURE__*/React.createElement("p", {
     style: {
@@ -10765,7 +10765,9 @@ function MieAste({
     });
   };
   useEffect(carica, [userId]);
-  const richiediModifica = a => {
+  const [correzioneSu, setCorrezioneSu] = React.useState(null);
+  const richiediModifica = a => setCorrezioneSu(a);
+  const richiediModificaPosta = a => {
     const subj = encodeURIComponent("Richiesta modifica asta — " + a.titolo);
     const body = encodeURIComponent("Buongiorno,\nchiedo la modifica della seguente asta gia pubblicata:\n\n" + "Titolo: " + a.titolo + "\n" + "Riferimento: " + a.id + "\n" + "Stato: " + etichettaStato(a.status) + "\n" + "Account: " + (email || "") + "\n\n" + "Dato da correggere: \nValore corretto: \nMotivo: \n\nCordiali saluti");
     window.location.href = "mailto:" + EMAIL_ASSISTENZA + "?subject=" + subj + "&body=" + body;
@@ -10835,7 +10837,15 @@ function MieAste({
       color: "var(--muted)",
       marginTop: ".3rem"
     }
-  }, "Le aste vengono modificate dall'amministrazione: scrivi cosa va corretto e ci pensiamo noi.")))), errore && /*#__PURE__*/React.createElement("div", {
+  }, "Le aste vengono modificate dall'amministrazione: scrivi cosa va corretto e ci pensiamo noi."), correzioneSu && correzioneSu.id === a.id && /*#__PURE__*/React.createElement("div", {
+    style: { marginTop: ".6rem" }
+  }, /*#__PURE__*/React.createElement(FormCorrezione, {
+    tipo: "asta",
+    auctionId: a.id,
+    titolo: a.titolo,
+    suggerimenti: ["Titolo", "Descrizione", "Prezzo base", "Categoria", "Foto", "Condizioni"],
+    onAnnulla: () => setCorrezioneSu(null)
+  }))))), errore && /*#__PURE__*/React.createElement("div", {
     style: {
       fontSize: ".76rem",
       color: "#b3261e",
@@ -10846,6 +10856,360 @@ function MieAste({
 
 // ── Scheda profilo utente ──────────────────────────────────────────
 // Campi bloccati: modificabili SOLO dall'admin su richiesta del cliente.
+// L'iscritto non puo correggere da solo i dati che fanno fede
+// (identita, lotto gia pubblicato): chiede, e la richiesta resta
+// dentro il programma invece di finire in una casella di posta.
+function FormCorrezione({
+  tipo,
+  auctionId,
+  titolo,
+  suggerimenti,
+  onFatto,
+  onAnnulla
+}) {
+  const [dato, setDato] = React.useState("");
+  const [valore, setValore] = React.useState("");
+  const [motivo, setMotivo] = React.useState("");
+  const [inCorso, setInCorso] = React.useState(false);
+  const [err, setErr] = React.useState("");
+  const [ok, setOk] = React.useState(false);
+  const invia = async () => {
+    setErr("");
+    if (!dato.trim() || !valore.trim()) {
+      setErr("Indica cosa correggere e il valore corretto.");
+      return;
+    }
+    setInCorso(true);
+    const {
+      error
+    } = await getSB().rpc("apri_richiesta_correzione", {
+      p_tipo: tipo,
+      p_dato: dato.trim(),
+      p_valore: valore.trim(),
+      p_motivo: motivo.trim() || null,
+      p_auction: auctionId || null
+    });
+    setInCorso(false);
+    if (error) {
+      setErr(String(error.message).replace(/^.*?:\s*/, ""));
+      return;
+    }
+    setOk(true);
+    if (onFatto) onFatto();
+  };
+  const campo = {
+    width: "100%",
+    border: "1px solid var(--border)",
+    borderRadius: "2px",
+    padding: ".5rem .65rem",
+    fontSize: ".82rem",
+    fontFamily: "'DM Sans',sans-serif",
+    marginBottom: ".5rem",
+    outline: "none",
+    boxSizing: "border-box"
+  };
+  if (ok) {
+    return /*#__PURE__*/React.createElement("div", {
+      style: {
+        border: "1px solid var(--border)",
+        borderRadius: "2px",
+        padding: ".85rem",
+        fontSize: ".82rem"
+      }
+    }, "✓ Richiesta inviata. La trovi nelle tue richieste e ti rispondiamo da qui.");
+  }
+  return /*#__PURE__*/React.createElement("div", {
+    style: {
+      border: "1px solid var(--border)",
+      borderRadius: "2px",
+      padding: ".85rem",
+      background: "var(--cream)"
+    }
+  }, /*#__PURE__*/React.createElement("div", {
+    style: {
+      fontSize: ".82rem",
+      marginBottom: ".2rem",
+      fontWeight: 600
+    }
+  }, "Richiedi una correzione", titolo ? " — " + titolo : ""), /*#__PURE__*/React.createElement("div", {
+    style: {
+      fontSize: ".72rem",
+      color: "var(--muted)",
+      marginBottom: ".7rem",
+      lineHeight: 1.5
+    }
+  }, "Questi dati non si modificano da soli perché fanno fede. Scrivi cosa va corretto: la richiesta arriva all'operatore e ti torna la risposta."), suggerimenti && suggerimenti.length > 0 && /*#__PURE__*/React.createElement("div", {
+    style: {
+      display: "flex",
+      gap: ".3rem",
+      flexWrap: "wrap",
+      marginBottom: ".4rem"
+    }
+  }, suggerimenti.map(s => /*#__PURE__*/React.createElement("button", {
+    key: s,
+    onClick: () => setDato(s),
+    style: {
+      fontSize: ".68rem",
+      padding: ".2rem .5rem",
+      borderRadius: "2px",
+      cursor: "pointer",
+      border: "1px solid " + (dato === s ? "var(--gold,#C8852A)" : "var(--border)"),
+      background: dato === s ? "rgba(200,133,42,.12)" : "transparent",
+      color: dato === s ? "#C8852A" : "var(--muted)"
+    }
+  }, s))), /*#__PURE__*/React.createElement("input", {
+    style: campo,
+    value: dato,
+    maxLength: 200,
+    onChange: e => setDato(e.target.value),
+    placeholder: "Dato da correggere (es. Codice fiscale)"
+  }), /*#__PURE__*/React.createElement("input", {
+    style: campo,
+    value: valore,
+    maxLength: 500,
+    onChange: e => setValore(e.target.value),
+    placeholder: "Valore corretto"
+  }), /*#__PURE__*/React.createElement("textarea", {
+    style: {
+      ...campo,
+      minHeight: "60px",
+      resize: "vertical"
+    },
+    value: motivo,
+    maxLength: 1000,
+    onChange: e => setMotivo(e.target.value),
+    placeholder: "Motivo (facoltativo)"
+  }), err && /*#__PURE__*/React.createElement("div", {
+    style: {
+      color: "#C0392B",
+      fontSize: ".75rem",
+      marginBottom: ".4rem"
+    }
+  }, err), /*#__PURE__*/React.createElement("div", {
+    style: {
+      display: "flex",
+      gap: ".4rem"
+    }
+  }, /*#__PURE__*/React.createElement("button", {
+    onClick: invia,
+    disabled: inCorso,
+    style: {
+      padding: ".45rem .9rem",
+      borderRadius: "2px",
+      cursor: inCorso ? "default" : "pointer",
+      border: "1px solid #C8852A",
+      background: "#C8852A",
+      color: "#fff",
+      fontSize: ".78rem"
+    }
+  }, inCorso ? "Invio…" : "Invia richiesta"), onAnnulla && /*#__PURE__*/React.createElement("button", {
+    onClick: onAnnulla,
+    style: {
+      padding: ".45rem .9rem",
+      borderRadius: "2px",
+      cursor: "pointer",
+      border: "1px solid var(--border)",
+      background: "transparent",
+      color: "var(--muted)",
+      fontSize: ".78rem"
+    }
+  }, "Annulla")));
+}
+
+// La coda, dal lato dell'operatore.
+function RichiesteTab() {
+  const [righe, setRighe] = React.useState([]);
+  const [filtro, setFiltro] = React.useState("aperta");
+  const [caric, setCaric] = React.useState(true);
+  const [err, setErr] = React.useState("");
+  const carica = React.useCallback(async () => {
+    setCaric(true);
+    setErr("");
+    const {
+      data,
+      error
+    } = await getSB().rpc("richieste_correzione_admin", {
+      p_stato: filtro === "tutte" ? null : filtro
+    });
+    setCaric(false);
+    if (error) {
+      setErr(error.message);
+      return;
+    }
+    setRighe(data || []);
+  }, [filtro]);
+  React.useEffect(() => {
+    carica();
+  }, [carica]);
+  const rispondi = async (r, stato) => {
+    let testo = null;
+    if (stato === "risolta" || stato === "respinta") {
+      testo = window.prompt((stato === "risolta" ? "Cosa hai corretto?" : "Perché la respingi?") + "\nIl testo lo legge " + r.iscritto + ".", stato === "risolta" ? "Corretto come richiesto." : "");
+      if (testo === null) return;
+    }
+    const {
+      error
+    } = await getSB().rpc("rispondi_richiesta", {
+      p_id: r.id,
+      p_stato: stato,
+      p_risposta: testo
+    });
+    if (error) {
+      setErr(String(error.message).replace(/^.*?:\s*/, ""));
+      return;
+    }
+    carica();
+  };
+  const colore = {
+    aperta: "#C0392B",
+    in_lavorazione: "#C8852A",
+    risolta: "#3aaa78",
+    respinta: "var(--muted)"
+  };
+  const etichetta = {
+    aperta: "da vedere",
+    in_lavorazione: "in lavorazione",
+    risolta: "risolta",
+    respinta: "respinta"
+  };
+  const tipoEtichetta = {
+    asta: "Lotto",
+    identita: "Identità",
+    altro: "Altro"
+  };
+  return /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("div", {
+    style: {
+      display: "flex",
+      gap: ".3rem",
+      marginBottom: ".9rem",
+      flexWrap: "wrap"
+    }
+  }, ["aperta", "in_lavorazione", "risolta", "respinta", "tutte"].map(f => /*#__PURE__*/React.createElement("button", {
+    key: f,
+    onClick: () => setFiltro(f),
+    style: {
+      fontSize: ".72rem",
+      padding: ".3rem .7rem",
+      borderRadius: "2px",
+      cursor: "pointer",
+      border: "1px solid " + (filtro === f ? "#C8852A" : "var(--border)"),
+      background: filtro === f ? "rgba(200,133,42,.12)" : "transparent",
+      color: filtro === f ? "#C8852A" : "var(--muted)"
+    }
+  }, f === "tutte" ? "tutte" : etichetta[f]))), err && /*#__PURE__*/React.createElement("div", {
+    style: {
+      color: "#C0392B",
+      fontSize: ".78rem",
+      marginBottom: ".6rem"
+    }
+  }, err), caric && /*#__PURE__*/React.createElement("div", {
+    style: {
+      fontSize: ".78rem",
+      color: "var(--muted)"
+    }
+  }, "Carico…"), !caric && righe.length === 0 && /*#__PURE__*/React.createElement("div", {
+    style: {
+      fontSize: ".82rem",
+      color: "var(--muted)"
+    }
+  }, "Nessuna richiesta in questo stato."), righe.map(r => /*#__PURE__*/React.createElement("div", {
+    key: r.id,
+    style: {
+      border: "1px solid var(--border)",
+      borderLeft: "3px solid " + (colore[r.stato] || "var(--border)"),
+      borderRadius: "2px",
+      padding: ".85rem",
+      marginBottom: ".6rem"
+    }
+  }, /*#__PURE__*/React.createElement("div", {
+    style: {
+      display: "flex",
+      justifyContent: "space-between",
+      flexWrap: "wrap",
+      gap: ".4rem",
+      marginBottom: ".4rem"
+    }
+  }, /*#__PURE__*/React.createElement("div", {
+    style: {
+      fontSize: ".82rem",
+      fontWeight: 600
+    }
+  }, tipoEtichetta[r.tipo] || r.tipo, r.lotto ? " — " + r.lotto : ""), /*#__PURE__*/React.createElement("div", {
+    style: {
+      fontSize: ".7rem",
+      color: colore[r.stato]
+    }
+  }, etichetta[r.stato] || r.stato)), /*#__PURE__*/React.createElement("div", {
+    style: {
+      fontSize: ".74rem",
+      color: "var(--muted)",
+      marginBottom: ".5rem"
+    }
+  }, r.iscritto, " · ", r.codice, " · ", r.email, r.telefono ? " · " + r.telefono : "", " ·", " ", new Date(r.quando).toLocaleString("it")), /*#__PURE__*/React.createElement("div", {
+    style: {
+      fontSize: ".82rem",
+      lineHeight: 1.55,
+      marginBottom: ".5rem"
+    }
+  }, /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("strong", null, r.dato), " → ", r.valore), r.motivo && /*#__PURE__*/React.createElement("div", {
+    style: {
+      color: "var(--muted)"
+    }
+  }, r.motivo)), r.risposta && /*#__PURE__*/React.createElement("div", {
+    style: {
+      fontSize: ".76rem",
+      background: "var(--cream)",
+      borderRadius: "2px",
+      padding: ".5rem .65rem",
+      marginBottom: ".5rem"
+    }
+  }, /*#__PURE__*/React.createElement("strong", null, "Risposta:"), " ", r.risposta, r.risposto_at && /*#__PURE__*/React.createElement("span", {
+    style: {
+      color: "var(--muted)"
+    }
+  }, " · ", new Date(r.risposto_at).toLocaleString("it"))), /*#__PURE__*/React.createElement("div", {
+    style: {
+      display: "flex",
+      gap: ".3rem",
+      flexWrap: "wrap"
+    }
+  }, r.stato !== "in_lavorazione" && r.stato !== "risolta" && /*#__PURE__*/React.createElement("button", {
+    onClick: () => rispondi(r, "in_lavorazione"),
+    style: {
+      fontSize: ".72rem",
+      padding: ".25rem .6rem",
+      borderRadius: "2px",
+      cursor: "pointer",
+      border: "1px solid var(--border)",
+      background: "transparent",
+      color: "var(--muted)"
+    }
+  }, "Ci sto lavorando"), r.stato !== "risolta" && /*#__PURE__*/React.createElement("button", {
+    onClick: () => rispondi(r, "risolta"),
+    style: {
+      fontSize: ".72rem",
+      padding: ".25rem .6rem",
+      borderRadius: "2px",
+      cursor: "pointer",
+      border: "1px solid rgba(58,170,120,.5)",
+      background: "rgba(58,170,120,.12)",
+      color: "#2f8a60"
+    }
+  }, "✓ Risolta"), r.stato !== "respinta" && /*#__PURE__*/React.createElement("button", {
+    onClick: () => rispondi(r, "respinta"),
+    style: {
+      fontSize: ".72rem",
+      padding: ".25rem .6rem",
+      borderRadius: "2px",
+      cursor: "pointer",
+      border: "1px solid rgba(192,57,43,.4)",
+      background: "transparent",
+      color: "#C0392B"
+    }
+  }, "Respingi")))));
+}
+
+
 const EMAIL_ASSISTENZA = "assistenza@bidify.it";
 
 // Campi identificativi e fiscali: modificabili SOLO dall'admin
@@ -10992,7 +11356,9 @@ function ProfileModal({
       setSaving(false);
     }
   };
-  const richiediModifica = () => {
+  const [chiedoCorrezione, setChiedoCorrezione] = React.useState(false);
+  const richiediModifica = () => setChiedoCorrezione(true);
+  const richiediModificaPosta = () => {
     const subj = encodeURIComponent("Richiesta modifica dati identificativi — " + (user?.email || ""));
     const body = encodeURIComponent("Buongiorno,\nchiedo la modifica dei seguenti dati identificativi del mio account Bidify:\n\n" + "Nome e cognome: " + ((base.nome || "") + " " + (base.cognome || "")).trim() + "\n" + "Email attuale: " + (user?.email || "") + "\n" + "Codice fiscale attuale: " + (base.codice_fiscale || "") + "\n" + (base.ragione_sociale ? "Ragione sociale attuale: " + base.ragione_sociale + "\n" : "") + (base.partita_iva ? "Partita IVA attuale: " + base.partita_iva + "\n" : "") + "\n" + "Dato da modificare: \nNuovo valore: \nMotivo: \n\nCordiali saluti");
     window.location.href = "mailto:" + EMAIL_ASSISTENZA + "?subject=" + subj + "&body=" + body;
@@ -11127,7 +11493,13 @@ function ProfileModal({
       cursor: "pointer",
       textDecoration: "underline"
     }
-  }, "Richiedi la modifica all'amministrazione"), "."), /*#__PURE__*/React.createElement("div", {
+  }, "Richiedi la modifica all'amministrazione"), "."), chiedoCorrezione && /*#__PURE__*/React.createElement("div", {
+    style: { margin: "0 0 1.4rem" }
+  }, /*#__PURE__*/React.createElement(FormCorrezione, {
+    tipo: "identita",
+    suggerimenti: ["Nome", "Cognome", "Codice fiscale", "Email", "Ragione sociale", "Partita IVA"],
+    onAnnulla: () => setChiedoCorrezione(false)
+  })), /*#__PURE__*/React.createElement("div", {
     style: {
       display: "flex",
       justifyContent: "space-between",
