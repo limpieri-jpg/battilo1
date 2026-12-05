@@ -308,10 +308,10 @@ const sbRealtime = {
     if (channel) getSB().removeChannel(channel);
   }
 };
-const ROYALTY_MOBILE = 8; // Commissione beni MOBILI (%) — a carico acquirente
+let ROYALTY_MOBILE = 8; // Commissione beni MOBILI (%) — a carico acquirente
 
 // Commissione IMMOBILI per fascia di prezzo (aggiornabile dall'admin)
-const FASCE_IMMOBILE = [{
+let FASCE_IMMOBILE = [{
   max: 100000,
   pct: 4.0,
   label: "fino a € 100.000"
@@ -4286,114 +4286,541 @@ function SellModal({
 /* ─── ADMIN ─── */
 
 /* ─── ADMIN CONTABILITÀ TAB ─── */
-const DEMO_AZIONI = [
-// Restituzioni da fare
-{
-  id: "R001",
-  type: "restituzione",
-  status: "todo",
-  name: "Sofia Russo",
-  email: "s.russo@mail.it",
-  iban: "IT60 X054 2811 1010 0000 0111 222",
-  importo: 20,
-  asta: "Olio su tela",
-  causale: "BIDIFY-A001-RESTITUZIONE-CAUZIONE",
-  data: "10/03/2026"
-}, {
-  id: "R002",
-  type: "restituzione",
-  status: "todo",
-  name: "Andrea Ferretti",
-  email: "a.ferretti@mail.it",
-  iban: "IT60 X054 2811 1010 0000 0555 666",
-  importo: 90,
-  asta: "Leica M6",
-  causale: "BIDIFY-A004-RESTITUZIONE-CAUZIONE",
-  data: "10/03/2026"
-}, {
-  id: "R003",
-  type: "restituzione",
-  status: "done",
-  name: "Elena Fontana",
-  email: "e.fontana@mail.it",
-  iban: "IT60 X054 2811 1010 0000 0333 444",
-  importo: 40,
-  asta: "Libreria Noce",
-  causale: "BIDIFY-A002-RESTITUZIONE-CAUZIONE",
-  data: "08/03/2026"
-}, {
-  id: "R004",
-  type: "restituzione",
-  status: "done",
-  name: "Carla Mancini",
-  email: "c.mancini@mail.it",
-  iban: "IT60 X054 2811 1010 0000 0777 888",
-  importo: 90,
-  asta: "Leica M6",
-  causale: "BIDIFY-A004-RESTITUZIONE-CAUZIONE",
-  data: "09/03/2026"
-},
-// Fatturazioni da fare (aggiudicatari)
-{
-  id: "F001",
-  type: "fatturazione",
-  status: "todo",
-  name: "Paolo Galli",
-  email: "p.galli@mail.it",
-  iban: "IT60 X054 2811 1010 0000 0999 000",
-  importo: 16000,
-  asta: "App. Navigli",
-  causale: "BIDIFY-A007-COMMISSIONE",
-  data: "10/03/2026",
-  commissione: 3200,
-  caparra: 16000,
-  note: "Commissione 2% + caparra trattenuta"
-}];
-function ContabilitaTab() {
-  const [azioni, setAzioni] = React.useState(DEMO_AZIONI);
-  const [filtro, setFiltro] = React.useState("tutte");
-  const completa = id => setAzioni(p => p.map(a => a.id === id ? {
-    ...a,
-    status: "done"
-  } : a));
-  const restTodo = azioni.filter(a => a.type === "restituzione" && a.status === "todo");
-  const restDone = azioni.filter(a => a.type === "restituzione" && a.status === "done");
-  const fattTodo = azioni.filter(a => a.type === "fatturazione" && a.status === "todo");
-  const fattDone = azioni.filter(a => a.type === "fatturazione" && a.status === "done");
+/* ═══════════════════════════════════════════════════════════════
+   Tab Venditori, Royalties e Contabilità — dati reali dal database
+   ═══════════════════════════════════════════════════════════════ */
+
+const eurFmt = n => "€ " + Number(n || 0).toLocaleString("it", {
+  minimumFractionDigits: 2,
+  maximumFractionDigits: 2
+});
+const dataFmt = d => d ? new Date(d).toLocaleDateString("it") : "—";
+
+// Le tariffe vivono nel database: qui si aggiornano le costanti usate
+// da getRoyalty(), così il sito mostra sempre quelle in vigore.
+function applicaTariffe(r) {
+  if (!r) return;
+  if (r.royalty_mobile != null) ROYALTY_MOBILE = Number(r.royalty_mobile);
+  const f = r.fasce_immobile;
+  if (Array.isArray(f) && f.length) {
+    const vecchie = FASCE_IMMOBILE;
+    FASCE_IMMOBILE = f.map((x, i) => ({
+      max: x.max == null ? Infinity : Number(x.max),
+      pct: Number(x.pct),
+      label: vecchie[i] && vecchie[i].label || x.label || ""
+    }));
+  }
+}
+function CaricamentoAdmin({
+  titolo,
+  stato,
+  errore,
+  vuoto,
+  onRetry
+}) {
   return /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement("div", {
     className: "admtitle"
-  }, "📋 Contabilità & Azioni"), /*#__PURE__*/React.createElement("div", {
+  }, titolo), errore ? /*#__PURE__*/React.createElement("div", {
     style: {
-      display: "grid",
-      gridTemplateColumns: "repeat(4,1fr)",
-      gap: "1rem",
-      marginBottom: "1.8rem"
+      padding: "1rem",
+      border: "1px solid rgba(214,106,106,.35)",
+      borderRadius: "3px",
+      color: "#d66a6a",
+      fontSize: ".82rem"
     }
-  }, [{
-    label: "Restituzioni da fare",
-    value: restTodo.length,
-    importo: restTodo.reduce((s, a) => s + a.importo, 0),
-    color: "#E8C97A"
-  }, {
-    label: "Restituzioni completate",
-    value: restDone.length,
-    importo: restDone.reduce((s, a) => s + a.importo, 0),
-    color: "#3aaa78"
-  }, {
-    label: "Fatture da emettere",
-    value: fattTodo.length,
-    importo: fattTodo.reduce((s, a) => s + a.commissione, 0),
-    color: "#6aabdf"
-  }, {
-    label: "Fatture emesse",
-    value: fattDone.length,
-    importo: fattDone.reduce((s, a) => s + (a.commissione || 0), 0),
-    color: "rgba(253,250,246,.3)"
-  }].map((s, i) => /*#__PURE__*/React.createElement("div", {
-    key: i,
+  }, "⚠ ", errore, onRetry && /*#__PURE__*/React.createElement("button", {
+    className: "bag",
+    style: {
+      marginLeft: ".8rem",
+      fontSize: ".7rem"
+    },
+    onClick: onRetry
+  }, "Riprova")) : stato === "loading" ? /*#__PURE__*/React.createElement("div", {
+    style: {
+      padding: "1.4rem",
+      color: "rgba(253,250,246,.4)",
+      fontSize: ".84rem"
+    }
+  }, "Caricamento…") : /*#__PURE__*/React.createElement("div", {
+    style: {
+      padding: "1.4rem",
+      color: "rgba(253,250,246,.4)",
+      fontSize: ".84rem"
+    }
+  }, vuoto));
+}
+
+/* ─── VENDITORI ─────────────────────────────────────────────── */
+function VenditoriTab() {
+  const [righe, setRighe] = React.useState(null);
+  const [err, setErr] = React.useState("");
+  const [busy, setBusy] = React.useState(null);
+  const carica = React.useCallback(() => {
+    if (!window.supabase) {
+      setErr("Supabase non raggiungibile.");
+      setRighe([]);
+      return;
+    }
+    setErr("");
+    getSB().rpc("admin_venditori").then(({
+      data,
+      error
+    }) => {
+      if (error) {
+        setErr(error.message);
+        setRighe([]);
+      } else setRighe(data || []);
+    }).catch(e => {
+      setErr(String(e.message || e));
+      setRighe([]);
+    });
+  }, []);
+  React.useEffect(() => {
+    carica();
+  }, [carica]);
+  const verifica = async (id, val) => {
+    setBusy(id);
+    const {
+      error
+    } = await getSB().rpc("verifica_venditore", {
+      p_user: id,
+      p_verificato: val
+    });
+    setBusy(null);
+    if (error) setErr(error.message);else carica();
+  };
+  if (righe === null || err || righe.length === 0) return /*#__PURE__*/React.createElement(CaricamentoAdmin, {
+    titolo: "Gestione venditori registrati",
+    stato: righe === null ? "loading" : "vuoto",
+    errore: err,
+    vuoto: "Nessun venditore: compare qui chi ha caricato almeno un lotto.",
+    onRetry: carica
+  });
+  return /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement("div", {
+    className: "admtitle"
+  }, "Gestione venditori registrati (", righe.length, ")"), righe.map(s => /*#__PURE__*/React.createElement("div", {
+    key: s.user_id,
+    className: "modit"
+  }, /*#__PURE__*/React.createElement("div", {
+    className: "modinfo"
+  }, /*#__PURE__*/React.createElement("div", {
+    className: "modname",
+    style: {
+      display: "flex",
+      alignItems: "center",
+      gap: ".6rem",
+      flexWrap: "wrap"
+    }
+  }, s.nome || s.cognome ? ((s.nome || "") + " " + (s.cognome || "")).trim() : "(nome non indicato)", /*#__PURE__*/React.createElement("span", {
+    style: {
+      fontSize: ".7rem",
+      color: "rgba(253,250,246,.3)"
+    }
+  }, s.codice), /*#__PURE__*/React.createElement("span", {
+    className: "seller-badge " + (s.verificato ? "sb-ok" : s.stato === "sospeso" ? "sb-rejected" : "sb-pending")
+  }, s.verificato ? "✓ Verificato" : s.stato === "sospeso" ? "✕ Sospeso" : "⏳ Da verificare"), s.ragione_sociale && /*#__PURE__*/React.createElement("span", {
+    style: {
+      fontSize: ".7rem",
+      color: "rgba(106,171,223,.8)"
+    }
+  }, "🏢 ", s.ragione_sociale)), /*#__PURE__*/React.createElement("div", {
+    className: "modseller"
+  }, s.email, s.telefono ? " · " + s.telefono : "", " · ", s.aste_totali, " lotti (", s.aste_attive, " in asta, ", s.aste_vendute, " aggiudicati", s.aste_in_revisione > 0 ? ", " + s.aste_in_revisione + " da approvare" : "", ")"), /*#__PURE__*/React.createElement("div", {
+    className: "modseller",
+    style: {
+      marginTop: ".2rem"
+    }
+  }, "Venduto: ", /*#__PURE__*/React.createElement("strong", {
+    style: {
+      color: "rgba(253,250,246,.6)"
+    }
+  }, eurFmt(s.venduto)), " · ", "Royalty da incassare: ", /*#__PURE__*/React.createElement("strong", {
+    style: {
+      color: Number(s.royalty_pendente) > 0 ? "var(--amber-l)" : "rgba(253,250,246,.4)"
+    }
+  }, eurFmt(s.royalty_pendente)), Number(s.royalty_incassata) > 0 && /*#__PURE__*/React.createElement("span", null, " · incassate ", eurFmt(s.royalty_incassata)))), /*#__PURE__*/React.createElement("div", {
+    style: {
+      display: "flex",
+      gap: ".5rem"
+    }
+  }, /*#__PURE__*/React.createElement("button", {
+    className: s.verificato ? "bag" : "baf",
+    disabled: busy === s.user_id,
+    onClick: () => verifica(s.user_id, !s.verificato)
+  }, busy === s.user_id ? "…" : s.verificato ? "Revoca verifica" : "✓ Verifica")))));
+}
+
+/* ─── ROYALTIES ─────────────────────────────────────────────── */
+function RoyaltiesTab() {
+  const [righe, setRighe] = React.useState(null);
+  const [err, setErr] = React.useState("");
+  const [busy, setBusy] = React.useState(null);
+  const [mobile, setMobile] = React.useState(ROYALTY_MOBILE);
+  const [fasce, setFasce] = React.useState(FASCE_IMMOBILE.map(f => ({
+    ...f
+  })));
+  const [salvato, setSalvato] = React.useState("");
+  const [tot, setTot] = React.useState(null);
+  const carica = React.useCallback(() => {
+    if (!window.supabase) {
+      setErr("Supabase non raggiungibile.");
+      setRighe([]);
+      return;
+    }
+    setErr("");
+    const sb = getSB();
+    sb.rpc("tariffe").then(({
+      data
+    }) => {
+      const r = Array.isArray(data) ? data[0] : data;
+      if (r) {
+        applicaTariffe(r);
+        setMobile(ROYALTY_MOBILE);
+        setFasce(FASCE_IMMOBILE.map(f => ({
+          ...f
+        })));
+      }
+    }).catch(() => {});
+    sb.rpc("riepilogo_contabile").then(({
+      data
+    }) => {
+      const r = Array.isArray(data) ? data[0] : data;
+      if (r) setTot(r);
+    }).catch(() => {});
+    sb.rpc("admin_royalties").then(({
+      data,
+      error
+    }) => {
+      if (error) {
+        setErr(error.message);
+        setRighe([]);
+      } else setRighe(data || []);
+    }).catch(e => {
+      setErr(String(e.message || e));
+      setRighe([]);
+    });
+  }, []);
+  React.useEffect(() => {
+    carica();
+  }, [carica]);
+  const salvaTariffe = async () => {
+    setSalvato("");
+    const payload = fasce.map(f => ({
+      max: f.max === Infinity || f.max == null ? null : Number(f.max),
+      pct: Number(f.pct),
+      label: f.label || ""
+    }));
+    const {
+      error
+    } = await getSB().rpc("salva_tariffe", {
+      p_mobile: Number(mobile),
+      p_fasce: payload
+    });
+    if (error) {
+      setSalvato("⚠ " + error.message);
+      return;
+    }
+    ROYALTY_MOBILE = Number(mobile);
+    FASCE_IMMOBILE = fasce.map(f => ({
+      ...f,
+      max: f.max == null ? Infinity : f.max,
+      pct: Number(f.pct)
+    }));
+    setSalvato("✓ Tariffe salvate");
+    setTimeout(() => setSalvato(""), 3000);
+  };
+  const incassa = async (id, val) => {
+    setBusy(id);
+    const {
+      error
+    } = await getSB().rpc("incassa_royalty", {
+      p_id: id,
+      p_incassata: val
+    });
+    setBusy(null);
+    if (error) setErr(error.message);else carica();
+  };
+  const editor = /*#__PURE__*/React.createElement("div", {
     style: {
       background: "rgba(253,250,246,.04)",
-      border: `1px solid ${s.color}33`,
+      border: "1px solid rgba(253,250,246,.08)",
+      borderRadius: "3px",
+      padding: "1.2rem",
+      marginBottom: "1.8rem"
+    }
+  }, /*#__PURE__*/React.createElement("div", {
+    style: {
+      display: "flex",
+      gap: "1.5rem",
+      flexWrap: "wrap",
+      marginBottom: "1rem"
+    }
+  }, /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("div", {
+    style: {
+      fontSize: ".68rem",
+      letterSpacing: ".08em",
+      textTransform: "uppercase",
+      color: "rgba(253,250,246,.32)",
+      marginBottom: ".5rem"
+    }
+  }, "🪑 Beni mobili (%)"), /*#__PURE__*/React.createElement("div", {
+    className: "pct-row"
+  }, /*#__PURE__*/React.createElement("input", {
+    className: "pct-input",
+    type: "number",
+    min: "1",
+    max: "30",
+    step: "0.5",
+    value: mobile,
+    onChange: e => setMobile(e.target.value)
+  }), /*#__PURE__*/React.createElement("span", {
+    style: {
+      color: "rgba(253,250,246,.4)",
+      fontSize: "1.2rem"
+    }
+  }, "%"))), /*#__PURE__*/React.createElement("div", {
+    style: {
+      flex: "1 1 100%"
+    }
+  }, /*#__PURE__*/React.createElement("div", {
+    style: {
+      fontSize: ".68rem",
+      letterSpacing: ".08em",
+      textTransform: "uppercase",
+      color: "rgba(253,250,246,.32)",
+      marginBottom: ".7rem"
+    }
+  }, "🏠 Immobili — commissioni per fascia di prezzo"), /*#__PURE__*/React.createElement("div", {
+    style: {
+      display: "grid",
+      gridTemplateColumns: "1fr auto",
+      gap: ".4rem .8rem",
+      alignItems: "center"
+    }
+  }, fasce.map((f, i) => /*#__PURE__*/React.createElement(React.Fragment, {
+    key: i
+  }, /*#__PURE__*/React.createElement("span", {
+    style: {
+      fontSize: ".76rem",
+      color: "rgba(253,250,246,.55)"
+    }
+  }, f.label), /*#__PURE__*/React.createElement("div", {
+    className: "pct-row",
+    style: {
+      gap: ".3rem"
+    }
+  }, /*#__PURE__*/React.createElement("input", {
+    className: "pct-input",
+    type: "number",
+    min: "0.5",
+    max: "10",
+    step: "0.5",
+    value: f.pct,
+    onChange: e => setFasce(p => p.map((x, j) => j === i ? {
+      ...x,
+      pct: e.target.value
+    } : x)),
+    style: {
+      color: "#6aabdf",
+      width: "60px"
+    }
+  }), /*#__PURE__*/React.createElement("span", {
+    style: {
+      color: "rgba(253,250,246,.4)"
+    }
+  }, "%")))))), /*#__PURE__*/React.createElement("div", {
+    style: {
+      alignSelf: "flex-end",
+      paddingBottom: ".2rem",
+      display: "flex",
+      alignItems: "center",
+      gap: ".8rem"
+    }
+  }, /*#__PURE__*/React.createElement("button", {
+    className: "baf",
+    onClick: salvaTariffe
+  }, "Salva tariffe"), salvato && /*#__PURE__*/React.createElement("span", {
+    style: {
+      fontSize: ".76rem",
+      color: salvato[0] === "✓" ? "#3aaa78" : "#d66a6a"
+    }
+  }, salvato))), /*#__PURE__*/React.createElement("p", {
+    style: {
+      fontSize: ".74rem",
+      color: "rgba(253,250,246,.3)"
+    }
+  }, "Le tariffe si applicano alle nuove aste. Le aste già pubblicate conservano la commissione con cui sono nate."));
+  const intestazione = /*#__PURE__*/React.createElement("div", {
+    className: "admtitle"
+  }, "Gestione royalties — Mobili: ", /*#__PURE__*/React.createElement("span", {
+    style: {
+      color: "var(--amber-l)"
+    }
+  }, ROYALTY_MOBILE, "%"), " · Immobili: ", /*#__PURE__*/React.createElement("span", {
+    style: {
+      color: "#6aabdf"
+    }
+  }, "per fascia"));
+  return /*#__PURE__*/React.createElement(React.Fragment, null, intestazione, editor, /*#__PURE__*/React.createElement("div", {
+    className: "admtitle",
+    style: {
+      fontSize: "1.1rem"
+    }
+  }, "Royalties da incassare"), err && /*#__PURE__*/React.createElement("div", {
+    style: {
+      padding: "1rem",
+      border: "1px solid rgba(214,106,106,.35)",
+      borderRadius: "3px",
+      color: "#d66a6a",
+      fontSize: ".82rem",
+      marginBottom: "1rem"
+    }
+  }, "⚠ ", err), righe === null ? /*#__PURE__*/React.createElement("div", {
+    style: {
+      padding: "1.4rem",
+      color: "rgba(253,250,246,.4)",
+      fontSize: ".84rem"
+    }
+  }, "Caricamento…") : righe.length === 0 ? /*#__PURE__*/React.createElement("div", {
+    style: {
+      padding: "1.4rem",
+      color: "rgba(253,250,246,.4)",
+      fontSize: ".84rem"
+    }
+  }, "Nessuna royalty: la riga nasce quando un lotto viene aggiudicato.") : righe.map(r => /*#__PURE__*/React.createElement("div", {
+    key: r.id,
+    className: "roy-row"
+  }, /*#__PURE__*/React.createElement("div", {
+    className: "roy-info"
+  }, /*#__PURE__*/React.createElement("div", {
+    style: {
+      fontWeight: 500,
+      marginBottom: ".18rem"
+    }
+  }, r.titolo), /*#__PURE__*/React.createElement("div", {
+    style: {
+      fontSize: ".72rem",
+      color: "rgba(253,250,246,.35)"
+    }
+  }, "Venditore ", r.venditore || "—", " · Acquirente ", r.acquirente || r.acquirente_email || "—", " · Aggiudicato a ", eurFmt(r.prezzo), r.data_incasso ? " · incassata il " + dataFmt(r.data_incasso) : "")), /*#__PURE__*/React.createElement("div", {
+    style: {
+      display: "flex",
+      alignItems: "center",
+      gap: "1rem"
+    }
+  }, /*#__PURE__*/React.createElement("div", {
+    className: "roy-amount"
+  }, eurFmt(r.importo)), /*#__PURE__*/React.createElement("span", {
+    style: {
+      fontSize: ".68rem",
+      color: "rgba(253,250,246,.3)"
+    }
+  }, Number(r.pct), "%"), /*#__PURE__*/React.createElement("span", {
+    className: "roy-status " + (r.status === "incassata" ? "rs-paid" : "rs-pending")
+  }, r.status === "incassata" ? "Incassata" : r.status === "annullata" ? "Annullata" : "In attesa"), r.status !== "annullata" && /*#__PURE__*/React.createElement("button", {
+    className: r.status === "incassata" ? "bag" : "baf",
+    disabled: busy === r.id,
+    style: {
+      padding: ".3rem .75rem",
+      fontSize: ".68rem"
+    },
+    onClick: () => incassa(r.id, r.status !== "incassata")
+  }, busy === r.id ? "…" : r.status === "incassata" ? "Annulla incasso" : "Incassa")))), tot && /*#__PURE__*/React.createElement("div", {
+    style: {
+      marginTop: "1.5rem",
+      padding: "1rem",
+      background: "rgba(253,250,246,.04)",
+      borderRadius: "2px",
+      fontSize: ".82rem",
+      color: "rgba(253,250,246,.5)"
+    }
+  }, "Royalties incassate questo mese:", /*#__PURE__*/React.createElement("span", {
+    style: {
+      fontFamily: "'Cormorant Garamond',serif",
+      fontSize: "1.3rem",
+      color: "var(--amber-l)",
+      marginLeft: ".4rem"
+    }
+  }, eurFmt(tot.royalty_incassate_mese)), /*#__PURE__*/React.createElement("span", {
+    style: {
+      marginLeft: "1.4rem"
+    }
+  }, "Da incassare: ", /*#__PURE__*/React.createElement("strong", null, eurFmt(tot.royalty_da_incassare))), /*#__PURE__*/React.createElement("span", {
+    style: {
+      marginLeft: "1.4rem"
+    }
+  }, "Totale storico: ", /*#__PURE__*/React.createElement("strong", null, eurFmt(tot.royalty_incassate_totale)))));
+}
+
+/* ─── CONTABILITÀ ───────────────────────────────────────────── */
+function ContabilitaTab() {
+  const [azioni, setAzioni] = React.useState(null);
+  const [tot, setTot] = React.useState(null);
+  const [err, setErr] = React.useState("");
+  const [busy, setBusy] = React.useState(null);
+  const [filtro, setFiltro] = React.useState("tutte");
+  const [copiato, setCopiato] = React.useState("");
+  const carica = React.useCallback(() => {
+    if (!window.supabase) {
+      setErr("Supabase non raggiungibile.");
+      setAzioni([]);
+      return;
+    }
+    setErr("");
+    const sb = getSB();
+    sb.rpc("riepilogo_contabile").then(({
+      data
+    }) => {
+      const r = Array.isArray(data) ? data[0] : data;
+      if (r) setTot(r);
+    }).catch(() => {});
+    sb.rpc("admin_contabilita").then(({
+      data,
+      error
+    }) => {
+      if (error) {
+        setErr(error.message);
+        setAzioni([]);
+      } else setAzioni(data || []);
+    }).catch(e => {
+      setErr(String(e.message || e));
+      setAzioni([]);
+    });
+  }, []);
+  React.useEffect(() => {
+    carica();
+  }, [carica]);
+  const completa = async (a, fatta) => {
+    setBusy(a.id + a.tipo);
+    const {
+      error
+    } = await getSB().rpc("segna_azione_contabile", {
+      p_deposit: a.id,
+      p_tipo: a.tipo,
+      p_fatta: fatta
+    });
+    setBusy(null);
+    if (error) setErr(error.message);else carica();
+  };
+  const copia = (txt, k) => {
+    if (!txt) return;
+    navigator.clipboard.writeText(txt).then(() => {
+      setCopiato(k);
+      setTimeout(() => setCopiato(""), 1500);
+    }).catch(() => {});
+  };
+  const lista = azioni || [];
+  const restTodo = lista.filter(a => a.tipo === "restituzione" && a.stato === "todo");
+  const restDone = lista.filter(a => a.tipo === "restituzione" && a.stato === "done");
+  const fattTodo = lista.filter(a => a.tipo === "fatturazione" && a.stato === "todo");
+  const fattDone = lista.filter(a => a.tipo === "fatturazione" && a.stato === "done");
+  const somma = (arr, campo) => arr.reduce((s, a) => s + Number(a[campo] || 0), 0);
+  const visibili = lista.filter(a => filtro === "tutte" ? true : filtro === "dafare" ? a.stato === "todo" : filtro === "fatte" ? a.stato === "done" : a.tipo === filtro);
+  const card = (label, value, importo, color) => /*#__PURE__*/React.createElement("div", {
+    key: label,
+    style: {
+      background: "rgba(253,250,246,.04)",
+      border: "1px solid " + color + "33",
       borderRadius: "3px",
       padding: ".85rem"
     }
@@ -4405,308 +4832,189 @@ function ContabilitaTab() {
       color: "rgba(253,250,246,.35)",
       marginBottom: ".4rem"
     }
-  }, s.label), /*#__PURE__*/React.createElement("div", {
+  }, label), /*#__PURE__*/React.createElement("div", {
     style: {
       fontFamily: "'Cormorant Garamond',serif",
       fontSize: "1.5rem",
       fontWeight: 600,
-      color: s.color
+      color: color
     }
-  }, s.value), /*#__PURE__*/React.createElement("div", {
+  }, value), /*#__PURE__*/React.createElement("div", {
     style: {
       fontSize: ".7rem",
       color: "rgba(253,250,246,.35)",
       marginTop: ".15rem"
     }
-  }, "€ ", s.importo.toLocaleString("it"))))), restTodo.length > 0 && /*#__PURE__*/React.createElement("div", {
+  }, eurFmt(importo)));
+  return /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement("div", {
+    className: "admtitle"
+  }, "📋 Contabilità & Azioni"), err && /*#__PURE__*/React.createElement("div", {
     style: {
-      marginBottom: "2rem"
-    }
-  }, /*#__PURE__*/React.createElement("div", {
-    style: {
-      fontSize: ".7rem",
-      letterSpacing: ".1em",
-      textTransform: "uppercase",
-      color: "#E8C97A",
-      marginBottom: ".9rem",
-      paddingBottom: ".5rem",
-      borderBottom: "1px solid rgba(232,201,122,.2)",
-      display: "flex",
-      alignItems: "center",
-      gap: ".6rem"
-    }
-  }, /*#__PURE__*/React.createElement("span", null, "↩ Restituzioni da effettuare"), /*#__PURE__*/React.createElement("span", {
-    style: {
-      background: "rgba(232,201,122,.15)",
-      border: "1px solid rgba(232,201,122,.3)",
-      borderRadius: "10px",
-      padding: ".1rem .55rem",
-      fontSize: ".65rem"
-    }
-  }, restTodo.length)), restTodo.map(a => /*#__PURE__*/React.createElement("div", {
-    key: a.id,
-    style: {
-      background: "rgba(232,201,122,.05)",
-      border: "1px solid rgba(232,201,122,.15)",
-      borderRadius: "3px",
       padding: "1rem",
-      marginBottom: ".75rem"
+      border: "1px solid rgba(214,106,106,.35)",
+      borderRadius: "3px",
+      color: "#d66a6a",
+      fontSize: ".82rem",
+      marginBottom: "1rem"
     }
-  }, /*#__PURE__*/React.createElement("div", {
+  }, "⚠ ", err, /*#__PURE__*/React.createElement("button", {
+    className: "bag",
     style: {
-      display: "flex",
-      justifyContent: "space-between",
-      alignItems: "flex-start",
+      marginLeft: ".8rem",
+      fontSize: ".7rem"
+    },
+    onClick: carica
+  }, "Riprova")), /*#__PURE__*/React.createElement("div", {
+    style: {
+      display: "grid",
+      gridTemplateColumns: "repeat(4,1fr)",
       gap: "1rem",
-      flexWrap: "wrap"
+      marginBottom: "1.2rem"
     }
-  }, /*#__PURE__*/React.createElement("div", {
-    style: {
-      flex: 1
-    }
-  }, /*#__PURE__*/React.createElement("div", {
+  }, card("Restituzioni da fare", restTodo.length, somma(restTodo, "importo"), "#E8C97A"), card("Restituzioni completate", restDone.length, somma(restDone, "importo"), "#3aaa78"), card("Fatture da emettere", fattTodo.length, somma(fattTodo, "commissione"), "#6aabdf"), card("Fatture emesse", fattDone.length, somma(fattDone, "commissione"), "rgba(253,250,246,.3)")), tot && /*#__PURE__*/React.createElement("div", {
     style: {
       display: "flex",
-      alignItems: "center",
-      gap: ".7rem",
-      marginBottom: ".4rem"
+      gap: "1.6rem",
+      flexWrap: "wrap",
+      padding: ".8rem 1rem",
+      background: "rgba(253,250,246,.03)",
+      borderRadius: "3px",
+      marginBottom: "1.4rem",
+      fontSize: ".78rem",
+      color: "rgba(253,250,246,.5)"
     }
-  }, /*#__PURE__*/React.createElement("span", {
+  }, /*#__PURE__*/React.createElement("span", null, "Cauzioni in cassa: ", /*#__PURE__*/React.createElement("strong", {
     style: {
-      fontWeight: 500,
-      color: "var(--warm)"
-    }
-  }, a.name), /*#__PURE__*/React.createElement("span", {
-    style: {
-      fontSize: ".65rem",
-      color: "rgba(253,250,246,.35)"
-    }
-  }, "· ", a.asta)), /*#__PURE__*/React.createElement("div", {
-    style: {
-      fontSize: ".74rem",
-      color: "rgba(253,250,246,.45)",
-      lineHeight: 1.8
-    }
-  }, /*#__PURE__*/React.createElement("div", null, "📧 ", a.email), /*#__PURE__*/React.createElement("div", null, "🏦 IBAN: ", /*#__PURE__*/React.createElement("span", {
-    style: {
-      fontFamily: "monospace",
-      color: "var(--warm)",
-      letterSpacing: ".04em"
-    }
-  }, a.iban)), /*#__PURE__*/React.createElement("div", null, "📝 Causale: ", /*#__PURE__*/React.createElement("span", {
-    style: {
-      fontFamily: "monospace",
-      fontSize: ".7rem",
       color: "var(--amber-l)"
     }
-  }, a.causale)))), /*#__PURE__*/React.createElement("div", {
-    style: {
-      textAlign: "right",
-      flexShrink: 0
-    }
-  }, /*#__PURE__*/React.createElement("div", {
-    style: {
-      fontFamily: "'Cormorant Garamond',serif",
-      fontSize: "1.6rem",
-      fontWeight: 700,
-      color: "#E8C97A"
-    }
-  }, "€ ", a.importo.toLocaleString("it")), /*#__PURE__*/React.createElement("div", {
-    style: {
-      fontSize: ".68rem",
-      color: "rgba(253,250,246,.35)",
-      marginBottom: ".6rem"
-    }
-  }, "da restituire"), /*#__PURE__*/React.createElement("button", {
-    onClick: () => completa(a.id),
-    style: {
-      background: "rgba(58,170,120,.2)",
-      border: "1px solid rgba(58,170,120,.4)",
-      color: "#3aaa78",
-      padding: ".38rem 1rem",
-      borderRadius: "2px",
-      cursor: "pointer",
-      fontFamily: "'DM Sans',sans-serif",
-      fontSize: ".74rem",
-      letterSpacing: ".05em"
-    }
-  }, "✓ Bonifico effettuato")))))), fattTodo.length > 0 && /*#__PURE__*/React.createElement("div", {
-    style: {
-      marginBottom: "2rem"
-    }
-  }, /*#__PURE__*/React.createElement("div", {
-    style: {
-      fontSize: ".7rem",
-      letterSpacing: ".1em",
-      textTransform: "uppercase",
-      color: "#6aabdf",
-      marginBottom: ".9rem",
-      paddingBottom: ".5rem",
-      borderBottom: "1px solid rgba(106,171,223,.2)",
-      display: "flex",
-      alignItems: "center",
-      gap: ".6rem"
-    }
-  }, /*#__PURE__*/React.createElement("span", null, "🧾 Fatture da emettere — Aggiudicatari"), /*#__PURE__*/React.createElement("span", {
-    style: {
-      background: "rgba(106,171,223,.15)",
-      border: "1px solid rgba(106,171,223,.3)",
-      borderRadius: "10px",
-      padding: ".1rem .55rem",
-      fontSize: ".65rem"
-    }
-  }, fattTodo.length)), fattTodo.map(a => /*#__PURE__*/React.createElement("div", {
-    key: a.id,
-    style: {
-      background: "rgba(106,171,223,.05)",
-      border: "1px solid rgba(106,171,223,.15)",
-      borderRadius: "3px",
-      padding: "1rem",
-      marginBottom: ".75rem"
-    }
-  }, /*#__PURE__*/React.createElement("div", {
+  }, eurFmt(tot.cauzioni_in_cassa))), /*#__PURE__*/React.createElement("span", null, "Da restituire: ", /*#__PURE__*/React.createElement("strong", null, eurFmt(tot.cauzioni_da_restituire))), /*#__PURE__*/React.createElement("span", null, "Trattenute: ", /*#__PURE__*/React.createElement("strong", null, eurFmt(tot.cauzioni_trattenute))), /*#__PURE__*/React.createElement("span", null, "Royalty da incassare: ", /*#__PURE__*/React.createElement("strong", null, eurFmt(tot.royalty_da_incassare)))), /*#__PURE__*/React.createElement("div", {
     style: {
       display: "flex",
-      justifyContent: "space-between",
-      alignItems: "flex-start",
-      gap: "1rem",
+      gap: ".5rem",
+      marginBottom: "1.2rem",
       flexWrap: "wrap"
     }
-  }, /*#__PURE__*/React.createElement("div", {
+  }, [["tutte", "Tutte"], ["dafare", "⏳ Da fare"], ["restituzione", "↩ Restituzioni"], ["fatturazione", "🧾 Fatturazioni"], ["fatte", "✓ Fatte"]].map(([v, l]) => /*#__PURE__*/React.createElement("button", {
+    key: v,
+    className: filtro === v ? "baf" : "bag",
     style: {
-      flex: 1
-    }
-  }, /*#__PURE__*/React.createElement("div", {
+      fontSize: ".72rem",
+      padding: ".35rem .8rem"
+    },
+    onClick: () => setFiltro(v)
+  }, l))), azioni === null ? /*#__PURE__*/React.createElement("div", {
     style: {
-      display: "flex",
-      alignItems: "center",
-      gap: ".7rem",
-      marginBottom: ".4rem"
+      padding: "1.4rem",
+      color: "rgba(253,250,246,.4)",
+      fontSize: ".84rem"
     }
-  }, /*#__PURE__*/React.createElement("span", {
-    style: {
-      fontWeight: 500,
-      color: "var(--warm)"
-    }
-  }, a.name), /*#__PURE__*/React.createElement("span", {
-    style: {
-      fontSize: ".65rem",
-      color: "rgba(253,250,246,.35)"
-    }
-  }, "· ", a.asta)), /*#__PURE__*/React.createElement("div", {
-    style: {
-      fontSize: ".74rem",
-      color: "rgba(253,250,246,.45)",
-      lineHeight: 1.8
-    }
-  }, /*#__PURE__*/React.createElement("div", null, "📧 ", a.email), /*#__PURE__*/React.createElement("div", null, "💶 Caparra trattenuta: ", /*#__PURE__*/React.createElement("strong", {
-    style: {
-      color: "#e05c4e"
-    }
-  }, "€ ", a.caparra.toLocaleString("it"))), /*#__PURE__*/React.createElement("div", null, "🧾 Commissione Bidify: ", /*#__PURE__*/React.createElement("strong", {
-    style: {
-      color: "#6aabdf"
-    }
-  }, "€ ", a.commissione.toLocaleString("it"))), a.note && /*#__PURE__*/React.createElement("div", {
-    style: {
-      color: "rgba(253,250,246,.35)",
-      fontSize: ".7rem"
-    }
-  }, "📌 ", a.note))), /*#__PURE__*/React.createElement("div", {
-    style: {
-      textAlign: "right",
-      flexShrink: 0
-    }
-  }, /*#__PURE__*/React.createElement("div", {
-    style: {
-      fontFamily: "'Cormorant Garamond',serif",
-      fontSize: "1.6rem",
-      fontWeight: 700,
-      color: "#6aabdf"
-    }
-  }, "€ ", a.commissione.toLocaleString("it")), /*#__PURE__*/React.createElement("div", {
-    style: {
-      fontSize: ".68rem",
-      color: "rgba(253,250,246,.35)",
-      marginBottom: ".6rem"
-    }
-  }, "commissione da fatturare"), /*#__PURE__*/React.createElement("button", {
-    onClick: () => completa(a.id),
-    style: {
-      background: "rgba(106,171,223,.2)",
-      border: "1px solid rgba(106,171,223,.4)",
-      color: "#6aabdf",
-      padding: ".38rem 1rem",
-      borderRadius: "2px",
-      cursor: "pointer",
-      fontFamily: "'DM Sans',sans-serif",
-      fontSize: ".74rem",
-      letterSpacing: ".05em"
-    }
-  }, "🧾 Fattura emessa")))))), (restDone.length > 0 || fattDone.length > 0) && /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("div", {
-    style: {
-      fontSize: ".7rem",
-      letterSpacing: ".1em",
-      textTransform: "uppercase",
-      color: "rgba(253,250,246,.3)",
-      marginBottom: ".9rem",
-      paddingBottom: ".5rem",
-      borderBottom: "1px solid rgba(253,250,246,.08)"
-    }
-  }, "✓ Completate"), [...restDone, ...fattDone].map(a => /*#__PURE__*/React.createElement("div", {
-    key: a.id,
-    style: {
-      display: "flex",
-      justifyContent: "space-between",
-      alignItems: "center",
-      padding: ".65rem .9rem",
-      background: "rgba(253,250,246,.02)",
-      border: "1px solid rgba(253,250,246,.06)",
-      borderRadius: "2px",
-      marginBottom: ".4rem",
-      opacity: .7
-    }
-  }, /*#__PURE__*/React.createElement("div", {
-    style: {
-      fontSize: ".78rem"
-    }
-  }, /*#__PURE__*/React.createElement("span", {
-    style: {
-      color: "var(--warm)"
-    }
-  }, a.name), /*#__PURE__*/React.createElement("span", {
-    style: {
-      color: "rgba(253,250,246,.35)",
-      margin: "0 .5rem"
-    }
-  }, "·"), /*#__PURE__*/React.createElement("span", {
-    style: {
-      color: "rgba(253,250,246,.35)"
-    }
-  }, a.asta), /*#__PURE__*/React.createElement("span", {
-    style: {
-      marginLeft: ".7rem",
-      fontSize: ".65rem",
-      color: a.type === "restituzione" ? "#3aaa78" : "#6aabdf"
-    }
-  }, a.type === "restituzione" ? "↩ Restituzione" : "🧾 Fattura")), /*#__PURE__*/React.createElement("span", {
-    style: {
-      fontFamily: "'Cormorant Garamond',serif",
-      fontSize: "1.05rem",
-      color: "rgba(253,250,246,.4)"
-    }
-  }, "€ ", a.importo.toLocaleString("it"))))), azioni.every(a => a.status === "done") && /*#__PURE__*/React.createElement("div", {
+  }, "Caricamento…") : visibili.length === 0 ? /*#__PURE__*/React.createElement("div", {
     style: {
       textAlign: "center",
-      padding: "3rem",
-      color: "rgba(253,250,246,.3)"
+      padding: "2.4rem",
+      color: "rgba(253,250,246,.35)"
     }
   }, /*#__PURE__*/React.createElement("div", {
     style: {
       fontSize: "2rem",
       marginBottom: ".5rem"
     }
-  }, "✅"), /*#__PURE__*/React.createElement("div", null, "Tutte le azioni sono completate")));
+  }, "✅"), /*#__PURE__*/React.createElement("div", null, lista.length === 0 ? "Nessun movimento da lavorare: le righe nascono alla chiusura di un'asta." : "Niente in questa vista")) : visibili.map(a => /*#__PURE__*/React.createElement("div", {
+    key: a.tipo + a.id,
+    className: "modit",
+    style: {
+      opacity: a.stato === "done" ? .55 : 1
+    }
+  }, /*#__PURE__*/React.createElement("div", {
+    className: "modinfo"
+  }, /*#__PURE__*/React.createElement("div", {
+    className: "modname",
+    style: {
+      display: "flex",
+      alignItems: "center",
+      gap: ".6rem",
+      flexWrap: "wrap"
+    }
+  }, /*#__PURE__*/React.createElement("span", {
+    style: {
+      fontSize: ".72rem",
+      padding: ".12rem .5rem",
+      borderRadius: "2px",
+      background: a.tipo === "restituzione" ? "rgba(232,201,122,.15)" : "rgba(106,171,223,.15)",
+      color: a.tipo === "restituzione" ? "#E8C97A" : "#6aabdf"
+    }
+  }, a.tipo === "restituzione" ? "↩ Restituzione cauzione" : "🧾 Fattura commissione"), a.nome || "(nome non indicato)", a.stato === "done" && /*#__PURE__*/React.createElement("span", {
+    style: {
+      fontSize: ".7rem",
+      color: "#3aaa78"
+    }
+  }, "✓ fatta il ", dataFmt(a.data))), /*#__PURE__*/React.createElement("div", {
+    className: "modseller"
+  }, a.email, " · ", a.asta), /*#__PURE__*/React.createElement("div", {
+    className: "modseller",
+    style: {
+      marginTop: ".2rem"
+    }
+  }, a.tipo === "restituzione" ? /*#__PURE__*/React.createElement(React.Fragment, null, "Da bonificare ", /*#__PURE__*/React.createElement("strong", {
+    style: {
+      color: "var(--amber-l)"
+    }
+  }, eurFmt(a.importo)), " su ", a.iban ? /*#__PURE__*/React.createElement("code", {
+    style: {
+      fontSize: ".72rem"
+    }
+  }, a.iban) : /*#__PURE__*/React.createElement("em", {
+    style: {
+      color: "#d66a6a"
+    }
+  }, "IBAN mancante")) : /*#__PURE__*/React.createElement(React.Fragment, null, "Commissione ", /*#__PURE__*/React.createElement("strong", {
+    style: {
+      color: "#6aabdf"
+    }
+  }, eurFmt(a.commissione)), " · caparra trattenuta ", eurFmt(a.caparra))), /*#__PURE__*/React.createElement("div", {
+    className: "modseller",
+    style: {
+      marginTop: ".2rem",
+      fontSize: ".7rem"
+    }
+  }, "Causale: ", /*#__PURE__*/React.createElement("code", {
+    style: {
+      fontSize: ".7rem"
+    }
+  }, a.causale), /*#__PURE__*/React.createElement("button", {
+    className: "bag",
+    style: {
+      marginLeft: ".5rem",
+      fontSize: ".64rem",
+      padding: ".15rem .45rem"
+    },
+    onClick: () => copia(a.causale, a.id + "c")
+  }, copiato === a.id + "c" ? "copiata" : "copia"), a.iban && /*#__PURE__*/React.createElement("button", {
+    className: "bag",
+    style: {
+      marginLeft: ".35rem",
+      fontSize: ".64rem",
+      padding: ".15rem .45rem"
+    },
+    onClick: () => copia(a.iban, a.id + "i")
+  }, copiato === a.id + "i" ? "copiato" : "copia IBAN")), a.note && /*#__PURE__*/React.createElement("div", {
+    className: "modseller",
+    style: {
+      marginTop: ".2rem",
+      fontSize: ".7rem",
+      color: "rgba(253,250,246,.3)"
+    }
+  }, a.note)), /*#__PURE__*/React.createElement("div", {
+    style: {
+      display: "flex",
+      gap: ".5rem",
+      alignItems: "center"
+    }
+  }, /*#__PURE__*/React.createElement("button", {
+    className: a.stato === "done" ? "bag" : "baf",
+    disabled: busy === a.id + a.tipo,
+    onClick: () => completa(a, a.stato !== "done")
+  }, busy === a.id + a.tipo ? "…" : a.stato === "done" ? "Riapri" : a.tipo === "restituzione" ? "✓ Bonifico fatto" : "✓ Fattura emessa")))));
 }
 
 /* ─── ADMIN CAUZIONE TAB ─── */
@@ -8904,305 +9212,7 @@ function AdminPanel({
       fontSize: ".72rem"
     },
     onClick: () => setResetEmailSent(false)
-  }, "Invia di nuovo")))))), tab === "sellers" && /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement("div", {
-    className: "admtitle"
-  }, "Gestione venditori registrati"), [{
-    name: "Marco Conti",
-    email: "m.conti@mail.it",
-    status: "ok",
-    sold: 7,
-    pending: "€ 145"
-  }, {
-    name: "Francesca Bianchi",
-    email: "f.bianchi@mail.it",
-    status: "pending",
-    sold: 0,
-    pending: "—"
-  }, {
-    name: "Luca Verdi",
-    email: "l.verdi@mail.it",
-    status: "ok",
-    sold: 3,
-    pending: "€ 58"
-  }, {
-    name: "Giorgio Mori",
-    email: "g.mori@mail.it",
-    status: "rejected",
-    sold: 0,
-    pending: "—"
-  }].map((s, i) => /*#__PURE__*/React.createElement("div", {
-    key: i,
-    className: "modit"
-  }, /*#__PURE__*/React.createElement("div", {
-    className: "modinfo"
-  }, /*#__PURE__*/React.createElement("div", {
-    className: "modname",
-    style: {
-      display: "flex",
-      alignItems: "center",
-      gap: ".6rem"
-    }
-  }, s.name, /*#__PURE__*/React.createElement("span", {
-    className: `seller-badge ${s.status === "ok" ? "sb-ok" : s.status === "pending" ? "sb-pending" : "sb-rejected"}`
-  }, s.status === "ok" ? "✓ Verificato" : s.status === "pending" ? "⏳ In attesa" : "✕ Rifiutato")), /*#__PURE__*/React.createElement("div", {
-    className: "modseller"
-  }, s.email, " · ", s.sold, " oggetti venduti · Royalty pendente: ", s.pending)), /*#__PURE__*/React.createElement("div", {
-    style: {
-      display: "flex",
-      gap: ".5rem"
-    }
-  }, /*#__PURE__*/React.createElement("button", {
-    className: "bag"
-  }, "👁 Vedi doc."), s.status === "pending" && /*#__PURE__*/React.createElement("button", {
-    className: "baf"
-  }, "✓ Approva"))))), tab === "royalties" && /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement("div", {
-    className: "admtitle"
-  }, "Gestione royalties — Mobili: ", /*#__PURE__*/React.createElement("span", {
-    style: {
-      color: "var(--amber-l)"
-    }
-  }, royMobile, "%"), " · Immobili: ", /*#__PURE__*/React.createElement("span", {
-    style: {
-      color: "#6aabdf"
-    }
-  }, "per fascia")), /*#__PURE__*/React.createElement("div", {
-    style: {
-      background: "rgba(253,250,246,.04)",
-      border: "1px solid rgba(253,250,246,.08)",
-      borderRadius: "3px",
-      padding: "1.2rem",
-      marginBottom: "1.8rem"
-    }
-  }, /*#__PURE__*/React.createElement("div", {
-    style: {
-      display: "flex",
-      gap: "1.5rem",
-      flexWrap: "wrap",
-      marginBottom: "1rem"
-    }
-  }, /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("div", {
-    style: {
-      fontSize: ".68rem",
-      letterSpacing: ".08em",
-      textTransform: "uppercase",
-      color: "rgba(253,250,246,.32)",
-      marginBottom: ".5rem"
-    }
-  }, "🪑 Beni mobili (%)"), /*#__PURE__*/React.createElement("div", {
-    className: "pct-row"
-  }, /*#__PURE__*/React.createElement("input", {
-    className: "pct-input",
-    type: "number",
-    min: "1",
-    max: "30",
-    value: royMobile,
-    onChange: e => setRoyMobile(e.target.value)
-  }), /*#__PURE__*/React.createElement("span", {
-    style: {
-      color: "rgba(253,250,246,.4)",
-      fontSize: "1.2rem"
-    }
-  }, "%"))), /*#__PURE__*/React.createElement("div", {
-    style: {
-      flex: "1 1 100%"
-    }
-  }, /*#__PURE__*/React.createElement("div", {
-    style: {
-      fontSize: ".68rem",
-      letterSpacing: ".08em",
-      textTransform: "uppercase",
-      color: "rgba(253,250,246,.32)",
-      marginBottom: ".7rem"
-    }
-  }, "🏠 Immobili — commissioni per fascia di prezzo"), /*#__PURE__*/React.createElement("div", {
-    style: {
-      display: "grid",
-      gridTemplateColumns: "1fr auto",
-      gap: ".4rem .8rem",
-      alignItems: "center"
-    }
-  }, fasce.map((f, i) => /*#__PURE__*/React.createElement(React.Fragment, {
-    key: i
-  }, /*#__PURE__*/React.createElement("span", {
-    style: {
-      fontSize: ".76rem",
-      color: "rgba(253,250,246,.55)"
-    }
-  }, f.label), /*#__PURE__*/React.createElement("div", {
-    className: "pct-row",
-    style: {
-      gap: ".3rem"
-    }
-  }, /*#__PURE__*/React.createElement("input", {
-    className: "pct-input",
-    type: "number",
-    min: "0.5",
-    max: "10",
-    step: "0.5",
-    value: f.pct,
-    onChange: e => updFascia(i, e.target.value),
-    style: {
-      color: "#6aabdf",
-      width: "60px"
-    }
-  }), /*#__PURE__*/React.createElement("span", {
-    style: {
-      color: "rgba(253,250,246,.4)"
-    }
-  }, "%")))))), /*#__PURE__*/React.createElement("div", {
-    style: {
-      alignSelf: "flex-end",
-      paddingBottom: ".2rem"
-    }
-  }, /*#__PURE__*/React.createElement("button", {
-    className: "baf"
-  }, "Salva tariffe"))), /*#__PURE__*/React.createElement("p", {
-    style: {
-      fontSize: ".74rem",
-      color: "rgba(253,250,246,.3)"
-    }
-  }, "Le tariffe si applicano alle nuove aste. Le aste in corso mantengono la commissione precedente.")), /*#__PURE__*/React.createElement("div", {
-    className: "admtitle",
-    style: {
-      fontSize: "1.1rem"
-    }
-  }, "Royalties da incassare"), [{
-    seller: "Marco Conti",
-    item: "Olio su tela",
-    sale: 340,
-    pct: ROYALTY_MOBILE,
-    cat: "mobile",
-    status: "pending"
-  }, {
-    seller: "Francesca Bianchi",
-    item: "Libreria Noce",
-    sale: 580,
-    pct: ROYALTY_MOBILE,
-    cat: "mobile",
-    status: "paid"
-  }, {
-    seller: "Luca Verdi",
-    item: "Vinili Jazz x40",
-    sale: 290,
-    pct: ROYALTY_MOBILE,
-    cat: "mobile",
-    status: "pending"
-  }, {
-    seller: "G. Martinelli",
-    item: "App. Milano Navigli",
-    sale: 185000,
-    pct: getRoyaltyImmobile(185000),
-    cat: "immobile",
-    status: "pending"
-  }, {
-    seller: "Luca Verdi",
-    item: "Leica M6",
-    sale: 1240,
-    pct: ROYALTY_MOBILE,
-    cat: "mobile",
-    status: "paid"
-  }].map((r, i) => /*#__PURE__*/React.createElement("div", {
-    key: i,
-    className: "roy-row"
-  }, /*#__PURE__*/React.createElement("div", {
-    className: "roy-info"
-  }, /*#__PURE__*/React.createElement("div", {
-    style: {
-      fontWeight: 500,
-      marginBottom: ".18rem"
-    }
-  }, r.item), /*#__PURE__*/React.createElement("div", {
-    style: {
-      fontSize: ".72rem",
-      color: "rgba(253,250,246,.35)"
-    }
-  }, r.seller, " · Venduto a € ", r.sale.toLocaleString("it"))), /*#__PURE__*/React.createElement("div", {
-    style: {
-      display: "flex",
-      alignItems: "center",
-      gap: "1rem"
-    }
-  }, /*#__PURE__*/React.createElement("div", {
-    className: "roy-amount"
-  }, "€ ", (r.sale * r.pct / 100).toFixed(2)), /*#__PURE__*/React.createElement("span", {
-    className: `roy-status ${r.status === "paid" ? "rs-paid" : "rs-pending"}`
-  }, r.status === "paid" ? "Incassata" : "In attesa"), r.status === "pending" && /*#__PURE__*/React.createElement("button", {
-    className: "baf",
-    style: {
-      padding: ".3rem .75rem",
-      fontSize: ".68rem"
-    }
-  }, "Incassa")))), /*#__PURE__*/React.createElement("div", {
-    style: {
-      marginTop: "1.5rem",
-      padding: "1rem",
-      background: "rgba(253,250,246,.04)",
-      borderRadius: "2px",
-      fontSize: ".82rem",
-      color: "rgba(253,250,246,.5)"
-    }
-  }, "Totale royalties incassate questo mese: ", /*#__PURE__*/React.createElement("span", {
-    style: {
-      fontFamily: "'Cormorant Garamond',serif",
-      fontSize: "1.3rem",
-      color: "var(--amber-l)",
-      marginLeft: ".4rem"
-    }
-  }, "€ ", (580 * ROYALTY_MOBILE / 100 + 1240 * ROYALTY_MOBILE / 100).toFixed(2)))), tab === "cauzione" && /*#__PURE__*/React.createElement(CauzioneTab, null), tab === "contabilita" && /*#__PURE__*/React.createElement(ContabilitaTab, {
-    cauzioni: [{
-      id: "C001",
-      name: "Sofia Russo",
-      asta: "Olio su tela",
-      importo: 20,
-      status: "attiva",
-      azione: null
-    }, {
-      id: "C002",
-      name: "Andrea Ferretti",
-      asta: "Leica M6",
-      importo: 90,
-      status: "attiva",
-      azione: null
-    }, {
-      id: "C003",
-      name: "Elena Fontana",
-      asta: "Libreria Noce",
-      importo: 40,
-      status: "restituita",
-      azione: "restituzione",
-      restituita: "08/03/2026"
-    }, {
-      id: "C004",
-      name: "Paolo Galli",
-      asta: "App. Navigli",
-      importo: 16000,
-      status: "trattenuta",
-      azione: "fatturazione",
-      note: "Aggiudicatario"
-    }, {
-      id: "C005",
-      name: "Luca Verdi",
-      asta: "Vinili Jazz x40",
-      importo: 15,
-      status: "attiva",
-      azione: null
-    }, {
-      id: "C006",
-      name: "Carla Mancini",
-      asta: "Leica M6",
-      importo: 90,
-      status: "restituita",
-      azione: "restituzione",
-      restituita: "09/03/2026"
-    }, {
-      id: "C007",
-      name: "Marco Conti",
-      asta: "Porcellana Limoges",
-      importo: 10,
-      status: "attiva",
-      azione: null
-    }]
-  }), tab === "settings" && /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement("div", {
+  }, "Invia di nuovo")))))), tab === "sellers" && /*#__PURE__*/React.createElement(VenditoriTab, null), tab === "royalties" && /*#__PURE__*/React.createElement(RoyaltiesTab, null), tab === "cauzione" && /*#__PURE__*/React.createElement(CauzioneTab, null), tab === "contabilita" && /*#__PURE__*/React.createElement(ContabilitaTab, null), tab === "settings" && /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement("div", {
     className: "admtitle"
   }, "Impostazioni piattaforma"), /*#__PURE__*/React.createElement("p", {
     style: {
@@ -10717,6 +10727,9 @@ function App() {
     if (!window.supabase) return;
     // Un visitatore non puo contare i profili: il totale arriva
     // dal server, altrimenti la home mostrerebbe "0 iscritti".
+    getSB().rpc("tariffe").then(({ data }) => {
+      applicaTariffe(Array.isArray(data) ? data[0] : data);
+    }).catch(() => {});
     getSB().rpc("numeri_home").then(({ data }) => {
       const r = Array.isArray(data) ? data[0] : data;
       if (r) setNumeri({
