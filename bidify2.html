@@ -1004,7 +1004,7 @@ function ItemCard({
     style: {
       color: item.ts === "red" ? "var(--red)" : item.ts === "yellow" ? "#E6A817" : "var(--muted)"
     }
-  }, item.left)), /*#__PURE__*/React.createElement("span", {
+  }, item.left)), item.hasRes !== false && /*#__PURE__*/React.createElement("span", {
     className: `resb ${item.res ? "rok" : "rno"}`
   }, item.res ? "✓ Riserva" : "✗ Riserva"))));
 }
@@ -10643,16 +10643,15 @@ function App() {
   const [numeri, setNumeri] = useState(null);
   useEffect(() => {
     if (!window.supabase) return;
-    const inizioMese = new Date();
-    inizioMese.setDate(1); inizioMese.setHours(0, 0, 0, 0);
-    Promise.all([
-      getSB().from("auctions").select("id", { count: "exact", head: true }).in("status", ["attiva", "approvata"]),
-      getSB().from("profiles").select("id", { count: "exact", head: true }),
-      getSB().from("auctions").select("prezzo_aggiudicazione")
-        .eq("status", "aggiudicata").gte("data_aggiudicazione", inizioMese.toISOString())
-    ]).then(([a, p, v]) => {
-      const volume = (v.data || []).reduce((s, r) => s + (Number(r.prezzo_aggiudicazione) || 0), 0);
-      setNumeri({ attive: a.count ?? 0, iscritti: p.count ?? 0, volume });
+    // Un visitatore non puo contare i profili: il totale arriva
+    // dal server, altrimenti la home mostrerebbe "0 iscritti".
+    getSB().rpc("numeri_home").then(({ data }) => {
+      const r = Array.isArray(data) ? data[0] : data;
+      if (r) setNumeri({
+        attive: r.aste_attive ?? 0,
+        iscritti: r.iscritti ?? 0,
+        volume: Number(r.volume_mese) || 0
+      });
     }).catch(() => {});
   }, []);
 
@@ -10704,11 +10703,16 @@ function App() {
   useEffect(() => {
     if (!window.supabase) return;
     setLoadingAuctions(true);
-    sbDB.getAuctions({
-      status: ["attiva", "approvata"]
-    }).then(({
+    Promise.all([
+      sbDB.getAuctions({ status: ["attiva", "approvata"] }),
+      // Offerte e riserva non sono leggibili da chi non ha fatto
+      // accesso: il conteggio arriva gia fatto dal server.
+      getSB().rpc("statistiche_aste")
+    ]).then(([{
       data
-    }) => {
+    }, { data: stat }]) => {
+      const perAsta = {};
+      (stat || []).forEach(s => { perAsta[s.auction_id] = s; });
       if (data && data.length > 0) {
         // Mappa dati DB al formato frontend
         const mapped = data.map(a => ({
@@ -10717,11 +10721,12 @@ function App() {
           cat: a.categoria,
           cond: a.condizioni,
           desc: a.descrizione,
-          price: a.prezzo_base,
+          price: perAsta[a.id] ? Number(perAsta[a.id].migliore) : a.prezzo_base,
           basePrice: a.prezzo_base,
-          bestBid: a.prezzo_base,
-          bids: 0,
-          res: false,
+          bestBid: perAsta[a.id] ? Number(perAsta[a.id].migliore) : a.prezzo_base,
+          bids: perAsta[a.id] ? perAsta[a.id].n_offerte : 0,
+          hasRes: perAsta[a.id] ? !!perAsta[a.id].ha_riserva : false,
+          res: perAsta[a.id] ? !!perAsta[a.id].raggiunta : false,
           mistaOra: a.mista_ora,
           auctionType: a.tipo_asta,
           secondsLeft: a.sinc_durata_min * 60,
