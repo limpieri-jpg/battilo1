@@ -8275,30 +8275,30 @@ function AdminPanel({
   React.useEffect(() => {
     if (!window.supabase) return;
     setLoadingUsers(true);
-    getSB().from("profiles").select("id, nome, cognome, ragione_sociale, entity_type, ruolo, status, verificato, created_at, telefono, codice_fiscale, iban, indirizzo, citta, cap, provincia, pec, sdi, partita_iva, aste_create, offerte_fatte, cauzioni_attive").order("created_at", {
-      ascending: false
-    }).then(({
+    getSB().rpc("admin_iscritti").then(({
       data,
       error
     }) => {
+      if (error) alert("Anagrafica non caricata: " + error.message);
       if (data) {
         // Mappa al formato usato nel template
         const mapped = data.map(u => ({
           id: u.id,
           name: u.ragione_sociale || ((u.nome || "") + " " + (u.cognome || "")).trim() || "Utente " + u.id.substring(0, 8),
-          email: "—",
-          // email sta in auth.users, non in profiles
+          email: u.email || "—",
+          emailConfermata: u.email_confermata === true,
+          codice: u.codice || "",
           type: u.ruolo === "admin" ? "admin" : u.ruolo === "venditore" ? "venditore" : "acquirente",
           status: u.status || "attivo",
           regDate: u.created_at ? new Date(u.created_at).toLocaleDateString("it") : "—",
-          lastLogin: "—",
+          lastLogin: u.ultimo_accesso ? new Date(u.ultimo_accesso).toLocaleDateString("it") : "mai",
           phone: u.telefono || "",
           taxCode: u.codice_fiscale || "",
           iban: u.iban || "",
           verified: u.verificato || false,
-          aste: u.aste_create || 0,
-          offerte: u.offerte_fatte || 0,
-          cauzioni: u.cauzioni_attive || 0,
+          aste: u.aste || 0,
+          offerte: u.offerte || 0,
+          cauzioni: u.cauzioni || 0,
           entityType: u.entity_type || "privato",
           indirizzo: u.indirizzo || "",
           cap: u.cap || "",
@@ -10947,15 +10947,31 @@ function App() {
         error
       } = await sbAuth.signUp(regData.email, regData.pwd, {
         nome: regData.name?.split(" ")[0] || "",
-        cognome: regData.name?.split(" ").slice(1).join(" ") || ""
+        cognome: regData.name?.split(" ").slice(1).join(" ") || "",
+        entity_type: regData.entityType || "privato",
+        telefono: regData.phone || "",
+        codice_fiscale: regData.taxCode || "",
+        iban: regData.iban || "",
+        indirizzo: regData.indirizzo || "",
+        cap: regData.cap || "",
+        citta: regData.citta || "",
+        provincia: regData.provincia || "",
+        pec: regData.pec || "",
+        sdi: regData.sdi || "",
+        ragione_sociale: regData.companyName || "",
+        partita_iva: regData.piva || "",
+        ruolo: regData.isSeller ? "venditore" : "acquirente",
+        status: regData.isSeller ? "sospeso" : "attivo"
       });
       if (error) {
         alert("Errore registrazione: " + error.message);
         return;
       }
       if (data?.user) {
-        // Aggiorna profilo con dati completi
-        await sbDB.updateProfile(data.user.id, {
+        // Il profilo nasce gia completo dai metadati (trigger handle_new_user).
+        // Questa update e solo un allineamento: senza sessione (conferma via
+        // email ancora da fare) la RLS la respinge, ed e normale.
+        if (data.session) await sbDB.updateProfile(data.user.id, {
           nome: regData.name?.split(" ")[0] || "",
           cognome: regData.name?.split(" ").slice(1).join(" ") || "",
           entity_type: regData.entityType || "privato",
