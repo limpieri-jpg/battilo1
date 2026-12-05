@@ -895,6 +895,345 @@ const getBids = item => {
 };
 const MOCK_PHOTOS = ["https://images.unsplash.com/photo-1579783902614-a3fb3927b6a5?w=200&q=60", "https://images.unsplash.com/photo-1555041469-a586c61ea9bc?w=200&q=60", "https://images.unsplash.com/photo-1540075812090-2e2e8ace5e27?w=200&q=60"];
 
+// Sulla scheda prodotto una sincrona mostrava un conto alla rovescia
+// inventato di 2 ore. Una sincrona non ha una scadenza finche
+// l'operatore non apre la gara: qui si legge lo stato vero dal server,
+// e lo scarto fra l'orologio del server e quello del visitatore viene
+// tolto, cosi il numero coincide con quello in sala.
+function StatoSincrona({
+  auctionId,
+  mistaData,
+  mistaOra,
+  mistaSede
+}) {
+  const [stato, setStato] = React.useState(null);
+  const [scarto, setScarto] = React.useState(0);
+  const [adesso, setAdesso] = React.useState(Date.now());
+  const leggi = React.useCallback(async () => {
+    if (!auctionId || String(auctionId).length < 20 || !window.supabase) return;
+    const {
+      data,
+      error
+    } = await getSB().rpc("stato_gara", {
+      p_auction: auctionId
+    });
+    if (error || !data || !data[0]) return;
+    const r = data[0];
+    if (r.adesso) setScarto(new Date(r.adesso).getTime() - Date.now());
+    setStato(r);
+  }, [auctionId]);
+  React.useEffect(() => {
+    leggi();
+  }, [leggi]);
+  React.useEffect(() => {
+    if (!auctionId || String(auctionId).length < 20 || !window.supabase) return;
+    let canale = null;
+    getSB().auth.getSession().then(() => {
+      canale = getSB().channel("prodotto-gara-" + auctionId).on("postgres_changes", {
+        event: "*",
+        schema: "public",
+        table: "gara_sessions",
+        filter: "auction_id=eq." + auctionId
+      }, () => leggi()).subscribe();
+    });
+    const ripasso = setInterval(leggi, 15000);
+    return () => {
+      clearInterval(ripasso);
+      if (canale) getSB().removeChannel(canale);
+    };
+  }, [auctionId, leggi]);
+  React.useEffect(() => {
+    const t = setInterval(() => setAdesso(Date.now()), 1000);
+    return () => clearInterval(t);
+  }, []);
+  const corsivo = {
+    fontSize: ".8rem",
+    color: "var(--amber)",
+    fontStyle: "italic"
+  };
+  const quando = mistaData ? new Date(mistaData).toLocaleDateString("it") + (mistaOra ? " alle " + String(mistaOra).slice(0, 5) : "") : null;
+  if (!stato) {
+    return /*#__PURE__*/React.createElement("span", {
+      style: corsivo
+    }, quando ? "Apertura " + quando + (mistaSede ? " — " + mistaSede : "") : "In attesa di apertura");
+  }
+  if (stato.status === "chiusa") return /*#__PURE__*/React.createElement("span", {
+    style: corsivo
+  }, "Gara conclusa");
+  if (stato.status === "pausa") return /*#__PURE__*/React.createElement("span", {
+    style: corsivo
+  }, "Gara sospesa dall'operatore");
+  if (stato.status !== "in_corso" || !stato.scade_at) {
+    return /*#__PURE__*/React.createElement("span", {
+      style: corsivo
+    }, quando ? "Apertura " + quando + (mistaSede ? " — " + mistaSede : "") : "In attesa di apertura");
+  }
+  const restano = Math.max(0, Math.floor((new Date(stato.scade_at).getTime() - (adesso + scarto)) / 1000));
+  const mm = String(Math.floor(restano / 60)).padStart(2, "0");
+  const ss = String(restano % 60).padStart(2, "0");
+  return /*#__PURE__*/React.createElement("span", {
+    style: {
+      fontFamily: "Georgia,serif",
+      fontSize: "1.3rem",
+      color: restano <= 30 ? "#C0392B" : "var(--ink,inherit)"
+    }
+  }, mm, /*#__PURE__*/React.createElement("span", {
+    style: {
+      fontSize: ".6rem",
+      opacity: .5
+    }
+  }, " MIN "), ss, /*#__PURE__*/React.createElement("span", {
+    style: {
+      fontSize: ".6rem",
+      opacity: .5
+    }
+  }, " SEC"), /*#__PURE__*/React.createElement("span", {
+    style: {
+      display: "block",
+      fontSize: ".68rem",
+      color: "#2f8a60",
+      fontFamily: "'DM Sans',sans-serif"
+    }
+  }, "● gara in corso"));
+}
+
+
+// window.prompt e window.confirm: su telefono escono fuori dallo stile
+// del programma, non si possono annullare bene e non si vedono se il
+// browser li blocca. Questo e un dialogo normale, dentro la pagina.
+function Dialogo({
+  titolo,
+  testo,
+  campi,
+  scelte,
+  confermaTesto,
+  annullaTesto,
+  pericolo,
+  onConferma,
+  onAnnulla
+}) {
+  const [valori, setValori] = React.useState(() => {
+    const v = {};
+    (campi || []).forEach(c => {
+      v[c.nome] = c.valore != null ? String(c.valore) : "";
+    });
+    return v;
+  });
+  const [err, setErr] = React.useState("");
+  const conferma = () => {
+    const mancanti = (campi || []).filter(c => c.obbligatorio && !String(valori[c.nome] || "").trim());
+    if (mancanti.length) {
+      setErr("Manca: " + mancanti.map(c => c.etichetta).join(", "));
+      return;
+    }
+    onConferma(valori);
+  };
+  const campoStile = {
+    width: "100%",
+    boxSizing: "border-box",
+    borderRadius: "2px",
+    border: "1px solid rgba(0,0,0,.18)",
+    padding: ".5rem .65rem",
+    fontSize: ".85rem",
+    fontFamily: "'DM Sans',sans-serif",
+    marginBottom: ".55rem",
+    outline: "none"
+  };
+  return /*#__PURE__*/React.createElement("div", {
+    onClick: e => {
+      if (e.target === e.currentTarget) onAnnulla();
+    },
+    style: {
+      position: "fixed",
+      inset: 0,
+      background: "rgba(0,0,0,.45)",
+      zIndex: 9999,
+      display: "flex",
+      alignItems: "center",
+      justifyContent: "center",
+      padding: "1rem"
+    }
+  }, /*#__PURE__*/React.createElement("div", {
+    style: {
+      background: "#FDFAF6",
+      color: "#1a1a1a",
+      borderRadius: "3px",
+      padding: "1.2rem",
+      width: "100%",
+      maxWidth: "420px",
+      maxHeight: "86vh",
+      overflowY: "auto",
+      boxShadow: "0 12px 40px rgba(0,0,0,.35)"
+    }
+  }, /*#__PURE__*/React.createElement("div", {
+    style: {
+      fontFamily: "Georgia,serif",
+      fontSize: "1.05rem",
+      marginBottom: testo ? ".35rem" : ".8rem"
+    }
+  }, titolo), testo && /*#__PURE__*/React.createElement("div", {
+    style: {
+      fontSize: ".82rem",
+      lineHeight: 1.55,
+      color: "rgba(0,0,0,.6)",
+      marginBottom: ".8rem",
+      whiteSpace: "pre-line"
+    }
+  }, testo), (scelte || []).length > 0 && /*#__PURE__*/React.createElement("div", {
+    style: {
+      display: "flex",
+      gap: ".3rem",
+      flexWrap: "wrap",
+      marginBottom: ".55rem"
+    }
+  }, scelte.map(s => {
+    const attiva = valori[s.campo] === s.valore;
+    return /*#__PURE__*/React.createElement("button", {
+      key: s.valore,
+      onClick: () => setValori(v => ({
+        ...v,
+        [s.campo]: attiva ? "" : s.valore
+      })),
+      style: {
+        fontSize: ".72rem",
+        padding: ".25rem .6rem",
+        borderRadius: "2px",
+        cursor: "pointer",
+        border: "1px solid " + (attiva ? "#C8852A" : "rgba(0,0,0,.18)"),
+        background: attiva ? "rgba(200,133,42,.14)" : "transparent",
+        color: attiva ? "#9a6414" : "rgba(0,0,0,.55)"
+      }
+    }, s.etichetta || s.valore);
+  })), (campi || []).map(c => /*#__PURE__*/React.createElement("div", {
+    key: c.nome
+  }, /*#__PURE__*/React.createElement("label", {
+    style: {
+      display: "block",
+      fontSize: ".7rem",
+      color: "rgba(0,0,0,.45)",
+      marginBottom: ".15rem"
+    }
+  }, c.etichetta, c.obbligatorio ? " *" : ""), c.multilinea ? /*#__PURE__*/React.createElement("textarea", {
+    style: {
+      ...campoStile,
+      minHeight: "64px",
+      resize: "vertical"
+    },
+    value: valori[c.nome] || "",
+    maxLength: c.max || 500,
+    placeholder: c.suggerimento || "",
+    onChange: e => setValori(v => ({
+      ...v,
+      [c.nome]: e.target.value
+    }))
+  }) : /*#__PURE__*/React.createElement("input", {
+    style: campoStile,
+    type: c.tipo || "text",
+    value: valori[c.nome] || "",
+    maxLength: c.max || 200,
+    placeholder: c.suggerimento || "",
+    onKeyDown: e => {
+      if (e.key === "Enter") conferma();
+    },
+    onChange: e => setValori(v => ({
+      ...v,
+      [c.nome]: e.target.value
+    }))
+  }))), err && /*#__PURE__*/React.createElement("div", {
+    style: {
+      color: "#C0392B",
+      fontSize: ".76rem",
+      marginBottom: ".5rem"
+    }
+  }, err), /*#__PURE__*/React.createElement("div", {
+    style: {
+      display: "flex",
+      gap: ".45rem",
+      justifyContent: "flex-end",
+      marginTop: ".4rem"
+    }
+  }, /*#__PURE__*/React.createElement("button", {
+    onClick: onAnnulla,
+    style: {
+      padding: ".5rem .95rem",
+      borderRadius: "2px",
+      cursor: "pointer",
+      border: "1px solid rgba(0,0,0,.18)",
+      background: "transparent",
+      color: "rgba(0,0,0,.55)",
+      fontSize: ".82rem"
+    }
+  }, annullaTesto || "Annulla"), /*#__PURE__*/React.createElement("button", {
+    onClick: conferma,
+    style: {
+      padding: ".5rem .95rem",
+      borderRadius: "2px",
+      cursor: "pointer",
+      border: "none",
+      background: pericolo ? "#C0392B" : "#C8852A",
+      color: "#fff",
+      fontSize: ".82rem",
+      fontWeight: 600
+    }
+  }, confermaTesto || "Conferma"))));
+}
+
+
+// Un solo dialogo per tutto il programma, chiamato come una domanda:
+//   const r = await chiediDialogo({ titolo, campi: [...] });
+//   if (!r) return;            // annullato
+// Se per qualche motivo l'ospite non fosse montato, si torna alle
+// finestrelle del browser invece di bloccare il lavoro al banco.
+let _apriDialogo = null;
+function chiediDialogo(opzioni) {
+  return new Promise(risolvi => {
+    if (!_apriDialogo) {
+      const campi = opzioni.campi || [];
+      if (campi.length === 0) {
+        risolvi(window.confirm(opzioni.titolo) ? {} : null);
+        return;
+      }
+      const out = {};
+      for (const c of campi) {
+        const v = window.prompt(c.etichetta, c.valore != null ? String(c.valore) : "");
+        if (v === null) {
+          risolvi(null);
+          return;
+        }
+        out[c.nome] = v;
+      }
+      risolvi(out);
+      return;
+    }
+    _apriDialogo(opzioni, risolvi);
+  });
+}
+function HostDialoghi() {
+  const [coda, setCoda] = React.useState(null);
+  React.useEffect(() => {
+    _apriDialogo = (opzioni, risolvi) => setCoda({
+      opzioni,
+      risolvi
+    });
+    return () => {
+      _apriDialogo = null;
+    };
+  }, []);
+  if (!coda) return null;
+  return /*#__PURE__*/React.createElement(Dialogo, {
+    ...coda.opzioni,
+    onConferma: valori => {
+      setCoda(null);
+      coda.risolvi(valori);
+    },
+    onAnnulla: () => {
+      setCoda(null);
+      coda.risolvi(null);
+    }
+  });
+}
+
+
 /* ─── COUNTDOWN ─── */
 function useCD(init) {
   const [s, setS] = useState(init);
@@ -1707,8 +2046,11 @@ function DetailModal({
     }
   }, /*#__PURE__*/React.createElement("span", {
     className: "bk"
-  }, auctionType === "asincrona" ? "📅 Stato asta" : auctionType === "mista" ? "🏛 Apertura gara" : "⏱ Tempo alla chiusura"), /*#__PURE__*/React.createElement("div", null, auctionType === "sincrona" ? /*#__PURE__*/React.createElement(CD, {
-    seconds: item.secondsLeft || 7200
+  }, auctionType === "asincrona" ? "📅 Stato asta" : auctionType === "mista" ? "🏛 Apertura gara" : "⏱ Tempo alla chiusura"), /*#__PURE__*/React.createElement("div", null, auctionType === "sincrona" ? /*#__PURE__*/React.createElement(StatoSincrona, {
+    auctionId: item.id,
+    mistaData: item.mistaData,
+    mistaOra: item.mistaOra,
+    mistaSede: item.mistaSede
   }) : /*#__PURE__*/React.createElement("span", {
     style: {
       fontSize: ".8rem",
@@ -5168,7 +5510,7 @@ function AbilitazioniLotto() {
   const [caric, setCaric] = React.useState(false);
   const [err, setErr] = React.useState("");
   React.useEffect(() => {
-    getSB().from("auctions").select("id, titolo, prezzo_base, status").in("status", ["attiva", "approvata"]).order("created_at", {
+    getSB().from("auctions").select("id, titolo, prezzo_base, status").in("status", ["bozza", "in_revisione", "attiva", "approvata"]).order("created_at", {
       ascending: false
     }).then(({
       data,
@@ -5200,6 +5542,24 @@ function AbilitazioniLotto() {
   React.useEffect(() => {
     carica(astaId);
   }, [astaId, carica]);
+  // Claudio puo registrare una cauzione mentre questa pagina e aperta:
+  // senza questo, i numeri a schermo invecchiano in silenzio.
+  React.useEffect(() => {
+    if (!astaId) return;
+    const canali = [];
+    getSB().auth.getSession().then(() => {
+      canali.push(getSB().channel("abil-cauzioni-" + astaId).on("postgres_changes", {
+        event: "*", schema: "public", table: "deposits", filter: "auction_id=eq." + astaId
+      }, () => carica(astaId)).subscribe(), getSB().channel("abil-partecipanti-" + astaId).on("postgres_changes", {
+        event: "*", schema: "public", table: "auction_participants", filter: "auction_id=eq." + astaId
+      }, () => carica(astaId)).subscribe());
+    });
+    const ripasso = setInterval(() => carica(astaId), 30000);
+    return () => {
+      clearInterval(ripasso);
+      canali.forEach(c => getSB().removeChannel(c));
+    };
+  }, [astaId, carica]);
   const eur = n => "€ " + Number(n || 0).toLocaleString("it", {
     maximumFractionDigits: 2
   });
@@ -5207,9 +5567,23 @@ function AbilitazioniLotto() {
     let nota = null;
     const manca = Number(r.cauzione_manca || 0);
     if (acceso && manca > 0) {
-      nota = window.prompt(r.nome + " ha versato " + eur(r.importo_cauzione) + " su " + eur(r.cauzione_richiesta) + " richiesti: mancano " + eur(manca) + ".\n\nAbiliti lo stesso? Scrivi il motivo (resta agli atti).", "Accrediti verificati sul conto");
-      if (nota === null) return;
-    } else if (!acceso && !window.confirm("Togliere l'abilitazione a " + r.nome + "?")) return;
+      const d = await chiediDialogo({
+        titolo: "Abiliti " + r.nome + " sotto il minimo?",
+        testo: "Ha versato " + eur(r.importo_cauzione) + " su " + eur(r.cauzione_richiesta) +
+               " richiesti: mancano " + eur(manca) + ".\nIl motivo resta agli atti.",
+        campi: [{ nome: "motivo", etichetta: "Motivo", valore: "Accrediti verificati sul conto", multilinea: true, max: 200 }],
+        confermaTesto: "Abilita", pericolo: true
+      });
+      if (!d) return;
+      nota = d.motivo;
+    } else if (!acceso) {
+      const d = await chiediDialogo({
+        titolo: "Togliere l'abilitazione?",
+        testo: r.nome + " non potra piu offrire su questo lotto.",
+        confermaTesto: "Togli", pericolo: true
+      });
+      if (!d) return;
+    }
     const {
       error
     } = await getSB().rpc("abilita_partecipante", {
@@ -5225,12 +5599,21 @@ function AbilitazioniLotto() {
     carica(astaId);
   };
   const versa = async r => {
-    const imp = window.prompt("Importo ricevuto da " + r.nome + " (€):", String(Number(r.cauzione_manca || 0) || ""));
-    if (imp === null) return;
-    const met = window.prompt("Metodo: bonifico, assegno, contanti, carta o paypal", "bonifico");
-    if (met === null) return;
-    const rif = window.prompt("Estremi (CRO del bonifico, n. assegno) — restano agli atti:");
-    if (rif === null) return;
+    const d = await chiediDialogo({
+      titolo: "Cauzione ricevuta da " + r.nome,
+      testo: Number(r.cauzione_manca || 0) > 0
+        ? "Mancano " + eur(r.cauzione_manca) + " al minimo richiesto."
+        : "La cauzione minima è già coperta: questo versamento si somma.",
+      scelte: ["bonifico", "assegno", "contanti", "carta", "paypal"].map(v => ({ campo: "metodo", valore: v })),
+      campi: [
+        { nome: "importo", etichetta: "Importo in euro", tipo: "number", valore: String(Number(r.cauzione_manca || 0) || ""), obbligatorio: true },
+        { nome: "metodo", etichetta: "Metodo", valore: "bonifico", obbligatorio: true },
+        { nome: "riferimento", etichetta: "Estremi (CRO, n. assegno) — restano agli atti" }
+      ],
+      confermaTesto: "Registra"
+    });
+    if (!d) return;
+    const imp = d.importo, met = d.metodo, rif = d.riferimento;
     const {
       error
     } = await getSB().rpc("registra_cauzione_banco", {
@@ -6127,10 +6510,18 @@ function BancoRicerca({
   const aggiungi = async (p, conCauzione) => {
     setBusy(true);
     try {
-      const t = window.prompt("Documento esibito (tipo):", "Carta d'identità");
-      if (t === null) return;
-      const n = window.prompt("Numero documento:");
-      if (n === null) return;
+      const d = await chiediDialogo({
+        titolo: "Registra la presenza in sala",
+        testo: nomeDi(p),
+        scelte: ["Carta d'identità", "Patente", "Passaporto"].map(v => ({ campo: "tipo", valore: v })),
+        campi: [
+          { nome: "tipo", etichetta: "Documento esibito", valore: "Carta d'identità", obbligatorio: true },
+          { nome: "numero", etichetta: "Numero documento", obbligatorio: true }
+        ],
+        confermaTesto: "Registra"
+      });
+      if (!d) return;
+      const t = d.tipo, n = d.numero;
       await onRegistra(p.id, t, n);
       if (conCauzione) await onCauzione(p.id, nomeDi(p));
       setQ("");
@@ -6482,7 +6873,7 @@ function ChatUtente({
       color: "rgba(253,250,246,.28)",
       marginTop: ".15rem"
     }
-  }, m.ora, " · ", m.mio ? "tu" : "Operatore"))))), /*#__PURE__*/React.createElement("div", {
+  }, m.ora, " · ", m.mio ? "tu" : (m.userName || "Operatore")))))), /*#__PURE__*/React.createElement("div", {
     style: {
       display: "flex",
       gap: ".4rem",
@@ -6709,6 +7100,7 @@ function SchedaGara({
     tipo: "presenza"
   }]);
   const [partecipanti, setPartecipanti] = React.useState(DEMO_PARTECIPANTI);
+  const [numPartecipanti, setNumPartecipanti] = React.useState(0);
   const [caricaErr, setCaricaErr] = React.useState("");
   const [audioOn, setAudioOn] = React.useState(false);
   const nOfferteRef = React.useRef(null);
@@ -6749,11 +7141,18 @@ function SchedaGara({
   const ricaricaGara = React.useCallback(async () => {
     if (!garaLive) return;
     const [{ data: abil, error: e1 }, { data: off, error: e2 }] = await Promise.all([
-      getSB().rpc("abilitati_asta", { p_auction: asta.id }),
+      isOperatore
+        ? getSB().rpc("abilitati_asta", { p_auction: asta.id })
+        : getSB().rpc("conteggio_partecipanti", { p_auction: asta.id }),
       getSB().rpc("offerte_pubbliche", { p_auction: asta.id })
     ]);
     if (e1 || e2) { setCaricaErr((e1 || e2).message); return; }
-    setPartecipanti((abil || []).map(a => ({
+    if (!isOperatore) {
+      // Al pubblico bastano i numeri: nomi, recapiti e cauzioni
+      // degli altri offerenti non escono dal banco.
+      setNumPartecipanti(typeof abil === "number" ? abil : 0);
+      setPartecipanti([]);
+    } else setPartecipanti((abil || []).map(a => ({
       id: a.user_id,
       codice: a.codice,
       nome: a.nome,
@@ -6778,7 +7177,7 @@ function SchedaGara({
     }));
     setOfferte(lista);
     if (lista.length) setOffertaCorrente(Math.max(...lista.map(o => o.importo)));
-  }, [asta.id, garaLive]);
+  }, [asta.id, garaLive, isOperatore]);
 
   React.useEffect(() => { ricaricaGara(); }, [ricaricaGara]);
 
@@ -6909,11 +7308,14 @@ function SchedaGara({
   const aggiudica = async (ancheSottoRiserva) => {
     setCaricaErr("");
     if (!garaLive) return;
-    if (!ancheSottoRiserva && !window.confirm(
-      "Chiudere la gara e aggiudicare al miglior offerente?\n\n" +
-      "La cauzione dell'aggiudicatario viene trattenuta a titolo di caparra, " +
-      "tutte le altre vengono restituite."
-    )) return;
+    if (!ancheSottoRiserva) {
+      const d = await chiediDialogo({
+        titolo: "Chiudere la gara e aggiudicare?",
+        testo: "Si aggiudica al miglior offerente.\n\nLa cauzione dell'aggiudicatario viene trattenuta a titolo di caparra, tutte le altre vengono restituite.",
+        confermaTesto: "Aggiudica", pericolo: true
+      });
+      if (!d) return;
+    }
     const { data, error } = await getSB().rpc("aggiudica_asta", {
       p_auction: asta.id,
       p_anche_sotto_riserva: !!ancheSottoRiserva
@@ -6930,12 +7332,19 @@ function SchedaGara({
   const registraCauzioneBanco = async (userId, nome) => {
     setCaricaErr("");
     if (!garaLive) return;
-    const imp = window.prompt("Importo cauzione ricevuta da " + nome + " (€):");
-    if (imp === null) return;
-    const met = window.prompt("Metodo: assegno, contanti, bonifico, carta o paypal", "assegno");
-    if (met === null) return;
-    const rif = window.prompt("Estremi del titolo (n. assegno, banca) — restano agli atti:");
-    if (rif === null) return;
+    const d = await chiediDialogo({
+      titolo: "Cauzione ricevuta da " + nome,
+      testo: "I versamenti dello stesso partecipante si sommano.",
+      scelte: ["assegno", "contanti", "bonifico", "carta", "paypal"].map(v => ({ campo: "metodo", valore: v })),
+      campi: [
+        { nome: "importo", etichetta: "Importo in euro", tipo: "number", obbligatorio: true },
+        { nome: "metodo", etichetta: "Metodo", valore: "assegno", obbligatorio: true },
+        { nome: "riferimento", etichetta: "Estremi del titolo (n. assegno, banca) — restano agli atti" }
+      ],
+      confermaTesto: "Registra"
+    });
+    if (!d) return;
+    const imp = d.importo, met = d.metodo, rif = d.riferimento;
     const { error } = await getSB().rpc("registra_cauzione_banco", {
       p_auction: asta.id,
       p_user: userId,
@@ -6956,14 +7365,22 @@ function SchedaGara({
     let nota = null;
     if (abilita && Number(p.manca || 0) > 0) {
       const eur = n => "\u20AC " + Number(n || 0).toLocaleString("it");
-      nota = window.prompt(
-        p.nome + " ha versato " + eur(p.versata) + " su " + eur(p.richiesta) +
-        " richiesti: mancano " + eur(p.manca) + ".\n\n" +
-        "Abiliti lo stesso? Scrivi il motivo (resta agli atti), oppure annulla.",
-        "Accrediti verificati sul conto");
-      if (nota === null) return;
+      const d = await chiediDialogo({
+        titolo: "Abiliti " + p.nome + " sotto il minimo?",
+        testo: "Ha versato " + eur(p.versata) + " su " + eur(p.richiesta) +
+               " richiesti: mancano " + eur(p.manca) + ".\nIl motivo resta agli atti.",
+        campi: [{ nome: "motivo", etichetta: "Motivo", valore: "Accrediti verificati sul conto", multilinea: true, max: 200 }],
+        confermaTesto: "Abilita", pericolo: true
+      });
+      if (!d) return;
+      nota = d.motivo;
     } else if (!abilita) {
-      if (!window.confirm("Togliere l'abilitazione a offrire a " + p.nome + "?")) return;
+      const d = await chiediDialogo({
+        titolo: "Togliere l'abilitazione?",
+        testo: p.nome + " non potrà più offrire su questo lotto.",
+        confermaTesto: "Togli", pericolo: true
+      });
+      if (!d) return;
     }
     const { error } = await getSB().rpc("abilita_partecipante", {
       p_auction: asta.id, p_user: p.id, p_abilita: abilita, p_nota: nota
@@ -7236,7 +7653,8 @@ function SchedaGara({
       color: "rgba(253,250,246,.4)",
       marginTop: ".5rem"
     }
-  }, offerte.length, " offerte · Offerta min: € ", (offertaCorrente + 10).toLocaleString("it"))), /*#__PURE__*/React.createElement("div", {
+  }, offerte.length, " offerte · Offerta min: € ", (offertaCorrente + 10).toLocaleString("it"),
+     !isOperatore && numPartecipanti > 0 ? " · " + numPartecipanti + " abilitati" : "")), /*#__PURE__*/React.createElement("div", {
     style: {
       background: "rgba(28,26,23,.8)",
       border: `2px solid ${urgentColor}44`,
@@ -7543,7 +7961,7 @@ function SchedaGara({
       color: "rgba(253,250,246,.25)",
       marginTop: ".15rem"
     }
-  }, m.ora, " · Operatore")))))), !isOperatore && utenteId && /*#__PURE__*/React.createElement(ChatUtente, {
+  }, m.ora, " · ", m.mio ? "tu" : (m.userName || "Operatore"))))))), !isOperatore && utenteId && /*#__PURE__*/React.createElement(ChatUtente, {
     messaggi: chat.filter(m => m.tipo === "operatore-privato" || m.tipo === "utente"),
     onInvia: inviaDaUtente
   }), isOperatore && /*#__PURE__*/React.createElement("div", {
@@ -7835,12 +8253,19 @@ function SchedaGara({
       color: "rgba(253,250,246,.5)"
     }
   }, p.offerta != null ? "€ " + p.offerta.toLocaleString("it") : "—"), !p.presente && p.id && garaLive && /*#__PURE__*/React.createElement("button", {
-    onClick: () => {
-      const t = window.prompt("Documento esibito (tipo), es. Carta d'identità:");
-      if (t === null) return;
-      const n = window.prompt("Numero documento:");
-      if (n === null) return;
-      registraPresenza(p.id, t, n);
+    onClick: async () => {
+      const d = await chiediDialogo({
+        titolo: "Registra la presenza in sala",
+        testo: p.nome,
+        scelte: ["Carta d'identità", "Patente", "Passaporto"].map(v => ({ campo: "tipo", valore: v })),
+        campi: [
+          { nome: "tipo", etichetta: "Documento esibito", valore: "Carta d'identità", obbligatorio: true },
+          { nome: "numero", etichetta: "Numero documento", obbligatorio: true }
+        ],
+        confermaTesto: "Registra"
+      });
+      if (!d) return;
+      registraPresenza(p.id, d.tipo, d.numero);
     },
     style: {
       fontSize: ".62rem",
@@ -10859,6 +11284,138 @@ function MieAste({
 // L'iscritto non puo correggere da solo i dati che fanno fede
 // (identita, lotto gia pubblicato): chiede, e la richiesta resta
 // dentro il programma invece di finire in una casella di posta.
+// Metà del lavoro di stamattina: l'iscritto apriva la richiesta e poi
+// non ne sapeva più nulla. Qui le rilegge con stato e risposta.
+function MieRichieste({
+  ricarica
+}) {
+  const [righe, setRighe] = React.useState([]);
+  const [caric, setCaric] = React.useState(true);
+  const [err, setErr] = React.useState("");
+  const carica = React.useCallback(async () => {
+    setCaric(true);
+    setErr("");
+    const {
+      data,
+      error
+    } = await getSB().from("richieste_correzione").select("id, created_at, tipo, stato, dato, valore, motivo, risposta, risposto_at, auctions(titolo)").order("created_at", {
+      ascending: false
+    });
+    setCaric(false);
+    if (error) {
+      setErr(error.message);
+      return;
+    }
+    setRighe(data || []);
+  }, []);
+  React.useEffect(() => {
+    carica();
+  }, [carica, ricarica]);
+  const colore = {
+    aperta: "#C8852A",
+    in_lavorazione: "#C8852A",
+    risolta: "#2f8a60",
+    respinta: "#C0392B"
+  };
+  const etichetta = {
+    aperta: "in attesa",
+    in_lavorazione: "in lavorazione",
+    risolta: "risolta",
+    respinta: "non accolta"
+  };
+  const tipoEtichetta = {
+    asta: "Lotto",
+    identita: "Dati identificativi",
+    altro: "Altro"
+  };
+  if (caric) return /*#__PURE__*/React.createElement("div", {
+    style: {
+      fontSize: ".78rem",
+      color: "var(--muted)"
+    }
+  }, "Carico le tue richieste…");
+  if (err) return /*#__PURE__*/React.createElement("div", {
+    style: {
+      fontSize: ".78rem",
+      color: "#C0392B"
+    }
+  }, err);
+  if (righe.length === 0) return null;
+  return /*#__PURE__*/React.createElement("div", {
+    style: {
+      marginTop: "1.2rem"
+    }
+  }, /*#__PURE__*/React.createElement("div", {
+    style: {
+      fontSize: ".82rem",
+      fontWeight: 600,
+      marginBottom: ".5rem"
+    }
+  }, "Le tue richieste di correzione"), righe.map(r => /*#__PURE__*/React.createElement("div", {
+    key: r.id,
+    style: {
+      border: "1px solid var(--border)",
+      borderLeft: "3px solid " + (colore[r.stato] || "var(--border)"),
+      borderRadius: "2px",
+      padding: ".7rem .85rem",
+      marginBottom: ".5rem"
+    }
+  }, /*#__PURE__*/React.createElement("div", {
+    style: {
+      display: "flex",
+      justifyContent: "space-between",
+      flexWrap: "wrap",
+      gap: ".4rem"
+    }
+  }, /*#__PURE__*/React.createElement("div", {
+    style: {
+      fontSize: ".78rem",
+      fontWeight: 600
+    }
+  }, tipoEtichetta[r.tipo] || r.tipo, r.auctions && r.auctions.titolo ? " — " + r.auctions.titolo : ""), /*#__PURE__*/React.createElement("div", {
+    style: {
+      fontSize: ".72rem",
+      color: colore[r.stato]
+    }
+  }, etichetta[r.stato] || r.stato)), /*#__PURE__*/React.createElement("div", {
+    style: {
+      fontSize: ".72rem",
+      color: "var(--muted)",
+      margin: ".2rem 0 .4rem"
+    }
+  }, new Date(r.created_at).toLocaleString("it")), /*#__PURE__*/React.createElement("div", {
+    style: {
+      fontSize: ".8rem",
+      lineHeight: 1.5
+    }
+  }, /*#__PURE__*/React.createElement("strong", null, r.dato), " → ", r.valore), r.motivo && /*#__PURE__*/React.createElement("div", {
+    style: {
+      fontSize: ".76rem",
+      color: "var(--muted)",
+      marginTop: ".15rem"
+    }
+  }, r.motivo), r.risposta && /*#__PURE__*/React.createElement("div", {
+    style: {
+      fontSize: ".78rem",
+      background: "var(--cream)",
+      borderRadius: "2px",
+      padding: ".5rem .65rem",
+      marginTop: ".5rem"
+    }
+  }, /*#__PURE__*/React.createElement("strong", null, "Risposta:"), " ", r.risposta, r.risposto_at && /*#__PURE__*/React.createElement("span", {
+    style: {
+      color: "var(--muted)"
+    }
+  }, " · ", new Date(r.risposto_at).toLocaleString("it"))), !r.risposta && r.stato === "aperta" && /*#__PURE__*/React.createElement("div", {
+    style: {
+      fontSize: ".74rem",
+      color: "var(--muted)",
+      marginTop: ".4rem"
+    }
+  }, "La richiesta è arrivata all'operatore. Ti rispondiamo qui."))));
+}
+
+
 function FormCorrezione({
   tipo,
   auctionId,
@@ -11044,8 +11601,17 @@ function RichiesteTab() {
   const rispondi = async (r, stato) => {
     let testo = null;
     if (stato === "risolta" || stato === "respinta") {
-      testo = window.prompt((stato === "risolta" ? "Cosa hai corretto?" : "Perché la respingi?") + "\nIl testo lo legge " + r.iscritto + ".", stato === "risolta" ? "Corretto come richiesto." : "");
-      if (testo === null) return;
+      const d = await chiediDialogo({
+        titolo: stato === "risolta" ? "Cosa hai corretto?" : "Perché la respingi?",
+        testo: "Il testo lo legge " + r.iscritto + ".",
+        campi: [{ nome: "risposta", etichetta: "Risposta", multilinea: true, max: 1000,
+                  valore: stato === "risolta" ? "Corretto come richiesto." : "",
+                  obbligatorio: stato === "respinta" }],
+        confermaTesto: stato === "risolta" ? "Segna risolta" : "Respingi",
+        pericolo: stato === "respinta"
+      });
+      if (!d) return;
+      testo = d.risposta;
     }
     const {
       error
@@ -11357,6 +11923,7 @@ function ProfileModal({
     }
   };
   const [chiedoCorrezione, setChiedoCorrezione] = React.useState(false);
+  const [ricaricaRichieste, setRicaricaRichieste] = React.useState(0);
   const richiediModifica = () => setChiedoCorrezione(true);
   const richiediModificaPosta = () => {
     const subj = encodeURIComponent("Richiesta modifica dati identificativi — " + (user?.email || ""));
@@ -11498,8 +12065,11 @@ function ProfileModal({
   }, /*#__PURE__*/React.createElement(FormCorrezione, {
     tipo: "identita",
     suggerimenti: ["Nome", "Cognome", "Codice fiscale", "Email", "Ragione sociale", "Partita IVA"],
+    onFatto: () => setRicaricaRichieste(n => n + 1),
     onAnnulla: () => setChiedoCorrezione(false)
   })), /*#__PURE__*/React.createElement("div", {
+    style: { margin: "0 0 1.4rem" }
+  }, /*#__PURE__*/React.createElement(MieRichieste, { ricarica: ricaricaRichieste })), /*#__PURE__*/React.createElement("div", {
     style: {
       display: "flex",
       justifyContent: "space-between",
@@ -12445,7 +13015,7 @@ function App() {
     }
   }));
 }
-ReactDOM.createRoot(document.getElementById("root")).render(React.createElement(App));
+ReactDOM.createRoot(document.getElementById("root")).render(React.createElement(React.Fragment, null, React.createElement(App), React.createElement(HostDialoghi)));
 
   </script>
 </body>
