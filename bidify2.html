@@ -5638,6 +5638,13 @@ const sbloccaAudio = () => {
   if (ctx) nota(880, 0, 0.08, 0.04);
 };
 
+// Anticipo dello zero a schermo rispetto alla scadenza del server.
+// Il termine e perentorio: oltre scade_at il server non accetta piu
+// nulla (tolleranza_chiusura = 0). Perche nessuno si veda rifiutare
+// un'offerta mentre legge ancora "01", le finestre mostrano lo zero
+// qualche istante PRIMA: quando c'e tempo a schermo, c'e davvero.
+const MARGINE_ANTICIPO_MS = 2000;
+
 // ── Cronometro di gara ancorato al server ─────────────────────────
 // Le finestre non contano il tempo: leggono da gara_sessions
 // l'istante di scadenza e mostrano quanto manca, corretto dello
@@ -5698,9 +5705,9 @@ function useTimerGara(auctionId, attivo, durataDefault) {
     if (stato !== "in_corso" || !scadeAt) return;
     const tick = () => {
       const adesso = Date.now() - scarto;
-      // arrotondamento per DIFETTO: lo schermo e sempre un po'
+      // arrotondamento per DIFETTO + anticipo: lo schermo e sempre
       // piu prudente del server, mai in ritardo
-      setResiduo(Math.max(0, Math.floor((scadeAt - adesso) / 1000)));
+      setResiduo(Math.max(0, Math.floor((scadeAt - MARGINE_ANTICIPO_MS - adesso) / 1000)));
     };
     tick();
     const id = setInterval(tick, 100);
@@ -6139,36 +6146,6 @@ function SchedaGara({
     if (cdServer.errore) setCaricaErr("Timer: " + cdServer.errore);
   }, [cdServer.errore]);
 
-  // Campanella a ogni rilancio (non al primo caricamento)
-  React.useEffect(() => {
-    const n = offerte.length;
-    if (nOfferteRef.current === null) { nOfferteRef.current = n; return; }
-    if (n > nOfferteRef.current && audioOn) suonaRilancio();
-    nOfferteRef.current = n;
-  }, [offerte.length, audioOn]);
-
-  // Avvisi a 30, 20 e 10 secondi: una sola volta per soglia,
-  // e la soglia si riarma se il timer riparte su un rilancio
-  React.useEffect(() => {
-    if (!cd.running) { sogliaRef.current = null; return; }
-    const t = cd.total;
-    if (t > 30) { sogliaRef.current = null; return; }
-    const soglia = t <= 10 ? 10 : t <= 20 ? 20 : 30;
-    if (sogliaRef.current !== soglia) {
-      sogliaRef.current = soglia;
-      if (audioOn) suonaAvviso(soglia);
-    }
-  }, [cd.total, cd.running, audioOn]);
-
-  // Chiusura
-  const chiusaRef = React.useRef(false);
-  React.useEffect(() => {
-    if (cd.chiusa && !chiusaRef.current) {
-      chiusaRef.current = true;
-      if (audioOn) suonaChiusura();
-    }
-    if (!cd.chiusa) chiusaRef.current = false;
-  }, [cd.chiusa, audioOn]);
   const [offertaCorrente, setOffertaCorrente] = React.useState(Number(asta.bestBid ?? asta.prezzoBase ?? asta.basePrice ?? 0));
   const [offerte, setOfferte] = React.useState([{
     id: "#U004",
@@ -6200,6 +6177,37 @@ function SchedaGara({
   const [audioOn, setAudioOn] = React.useState(false);
   const nOfferteRef = React.useRef(null);
   const sogliaRef = React.useRef(null);
+
+  // Campanella a ogni rilancio (non al primo caricamento)
+  React.useEffect(() => {
+    const n = offerte.length;
+    if (nOfferteRef.current === null) { nOfferteRef.current = n; return; }
+    if (n > nOfferteRef.current && audioOn) suonaRilancio();
+    nOfferteRef.current = n;
+  }, [offerte.length, audioOn]);
+
+  // Avvisi a 30, 20 e 10 secondi: una sola volta per soglia,
+  // e la soglia si riarma se il timer riparte su un rilancio
+  React.useEffect(() => {
+    if (!cd.running) { sogliaRef.current = null; return; }
+    const t = cd.total;
+    if (t > 30) { sogliaRef.current = null; return; }
+    const soglia = t <= 10 ? 10 : t <= 20 ? 20 : 30;
+    if (sogliaRef.current !== soglia) {
+      sogliaRef.current = soglia;
+      if (audioOn) suonaAvviso(soglia);
+    }
+  }, [cd.total, cd.running, audioOn]);
+
+  // Chiusura
+  const chiusaRef = React.useRef(false);
+  React.useEffect(() => {
+    if (cd.chiusa && !chiusaRef.current) {
+      chiusaRef.current = true;
+      if (audioOn) suonaChiusura();
+    }
+    if (!cd.chiusa) chiusaRef.current = false;
+  }, [cd.chiusa, audioOn]);
   const garaLive = !!window.supabase && !!asta.id && String(asta.id).length > 20;
 
   const ricaricaGara = React.useCallback(async () => {
