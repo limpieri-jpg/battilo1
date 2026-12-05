@@ -8328,7 +8328,16 @@ function AdminPanel({
       name: nome,
       taxCode: p.codice_fiscale || "",
       piva: p.partita_iva || "",
-      companyName: p.ragione_sociale || ""
+      companyName: p.ragione_sociale || "",
+      phone: p.telefono || "",
+      iban: p.iban || "",
+      indirizzo: p.indirizzo || "",
+      cap: p.cap || "",
+      citta: p.citta || "",
+      provincia: p.provincia || "",
+      pec: p.pec || "",
+      sdi: p.sdi || "",
+      entityType: p.entity_type || "privato"
     };
     setSbUsers(prev => prev.map(x => x.id === p.id ? { ...x, ...campi } : x));
     setSelectedUser(prev => prev && prev.id === p.id ? { ...prev, ...campi } : prev);
@@ -9766,26 +9775,41 @@ function AdminPanel({
 }
 
 /* ─── APP ─── */
-// ── Admin: modifica dati identificativi di un iscritto ────────────
-// Sono i campi che l'utente non puo cambiare da solo. Il trigger
-// blocca_campi_identificativi lascia passare solo chi e admin.
+// ── Admin: modifica COMPLETA della scheda di un iscritto ──────────
+// Prima qui c'erano solo i dati identificativi e fiscali: telefono,
+// indirizzo, PEC, SDI e IBAN non erano modificabili da nessuna parte
+// del pannello admin. Ora il salvataggio verifica campo per campo che
+// il database abbia davvero accettato il valore, perché il trigger
+// blocca_campi_identificativi annulla in silenzio.
 function AdminIdentita({
   u,
   onSaved
 }) {
+  const VUOTI = {
+    entity_type: "privato",
+    nome: "",
+    cognome: "",
+    ragione_sociale: "",
+    partita_iva: "",
+    codice_fiscale: "",
+    telefono: "",
+    pec: "",
+    sdi: "",
+    indirizzo: "",
+    citta: "",
+    cap: "",
+    provincia: "",
+    iban: "",
+    intestatario: "",
+    regime_fiscale: ""
+  };
+  const CAMPI = Object.keys(VUOTI);
   const [aperto, setAperto] = useState(false);
   const [caricato, setCaricato] = useState(false);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
   const [ok, setOk] = useState("");
-  const [f, setF] = useState({
-    nome: "",
-    cognome: "",
-    codice_fiscale: "",
-    ragione_sociale: "",
-    partita_iva: "",
-    entity_type: "privato"
-  });
+  const [f, setF] = useState(VUOTI);
 
   // Rilegge sempre dal DB: i dati mappati nella tabella sono parziali.
   useEffect(() => {
@@ -9794,7 +9818,7 @@ function AdminIdentita({
     setCaricato(false);
     setErr("");
     setOk("");
-    getSB().from("profiles").select("nome, cognome, codice_fiscale, ragione_sociale, partita_iva, entity_type").eq("id", u.id).single().then(({
+    getSB().from("profiles").select(CAMPI.join(", ")).eq("id", u.id).single().then(({
       data,
       error
     }) => {
@@ -9803,14 +9827,14 @@ function AdminIdentita({
         setErr("Lettura fallita: " + error.message);
         return;
       }
-      setF({
-        nome: data.nome || "",
-        cognome: data.cognome || "",
-        codice_fiscale: data.codice_fiscale || "",
-        ragione_sociale: data.ragione_sociale || "",
-        partita_iva: data.partita_iva || "",
-        entity_type: data.entity_type || "privato"
+      const next = {
+        ...VUOTI
+      };
+      CAMPI.forEach(k => {
+        next[k] = data[k] == null ? "" : String(data[k]);
       });
+      if (!next.entity_type) next.entity_type = "privato";
+      setF(next);
       setCaricato(true);
     });
     return () => {
@@ -9825,34 +9849,59 @@ function AdminIdentita({
   const salva = async () => {
     setErr("");
     setOk("");
+    const cf = f.codice_fiscale.trim().toUpperCase();
+    const piva = f.partita_iva.trim();
+    const cap = f.cap.trim();
+    const prov = f.provincia.trim().toUpperCase();
+    const sdi = f.sdi.trim().toUpperCase();
+    const iban = f.iban.replace(/\s+/g, "").toUpperCase();
     if (!f.nome.trim() && !f.ragione_sociale.trim()) return setErr("Serve almeno il nome o la ragione sociale.");
-    if (f.codice_fiscale && f.codice_fiscale.length !== 16 && f.codice_fiscale.length !== 11) return setErr("Codice fiscale: 16 caratteri per le persone fisiche, 11 per le societa.");
-    if (f.partita_iva && !/^\d{11}$/.test(f.partita_iva)) return setErr("La partita IVA deve essere di 11 cifre.");
+    if (cf && cf.length !== 16 && cf.length !== 11) return setErr("Codice fiscale: 16 caratteri per le persone fisiche, 11 per le società.");
+    if (piva && !/^\d{11}$/.test(piva)) return setErr("La partita IVA deve essere di 11 cifre.");
+    if (cap && !/^\d{5}$/.test(cap)) return setErr("Il CAP deve essere di 5 cifre.");
+    if (prov && !/^[A-Z]{2}$/.test(prov)) return setErr("La provincia va scritta con due lettere (es. LC).");
+    if (sdi && !/^[A-Z0-9]{6,7}$/.test(sdi)) return setErr("Il codice SDI è di 6 o 7 caratteri.");
+    if (iban && !/^IT\d{2}[A-Z0-9]{23}$/.test(iban)) return setErr("IBAN italiano non valido (IT + 2 cifre + 23 caratteri).");
+    if (f.pec.trim() && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(f.pec.trim())) return setErr("Indirizzo PEC non valido.");
     setBusy(true);
     try {
-      const patch = {
-        nome: f.nome.trim(),
-        cognome: f.cognome.trim(),
-        codice_fiscale: f.codice_fiscale.trim().toUpperCase()
+      const vuotoANull = v => {
+        const t = (v || "").trim();
+        return t === "" ? null : t;
       };
-      if (isSocieta) {
-        patch.ragione_sociale = f.ragione_sociale.trim();
-        patch.partita_iva = f.partita_iva.trim();
-      }
+      const patch = {
+        entity_type: f.entity_type === "societa" ? "societa" : "privato",
+        nome: vuotoANull(f.nome),
+        cognome: vuotoANull(f.cognome),
+        ragione_sociale: isSocieta ? vuotoANull(f.ragione_sociale) : null,
+        partita_iva: isSocieta ? piva || null : null,
+        codice_fiscale: cf || null,
+        telefono: vuotoANull(f.telefono),
+        pec: vuotoANull(f.pec),
+        sdi: sdi || null,
+        indirizzo: vuotoANull(f.indirizzo),
+        citta: vuotoANull(f.citta),
+        cap: cap || null,
+        provincia: prov || null,
+        iban: iban || null,
+        intestatario: vuotoANull(f.intestatario),
+        regime_fiscale: ["privato", "forfettario", "ordinario"].indexOf(f.regime_fiscale) >= 0 ? f.regime_fiscale : null
+      };
       const {
         data,
         error
       } = await getSB().from("profiles").update(patch).eq("id", u.id).select().single();
       if (error) throw error;
 
-      // Il trigger annulla in silenzio se chi salva non e admin:
-      // si verifica che il valore sia davvero cambiato.
-      if ((data.nome || "") !== patch.nome) {
-        setErr("Modifica rifiutata dal database. Verifica di essere collegato con un account admin.");
+      // Il trigger annulla in silenzio: si confronta campo per campo
+      // quello che è tornato dal database con quello che si voleva scrivere.
+      const rifiutati = Object.keys(patch).filter(k => (data[k] == null ? null : String(data[k])) !== (patch[k] == null ? null : String(patch[k])));
+      if (rifiutati.length) {
+        setErr("Il database non ha accettato: " + rifiutati.join(", ") + ". Verifica di essere collegato con un account admin.");
         return;
       }
       onSaved && onSaved(data);
-      setOk("Dati aggiornati.");
+      setOk("Scheda aggiornata.");
       setTimeout(() => setAperto(false), 900);
     } catch (e) {
       setErr("Salvataggio fallito: " + (e.message || e));
@@ -9869,8 +9918,44 @@ function AdminIdentita({
         fontSize: ".78rem"
       },
       onClick: () => setAperto(true)
-    }, "✎ Modifica dati identificativi");
+    }, "✎ Modifica scheda");
   }
+  const campo = (k, label, extra) => /*#__PURE__*/React.createElement("div", {
+    className: "afg",
+    key: k
+  }, /*#__PURE__*/React.createElement("label", {
+    className: "afl"
+  }, label), /*#__PURE__*/React.createElement("input", {
+    className: "afi",
+    value: f[k],
+    onChange: e => upd(k, e.target.value),
+    ...(extra || {})
+  }));
+  const scelta = (k, label, opzioni) => /*#__PURE__*/React.createElement("div", {
+    className: "afg",
+    key: k
+  }, /*#__PURE__*/React.createElement("label", {
+    className: "afl"
+  }, label), /*#__PURE__*/React.createElement("select", {
+    className: "afi",
+    value: f[k],
+    onChange: e => upd(k, e.target.value)
+  }, opzioni.map(([v, t]) => /*#__PURE__*/React.createElement("option", {
+    key: v,
+    value: v
+  }, t))));
+  const titoletto = t => /*#__PURE__*/React.createElement("div", {
+    style: {
+      gridColumn: "1 / -1",
+      fontSize: ".66rem",
+      letterSpacing: ".1em",
+      textTransform: "uppercase",
+      color: "rgba(253,250,246,.35)",
+      marginTop: ".6rem",
+      paddingBottom: ".3rem",
+      borderBottom: "1px solid rgba(253,250,246,.08)"
+    }
+  }, t);
   return /*#__PURE__*/React.createElement("div", {
     style: {
       background: "rgba(200,133,42,.07)",
@@ -9893,112 +9978,74 @@ function AdminIdentita({
       textTransform: "uppercase",
       color: "var(--amber-l)"
     }
-  }, "Dati identificativi e fiscali"), /*#__PURE__*/React.createElement("button", {
+  }, "Scheda completa dell'iscritto"), /*#__PURE__*/React.createElement("button", {
     className: "bag",
     style: {
       fontSize: ".7rem",
       padding: ".2rem .6rem"
     },
     onClick: () => setAperto(false)
-  }, "✕")), /*#__PURE__*/React.createElement("div", {
+  }, "Chiudi")), !caricato && !err && /*#__PURE__*/React.createElement("div", {
     style: {
-      fontSize: ".74rem",
-      color: "rgba(253,250,246,.5)",
-      marginBottom: "1rem"
+      fontSize: ".82rem",
+      color: "rgba(253,250,246,.4)"
     }
-  }, "Campi che l'iscritto non può modificare da solo. Interveni solo su richiesta scritta, e conserva la richiesta: sono i dati usati per fatturazione e aggiudicazioni."), !caricato && !err && /*#__PURE__*/React.createElement("div", {
-    style: {
-      fontSize: ".78rem",
-      color: "rgba(253,250,246,.5)"
-    }
-  }, "Lettura in corso…"), caricato && /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement("div", {
-    className: "afrow",
+  }, "Lettura dal database…"), caricato && /*#__PURE__*/React.createElement("div", {
     style: {
       display: "grid",
       gridTemplateColumns: "1fr 1fr",
-      gap: ".9rem"
+      gap: ".7rem 1.2rem"
     }
-  }, /*#__PURE__*/React.createElement("div", {
-    className: "afg"
-  }, /*#__PURE__*/React.createElement("label", {
-    className: "afl"
-  }, "Nome"), /*#__PURE__*/React.createElement("input", {
-    className: "afi",
-    value: f.nome,
-    onChange: e => upd("nome", e.target.value)
-  })), /*#__PURE__*/React.createElement("div", {
-    className: "afg"
-  }, /*#__PURE__*/React.createElement("label", {
-    className: "afl"
-  }, "Cognome"), /*#__PURE__*/React.createElement("input", {
-    className: "afi",
-    value: f.cognome,
-    onChange: e => upd("cognome", e.target.value)
-  })), /*#__PURE__*/React.createElement("div", {
-    className: "afg",
-    style: {
-      gridColumn: isSocieta ? "auto" : "1/-1"
-    }
-  }, /*#__PURE__*/React.createElement("label", {
-    className: "afl"
-  }, "Codice fiscale"), /*#__PURE__*/React.createElement("input", {
-    className: "afi",
-    value: f.codice_fiscale,
+  }, titoletto("Anagrafica e dati fiscali"), scelta("entity_type", "Tipo soggetto", [["privato", "Privato"], ["societa", "Società / ditta"]]), campo("codice_fiscale", "Codice fiscale", {
     maxLength: 16,
-    onChange: e => upd("codice_fiscale", e.target.value.toUpperCase())
-  })), isSocieta && /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement("div", {
-    className: "afg"
-  }, /*#__PURE__*/React.createElement("label", {
-    className: "afl"
-  }, "Partita IVA"), /*#__PURE__*/React.createElement("input", {
-    className: "afi",
-    value: f.partita_iva,
-    maxLength: 11,
-    onChange: e => upd("partita_iva", e.target.value.replace(/\D/g, ""))
-  })), /*#__PURE__*/React.createElement("div", {
-    className: "afg",
     style: {
-      gridColumn: "1/-1"
+      textTransform: "uppercase"
     }
-  }, /*#__PURE__*/React.createElement("label", {
-    className: "afl"
-  }, "Ragione sociale"), /*#__PURE__*/React.createElement("input", {
-    className: "afi",
-    value: f.ragione_sociale,
-    onChange: e => upd("ragione_sociale", e.target.value)
-  })))), /*#__PURE__*/React.createElement("div", {
+  }), campo("nome", "Nome"), campo("cognome", "Cognome"), isSocieta && campo("ragione_sociale", "Ragione sociale"), isSocieta && campo("partita_iva", "Partita IVA", {
+    maxLength: 11
+  }), scelta("regime_fiscale", "Regime fiscale", [["", "— non indicato —"], ["privato", "Privato"], ["forfettario", "Forfettario"], ["ordinario", "Ordinario"]]), titoletto("Recapiti"), campo("telefono", "Telefono"), campo("pec", "PEC"), campo("sdi", "Codice SDI", {
+    maxLength: 7,
     style: {
-      fontSize: ".72rem",
-      color: "rgba(253,250,246,.4)",
-      marginTop: ".8rem"
+      textTransform: "uppercase"
     }
-  }, "L'email di accesso non si cambia da qui: vive in auth.users e richiede una Edge Function dedicata."), /*#__PURE__*/React.createElement("div", {
+  }), titoletto("Indirizzo"), campo("indirizzo", "Indirizzo"), campo("citta", "Città"), campo("cap", "CAP", {
+    maxLength: 5
+  }), campo("provincia", "Provincia", {
+    maxLength: 2,
+    style: {
+      textTransform: "uppercase"
+    }
+  }), titoletto("Coordinate per le restituzioni"), campo("iban", "IBAN", {
+    style: {
+      textTransform: "uppercase"
+    }
+  }), campo("intestatario", "Intestatario del conto")), err && /*#__PURE__*/React.createElement("div", {
+    style: {
+      marginTop: ".9rem",
+      fontSize: ".78rem",
+      color: "#d66a6a"
+    }
+  }, "⚠ ", err), ok && /*#__PURE__*/React.createElement("div", {
+    style: {
+      marginTop: ".9rem",
+      fontSize: ".78rem",
+      color: "#3aaa78"
+    }
+  }, "✓ ", ok), caricato && /*#__PURE__*/React.createElement("div", {
     style: {
       display: "flex",
-      gap: ".7rem",
+      gap: ".6rem",
       marginTop: "1rem"
     }
   }, /*#__PURE__*/React.createElement("button", {
     className: "baf",
-    onClick: salva,
-    disabled: busy
+    disabled: busy,
+    onClick: salva
   }, busy ? "Salvataggio…" : "Salva"), /*#__PURE__*/React.createElement("button", {
     className: "bag",
-    onClick: () => setAperto(false),
-    disabled: busy
-  }, "Annulla"))), err && /*#__PURE__*/React.createElement("div", {
-    style: {
-      marginTop: ".8rem",
-      fontSize: ".78rem",
-      color: "#e07070"
-    }
-  }, err), ok && /*#__PURE__*/React.createElement("div", {
-    style: {
-      marginTop: ".8rem",
-      fontSize: ".78rem",
-      color: "#7ecba0"
-    }
-  }, ok));
+    disabled: busy,
+    onClick: () => setAperto(false)
+  }, "Annulla")));
 }
 
 // ── "Le mie aste" nel profilo utente ──────────────────────────────
