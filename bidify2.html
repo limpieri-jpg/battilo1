@@ -5861,7 +5861,7 @@ function SchedaGara({
     }
     if (!cd.chiusa) chiusaRef.current = false;
   }, [cd.chiusa, audioOn]);
-  const [offertaCorrente, setOffertaCorrente] = React.useState(asta.bestBid || 340);
+  const [offertaCorrente, setOffertaCorrente] = React.useState(Number(asta.bestBid ?? asta.prezzoBase ?? asta.basePrice ?? 0));
   const [offerte, setOfferte] = React.useState([{
     id: "#U004",
     label: "#U004",
@@ -5954,6 +5954,29 @@ function SchedaGara({
     const { error } = await getSB().rpc(fn, { p_auction: asta.id });
     if (error) { setCaricaErr("Timer: " + error.message); return; }
     cdServer.ricarica();
+  };
+
+  const [chiusuraEsito, setChiusuraEsito] = React.useState(null);
+
+  const aggiudica = async (ancheSottoRiserva) => {
+    setCaricaErr("");
+    if (!garaLive) return;
+    if (!ancheSottoRiserva && !window.confirm(
+      "Chiudere la gara e aggiudicare al miglior offerente?\n\n" +
+      "La cauzione dell'aggiudicatario viene trattenuta a titolo di caparra, " +
+      "tutte le altre vengono restituite."
+    )) return;
+    const { data, error } = await getSB().rpc("aggiudica_asta", {
+      p_auction: asta.id,
+      p_anche_sotto_riserva: !!ancheSottoRiserva
+    });
+    if (error) {
+      setCaricaErr("Chiusura: " + String(error.message).replace(/^.*?:\s*/, ""));
+      return;
+    }
+    const r = Array.isArray(data) ? data[0] : data;
+    setChiusuraEsito(r);
+    await ricaricaGara();
   };
 
   const registraCauzioneBanco = async (userId, nome) => {
@@ -6187,7 +6210,7 @@ function SchedaGara({
       color: "#C8852A",
       marginBottom: ".3rem"
     }
-  }, asta.cat || "Arte"), /*#__PURE__*/React.createElement("div", {
+  }, asta.cat || asta.categoria || "—"), /*#__PURE__*/React.createElement("div", {
     style: {
       fontFamily: "Georgia,serif",
       fontSize: "1.6rem",
@@ -6201,7 +6224,7 @@ function SchedaGara({
       color: "rgba(253,250,246,.4)",
       marginTop: ".3rem"
     }
-  }, "ID: ", asta.id, " · Base: € ", (asta.basePrice || 200).toLocaleString("it"))), /*#__PURE__*/React.createElement("div", {
+  }, "ID: ", asta.id, " · Base: € ", Number(asta.basePrice ?? asta.prezzoBase ?? 0).toLocaleString("it"))), /*#__PURE__*/React.createElement("div", {
     style: {
       background: "rgba(200,133,42,.08)",
       border: "1px solid rgba(200,133,42,.3)",
@@ -6367,7 +6390,56 @@ function SchedaGara({
       fontSize: ".82rem",
       letterSpacing: ".06em"
     }
-  }, "⏸ Pausa"), cd.total === 0 && /*#__PURE__*/React.createElement("div", {
+  }, "⏸ Pausa"), isOperatore && !chiusuraEsito && /*#__PURE__*/React.createElement("button", {
+    onClick: () => aggiudica(false),
+    title: "Chiude la gara, aggiudica al miglior offerente e sistema le cauzioni",
+    style: {
+      marginTop: "1rem",
+      marginLeft: ".6rem",
+      background: "rgba(58,170,120,.12)",
+      border: "1px solid rgba(58,170,120,.4)",
+      color: "#3aaa78",
+      padding: ".5rem 1.5rem",
+      borderRadius: "2px",
+      cursor: "pointer",
+      fontFamily: "'DM Sans',sans-serif",
+      fontSize: ".82rem",
+      letterSpacing: ".06em"
+    }
+  }, "🔨 Chiudi e aggiudica"), chiusuraEsito && /*#__PURE__*/React.createElement("div", {
+    style: {
+      marginTop: "1rem",
+      padding: ".8rem 1rem",
+      borderRadius: "2px",
+      maxWidth: "520px",
+      margin: "1rem auto 0",
+      fontSize: ".84rem",
+      lineHeight: 1.5,
+      background: chiusuraEsito.esito === "aggiudicata" ? "rgba(58,170,120,.12)" : "rgba(200,133,42,.1)",
+      border: "1px solid " + (chiusuraEsito.esito === "aggiudicata" ? "rgba(58,170,120,.4)" : "rgba(200,133,42,.4)"),
+      color: chiusuraEsito.esito === "aggiudicata" ? "#3aaa78" : "#E8C97A"
+    }
+  }, chiusuraEsito.esito === "aggiudicata"
+      ? "🏆 Aggiudicato a " + chiusuraEsito.aggiudicatario + " per € " + Number(chiusuraEsito.importo).toLocaleString("it")
+        + ". Cauzioni: " + chiusuraEsito.cauzioni_trattenute + " trattenuta, " + chiusuraEsito.cauzioni_restituite + " restituite."
+      : chiusuraEsito.esito === "invenduto"
+      ? "Nessuna offerta ricevuta: il lotto resta invenduto. Cauzioni restituite: " + chiusuraEsito.cauzioni_restituite + "."
+      : "Miglior offerta € " + Number(chiusuraEsito.importo).toLocaleString("it") + ", sotto il prezzo di riserva. Il lotto non è stato aggiudicato.",
+    chiusuraEsito.esito === "sotto_riserva" && /*#__PURE__*/React.createElement("div", {
+      style: { marginTop: ".7rem" }
+    }, /*#__PURE__*/React.createElement("button", {
+      onClick: () => aggiudica(true),
+      style: {
+        background: "rgba(200,133,42,.2)",
+        border: "1px solid rgba(200,133,42,.5)",
+        color: "#E8C97A",
+        padding: ".35rem .9rem",
+        borderRadius: "2px",
+        cursor: "pointer",
+        fontFamily: "'DM Sans',sans-serif",
+        fontSize: ".76rem"
+      }
+    }, "Aggiudica comunque, sotto riserva"))), cd.total === 0 && /*#__PURE__*/React.createElement("div", {
     style: {
       marginTop: "1rem",
       fontFamily: "Georgia,serif",
