@@ -1315,9 +1315,17 @@ function DetailModal({
   // Realtime: ogni offerta inserita sul lotto aggiorna la scheda aperta
   useEffect(() => {
     if (!liveDB) return;
-    // Un canale per tabella: se una non e leggibile dal visitatore il
-    // server rifiuta l'intero canale e non arriva piu niente.
-    const canali = [
+    // La sessione va risolta PRIMA di iscriversi: se il canale parte
+    // mentre il token di accesso non e ancora applicato, il server lo
+    // registra con un'identita che poi cambia e smette di consegnare,
+    // pur restando "joined". Era il motivo per cui le offerte non
+    // comparivano in diretta.
+    let vivo = true;
+    const canali = [];
+    const ripasso = setInterval(() => ricaricaOfferte(), 5000);
+    getSB().auth.getSession().then(() => {
+      if (!vivo) return;
+      canali.push(
       getSB().channel("scheda-offerte-" + item.id)
         .on("postgres_changes",
             { event: "*", schema: "public", table: "bids", filter: "auction_id=eq." + item.id },
@@ -1334,9 +1342,9 @@ function DetailModal({
               ricaricaOfferte();
             })
         .subscribe()
-    ];
-    const ripasso = setInterval(() => ricaricaOfferte(), 5000);
-    return () => { canali.forEach(c => getSB().removeChannel(c)); clearInterval(ripasso); };
+      );
+    });
+    return () => { vivo = false; canali.forEach(c => getSB().removeChannel(c)); clearInterval(ripasso); };
   }, [item.id, liveDB, ricaricaOfferte]);
 
   useEffect(() => {
@@ -5707,14 +5715,20 @@ function useTimerGara(auctionId, attivo, durataDefault) {
   // le finestre nello stesso momento
   useEffect(() => {
     if (!attivo || !auctionId) return;
-    const ch = getSB().channel("sessione-" + auctionId).on("postgres_changes", {
-      event: "*",
-      schema: "public",
-      table: "gara_sessions",
-      filter: "auction_id=eq." + auctionId
-    }, () => leggiStato()).subscribe();
+    let vivo = true;
+    let ch = null;
+    getSB().auth.getSession().then(() => {
+      if (!vivo) return;
+      ch = getSB().channel("sessione-" + auctionId).on("postgres_changes", {
+        event: "*",
+        schema: "public",
+        table: "gara_sessions",
+        filter: "auction_id=eq." + auctionId
+      }, () => leggiStato()).subscribe();
+    });
     return () => {
-      getSB().removeChannel(ch);
+      vivo = false;
+      if (ch) getSB().removeChannel(ch);
     };
   }, [auctionId, attivo, leggiStato]);
 
@@ -6263,11 +6277,19 @@ function SchedaGara({
   // Realtime: le offerte da remoto compaiono al banco senza ricaricare
   React.useEffect(() => {
     if (!garaLive) return;
-    // UN CANALE PER TABELLA. Mettendole tutte sullo stesso canale
-    // bastava che una non fosse leggibile dal visitatore (partecipanti
-    // e cauzioni non lo sono) perche il server rifiutasse l'intero
-    // canale: le offerte non arrivavano piu a nessuno.
-    const canali = [
+    // La sessione va risolta PRIMA di iscriversi: se il canale parte
+    // mentre il token di accesso non e ancora applicato, il server lo
+    // registra con un'identita che poi cambia e smette di consegnare,
+    // pur restando "joined". Era il motivo per cui le offerte non
+    // comparivano in diretta.
+    let vivo = true;
+    const canali = [];
+    const ripasso = setInterval(() => ricaricaGara(), 5000);
+    getSB().auth.getSession().then(() => {
+      if (!vivo) return;
+      // Un canale per tabella: se una non e leggibile dal visitatore
+      // il server rifiuta l'intero canale e non arriva piu niente.
+      canali.push(
       getSB().channel("gara-offerte-" + asta.id)
         .on("postgres_changes",
             { event: "*", schema: "public", table: "bids", filter: "auction_id=eq." + asta.id },
@@ -6278,11 +6300,11 @@ function SchedaGara({
             { event: "UPDATE", schema: "public", table: "auctions", filter: "id=eq." + asta.id },
             () => ricaricaGara())
         .subscribe()
-    ];
-    // Iscrizioni e cauzioni le vede solo il banco
-    if (isOperatore) {
-      canali.push(
-        getSB().channel("gara-iscritti-" + asta.id)
+      );
+      // Iscrizioni e cauzioni le vede solo il banco
+      if (isOperatore) {
+        canali.push(
+          getSB().channel("gara-iscritti-" + asta.id)
           .on("postgres_changes",
               { event: "*", schema: "public", table: "auction_participants", filter: "auction_id=eq." + asta.id },
               () => ricaricaGara())
@@ -6293,11 +6315,11 @@ function SchedaGara({
               () => ricaricaGara())
           .subscribe()
       );
-    }
+      }
+    });
     // Rete di sicurezza: se il socket cade o un evento si perde, la
     // pagina si riallinea da sola. Nessuno deve vedere dati vecchi.
-    const ripasso = setInterval(() => ricaricaGara(), 5000);
-    return () => { canali.forEach(c => getSB().removeChannel(c)); clearInterval(ripasso); };
+    return () => { vivo = false; canali.forEach(c => getSB().removeChannel(c)); clearInterval(ripasso); };
   }, [asta.id, garaLive, isOperatore, ricaricaGara]);
 
   const avviaGara = async () => {
