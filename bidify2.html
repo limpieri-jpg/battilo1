@@ -5652,6 +5652,13 @@ const suonaAvviso = secondi => {
   }
 };
 
+// Messaggio in chat: due note brevi che salgono, in un registro piu
+// basso della campanella del rilancio, per non confondere le due cose
+const suonaMessaggio = () => {
+  nota(523.25, 0,    0.18, 0.13);   // Do5
+  nota(784,    0.13, 0.26, 0.11);   // Sol5
+};
+
 // Chiusura: due note discendenti, inconfondibili
 const suonaChiusura = () => {
   nota(660, 0,    0.35, 0.22, "triangle");
@@ -6461,6 +6468,16 @@ function SchedaGara({
     if (!error) setChat(mappaChat(data));
   }, [asta.id, garaLive]);
   React.useEffect(() => { ricaricaChat(); }, [ricaricaChat]);
+
+  // Messaggio in chat: suona solo per quelli ricevuti, mai per i propri,
+  // e mai al primo caricamento della pagina
+  const nChatRef = React.useRef(null);
+  React.useEffect(() => {
+    const ricevuti = chat.filter(m => !m.mio).length;
+    if (nChatRef.current === null) { nChatRef.current = ricevuti; return; }
+    if (ricevuti > nChatRef.current && audioOn) suonaMessaggio();
+    nChatRef.current = ricevuti;
+  }, [chat, audioOn]);
 
   // Rete di sicurezza, separata dai canali: se il socket cade o un
   // evento si perde la pagina si riallinea da sola. Durante la gara il
