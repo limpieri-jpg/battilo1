@@ -1322,7 +1322,7 @@ function DetailModal({
     // comparivano in diretta.
     let vivo = true;
     const canali = [];
-    const ripasso = setInterval(() => ricaricaOfferte(), 5000);
+    const ripasso = setInterval(() => ricaricaOfferte(), 3000);
     getSB().auth.getSession().then(() => {
       if (!vivo) return;
       canali.push(
@@ -6284,7 +6284,6 @@ function SchedaGara({
     // comparivano in diretta.
     let vivo = true;
     const canali = [];
-    const ripasso = setInterval(() => ricaricaGara(), 5000);
     getSB().auth.getSession().then(() => {
       if (!vivo) return;
       // Un canale per tabella: se una non e leggibile dal visitatore
@@ -6317,10 +6316,18 @@ function SchedaGara({
       );
       }
     });
-    // Rete di sicurezza: se il socket cade o un evento si perde, la
-    // pagina si riallinea da sola. Nessuno deve vedere dati vecchi.
-    return () => { vivo = false; canali.forEach(c => getSB().removeChannel(c)); clearInterval(ripasso); };
+    return () => { vivo = false; canali.forEach(c => getSB().removeChannel(c)); };
   }, [asta.id, garaLive, isOperatore, ricaricaGara]);
+
+  // Rete di sicurezza, separata dai canali: se il socket cade o un
+  // evento si perde la pagina si riallinea da sola. Durante la gara il
+  // ripasso e fitto, perche negli ultimi secondi un dato vecchio pesa;
+  // a gara ferma basta molto meno.
+  React.useEffect(() => {
+    if (!garaLive) return;
+    const id = setInterval(() => ricaricaGara(), cd.running ? 2000 : 10000);
+    return () => clearInterval(id);
+  }, [garaLive, cd.running, ricaricaGara]);
 
   const avviaGara = async () => {
     if (!liveTimer) { cdLocale.start(); return; }
