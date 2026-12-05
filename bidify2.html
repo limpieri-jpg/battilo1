@@ -6291,6 +6291,81 @@ function ChatUtente({
 // remoto, la domanda e legittima: come mai offri tu al posto suo?
 // Non e obbligatorio rispondere — al banco, in gara, non si ha tempo —
 // ma se si risponde la nota resta scritta accanto all'offerta.
+const eur0 = n => "€ " + Number(n || 0).toLocaleString("it", {
+  maximumFractionDigits: 2
+});
+
+// Riga sotto il nome: quanto ha versato in tutto e quanto manca.
+// I versamenti si sommano, quindi bonifico da casa + assegno in sala
+// fanno un totale solo.
+function StatoCauzione({
+  p
+}) {
+  if (p.richiesta == null) return null;
+  if (Number(p.richiesta) === 0) {
+    return /*#__PURE__*/React.createElement("span", {
+      style: {
+        color: "rgba(253,250,246,.3)"
+      }
+    }, "nessuna cauzione richiesta");
+  }
+  const manca = Number(p.manca || 0);
+  return /*#__PURE__*/React.createElement("span", {
+    style: {
+      color: manca > 0 ? "#e05c4e" : "#3aaa78"
+    }
+  }, manca > 0 ? "⚠ " : "✓ ", eur0(p.versata), " su ", eur0(p.richiesta), manca > 0 ? " — mancano " + eur0(manca) : "");
+}
+
+// L'abilitazione e un atto dell'operatore: il programma non la concede
+// da solo, nemmeno quando i conti tornano. Sotto soglia avvisa e chiede
+// conferma, ma non impedisce: chi guarda gli accrediti sul conto e
+// l'operatore, non il database.
+function BottoneAbilita({
+  p,
+  onAbilita
+}) {
+  if (!p.id) return null;
+  const manca = Number(p.manca || 0);
+  if (p.puoOffrire) {
+    return /*#__PURE__*/React.createElement("button", {
+      onClick: () => onAbilita(p, false),
+      title: p.nota || "Toglie l'abilitazione a offrire",
+      style: {
+        fontSize: ".62rem",
+        padding: ".15rem .5rem",
+        marginTop: ".2rem",
+        marginLeft: ".3rem",
+        borderRadius: "2px",
+        cursor: "pointer",
+        background: "transparent",
+        border: "1px solid rgba(253,250,246,.18)",
+        color: "rgba(253,250,246,.45)",
+        fontFamily: "'DM Sans',sans-serif",
+        whiteSpace: "nowrap"
+      }
+    }, "✓ Abilitato");
+  }
+  return /*#__PURE__*/React.createElement("button", {
+    onClick: () => onAbilita(p, true),
+    title: manca > 0 ? "Cauzione sotto il minimo: ti verra chiesta conferma" : "Abilita a offrire",
+    style: {
+      fontSize: ".62rem",
+      padding: ".15rem .5rem",
+      marginTop: ".2rem",
+      marginLeft: ".3rem",
+      borderRadius: "2px",
+      cursor: "pointer",
+      background: manca > 0 ? "rgba(224,92,78,.14)" : "rgba(58,170,120,.16)",
+      border: "1px solid " + (manca > 0 ? "rgba(224,92,78,.4)" : "rgba(58,170,120,.4)"),
+      color: manca > 0 ? "#e05c4e" : "#3aaa78",
+      fontFamily: "'DM Sans',sans-serif",
+      whiteSpace: "nowrap"
+    }
+  }, manca > 0 ? "⚠ Abilita" : "✓ Abilita");
+}
+
+
 function MotivoOfferta({
   valore,
   onCambia
@@ -6451,6 +6526,11 @@ function SchedaGara({
       cauzione: a.cauzione_stato,
       metodo: a.cauzione_metodo,
       puoOffrire: a.puo_offrire,
+      versata: a.importo_cauzione,
+      richiesta: a.cauzione_richiesta,
+      manca: a.cauzione_manca,
+      sottoSoglia: a.sotto_soglia,
+      nota: a.abilitato_nota,
       presente: a.stato_iscrizione === "presente"
     })));
     const lista = (off || []).map(o => ({
@@ -6631,6 +6711,31 @@ function SchedaGara({
     await ricaricaGara();
   };
 
+  // L'abilitazione la da l'operatore, non il programma: la somma delle
+  // cauzioni e un'informazione, non un permesso. Sotto soglia si puo
+  // abilitare lo stesso, ma la decisione resta scritta.
+  const abilitaPartecipante = async (p, abilita) => {
+    setCaricaErr("");
+    if (!garaLive) return;
+    let nota = null;
+    if (abilita && Number(p.manca || 0) > 0) {
+      const eur = n => "\u20AC " + Number(n || 0).toLocaleString("it");
+      nota = window.prompt(
+        p.nome + " ha versato " + eur(p.versata) + " su " + eur(p.richiesta) +
+        " richiesti: mancano " + eur(p.manca) + ".\n\n" +
+        "Abiliti lo stesso? Scrivi il motivo (resta agli atti), oppure annulla.",
+        "Accrediti verificati sul conto");
+      if (nota === null) return;
+    } else if (!abilita) {
+      if (!window.confirm("Togliere l'abilitazione a offrire a " + p.nome + "?")) return;
+    }
+    const { error } = await getSB().rpc("abilita_partecipante", {
+      p_auction: asta.id, p_user: p.id, p_abilita: abilita, p_nota: nota
+    });
+    if (error) { setCaricaErr("Abilitazione: " + String(error.message).replace(/^.*?:\s*/, "")); return; }
+    await ricaricaGara();
+  };
+
   const registraPresenza = async (userId, docTipo, docNumero) => {
     setCaricaErr("");
     if (!garaLive) return;
@@ -6712,8 +6817,8 @@ function SchedaGara({
                    ? ((motivoOfferta || "").trim() || null) : null)
       });
       if (error) {
-        setOffertaErr(String(error.message).includes("CAUZIONE_MANCANTE")
-          ? "Cauzione non confermata per questo partecipante."
+        setOffertaErr(String(error.message).includes("NON_ABILITATO")
+          ? "Partecipante non ancora abilitato: controlla la cauzione e premi Abilita."
           : String(error.message).replace(/^.*?:\s*/, ""));
         return;
       }
@@ -7483,9 +7588,7 @@ function SchedaGara({
     style: {
       color: (p.canale || p.tipo) === "presenza" ? "#3aaa78" : "#6aabdf"
     }
-  }, (p.canale || p.tipo) === "presenza" ? "🏛 Sala" : "🌐 Remoto"), p.puoOffrire === false && /*#__PURE__*/React.createElement("span", {
-    style: { color: "#e05c4e" }
-  }, "⚠ cauzione ", p.cauzione || "mancante"))), /*#__PURE__*/React.createElement("div", {
+  }, (p.canale || p.tipo) === "presenza" ? "🏛 Sala" : "🌐 Remoto"), /*#__PURE__*/React.createElement(StatoCauzione, { p: p }))), /*#__PURE__*/React.createElement("div", {
     style: {
       textAlign: "right"
     }
@@ -7515,7 +7618,7 @@ function SchedaGara({
       fontFamily: "'DM Sans',sans-serif",
       whiteSpace: "nowrap"
     }
-  }, "🏛 In sala"), p.puoOffrire === false && p.id && garaLive && /*#__PURE__*/React.createElement("button", {
+  }, "🏛 In sala"), (Number(p.manca || 0) > 0 || p.richiesta == null) && p.id && garaLive && /*#__PURE__*/React.createElement("button", {
     onClick: () => registraCauzioneBanco(p.id, p.nome),
     title: "Prendi in carico la cauzione consegnata al banco",
     style: {
@@ -7531,7 +7634,9 @@ function SchedaGara({
       fontFamily: "'DM Sans',sans-serif",
       whiteSpace: "nowrap"
     }
-  }, "💰 Cauzione"), /*#__PURE__*/React.createElement("div", {
+  }, "💰 Cauzione"), garaLive && /*#__PURE__*/React.createElement(BottoneAbilita, {
+    p: p, onAbilita: abilitaPartecipante
+  }), /*#__PURE__*/React.createElement("div", {
     style: {
       width: "8px",
       height: "8px",
