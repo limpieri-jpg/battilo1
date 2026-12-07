@@ -11777,6 +11777,7 @@ function RichiesteTab() {
 
 
 const EMAIL_ASSISTENZA = "assistenza@bidify.it";
+const PEC_SOCIETA = "progess@arubapec.it";
 
 // Campi identificativi e fiscali: modificabili SOLO dall'admin
 // su richiesta scritta del cliente.
@@ -12976,13 +12977,11 @@ function App() {
   }, "Pro.Ges.S. S.r.l."), /*#__PURE__*/React.createElement("a", {
     style: { cursor: "default", lineHeight: 1.5 }
   }, "Via Giuseppe Parini 29 \u2014 23900 Lecco"), /*#__PURE__*/React.createElement("a", {
-    href: "mailto:" + EMAIL_ASSISTENZA
-  }, EMAIL_ASSISTENZA), /*#__PURE__*/React.createElement("a", {
-    href: "mailto:progess@arubapec.it"
-  }, "PEC: progess@arubapec.it"), /*#__PURE__*/React.createElement("a", {
     href: "mailto:" + EMAIL_ASSISTENZA + "?subject=" + encodeURIComponent("Richiesta di assistenza \u2014 Bidify"),
-    style: { marginTop: ".5rem", color: "var(--amber)" }
-  }, "\u2709 Richiedi assistenza"), /*#__PURE__*/React.createElement("a", null, "Privacy"))), /*#__PURE__*/React.createElement("div", {
+    style: { marginTop: ".4rem" }
+  }, "\u2709 Richiedi assistenza"), /*#__PURE__*/React.createElement("a", {
+    href: "mailto:" + PEC_SOCIETA
+  }, "\u2709 Scrivi alla PEC"), /*#__PURE__*/React.createElement("a", null, "Privacy"))), /*#__PURE__*/React.createElement("div", {
     className: "fbot"
   }, /*#__PURE__*/React.createElement("span", null, "© 2027 Procedure Gestite e Servizi S.r.l. (Pro.Ges.S.) · C.F. e P.IVA 03546380134 · REA LC-319816 · Via Giuseppe Parini 29, 23900 Lecco"), /*#__PURE__*/React.createElement("span", null, "Bidify · Piattaforma di aste tra privati"))), selItem && /*#__PURE__*/React.createElement(DetailModal, {
     item: selItem,
