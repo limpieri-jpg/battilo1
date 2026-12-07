@@ -7099,7 +7099,9 @@ function SchedaGara({
     ora: "10:21:10",
     tipo: "presenza"
   }]);
-  const [partecipanti, setPartecipanti] = React.useState(DEMO_PARTECIPANTI);
+  // Stessa regola dei lotti: con il database non si mostrano mai
+  // partecipanti finti, nemmeno per un istante.
+  const [partecipanti, setPartecipanti] = React.useState(() => window.supabase ? [] : DEMO_PARTECIPANTI);
   const [numPartecipanti, setNumPartecipanti] = React.useState(0);
   const [caricaErr, setCaricaErr] = React.useState("");
   const [audioOn, setAudioOn] = React.useState(false);
@@ -12387,8 +12389,17 @@ function App() {
   const [user, setUser] = useState(null);
   const [sbUser, setSbUser] = useState(null); // utente Supabase Auth
   const [sbProfile, setSbProfile] = useState(null); // profilo da DB
-  const [items, setItems] = useState(ITEMS); // aste (default demo, poi da DB)
-  const [loadingAuctions, setLoadingAuctions] = useState(false);
+  // I lotti di esempio del modello non devono MAI comparire quando c'e
+  // il database: anche solo per un istante al caricamento fanno credere
+  // che ci siano aste che non esistono.
+  const [items, setItems] = useState(() => window.supabase ? [] : ITEMS);
+  const [loadingAuctions, setLoadingAuctions] = useState(() => !!window.supabase);
+  const [soloLotti, setSoloLotti] = useState(false);
+  const vaiAlleAste = (soloI) => {
+    setSoloLotti(!!soloI);
+    const sez = document.getElementById("aste");
+    if (sez) sez.scrollIntoView({ behavior: "smooth", block: "start" });
+  };
   const [showReg, setShowReg] = useState(false);
   const [showLogin, setShowLogin] = useState(false);
   const [showSell, setShowSell] = useState(false);
@@ -12506,7 +12517,7 @@ function App() {
         setItems(mapped);
       }
       setLoadingAuctions(false);
-    });
+    }).catch(() => setLoadingAuctions(false));
   }, []);
   // Shared user registry — populated by registrations, passed to AdminPanel
   const [registeredUsers, setRegisteredUsers] = useState([{
@@ -12807,7 +12818,13 @@ function App() {
     size: 40
   }), /*#__PURE__*/React.createElement("div", {
     className: "nav-links"
-  }, /*#__PURE__*/React.createElement("a", null, "Aste in corso"), /*#__PURE__*/React.createElement("a", null, "Lotti"), /*#__PURE__*/React.createElement("a", null, "Come funziona"), /*#__PURE__*/React.createElement("a", {
+  }, /*#__PURE__*/React.createElement("a", {
+    onClick: () => vaiAlleAste(false),
+    style: { cursor: "pointer" }
+  }, "Aste in corso"), /*#__PURE__*/React.createElement("a", {
+    onClick: () => vaiAlleAste(true),
+    style: { cursor: "pointer" }
+  }, "Lotti"), /*#__PURE__*/React.createElement("a", null, "Come funziona"), /*#__PURE__*/React.createElement("a", {
     onClick: () => {
       if (user?.isSeller) setShowSell(true);else setShowReg(true);
     }
@@ -12944,16 +12961,22 @@ function App() {
     className: "btn-ghost",
     onClick: () => setShowReg(true)
   }, "Diventa venditore →")), /*#__PURE__*/React.createElement("div", {
-    className: "sh"
+    className: "sh",
+    id: "aste"
   }, /*#__PURE__*/React.createElement("h2", {
     className: "st"
-  }, "Aste ", /*#__PURE__*/React.createElement("span", null, "in corso")), /*#__PURE__*/React.createElement("span", {
-    className: "sl2"
-  }, "Vedi tutte →")), items.length === 0 ? /*#__PURE__*/React.createElement("div", {
+  }, soloLotti ? /*#__PURE__*/React.createElement(React.Fragment, null, "Solo ", /*#__PURE__*/React.createElement("span", null, "lotti"))
+             : /*#__PURE__*/React.createElement(React.Fragment, null, "Aste ", /*#__PURE__*/React.createElement("span", null, "in corso"))), /*#__PURE__*/React.createElement("span", {
+    className: "sl2",
+    onClick: () => setSoloLotti(false),
+    style: { cursor: "pointer" }
+  }, "Vedi tutte →")), loadingAuctions ? /*#__PURE__*/React.createElement("div", {
     className: "empty"
-  }, "Nessun risultato per la ricerca \"", q, "\".") : /*#__PURE__*/React.createElement("div", {
+  }, "Carico le aste…") : items.length === 0 ? /*#__PURE__*/React.createElement("div", {
+    className: "empty"
+  }, q ? "Nessun risultato per la ricerca \"" + q + "\"." : "Nessuna asta in corso al momento.") : /*#__PURE__*/React.createElement("div", {
     className: "grid"
-  }, items.map(it => /*#__PURE__*/React.createElement(ItemCard, {
+  }, (soloLotti ? items.filter(it => it.lot) : items).map(it => /*#__PURE__*/React.createElement(ItemCard, {
     key: it.id,
     item: it,
     onClick: () => setSelItem(it)
