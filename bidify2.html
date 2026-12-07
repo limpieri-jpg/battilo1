@@ -12971,7 +12971,10 @@ function App() {
     className: "fcol"
   }, /*#__PURE__*/React.createElement("h4", null, "Per i venditori"), /*#__PURE__*/React.createElement("a", null, "Metti in vendita"), /*#__PURE__*/React.createElement("a", null, "Gestisci lotti"), /*#__PURE__*/React.createElement("a", null, "Prezzo di riserva"), /*#__PURE__*/React.createElement("a", null, "Come funzionano le commissioni")), /*#__PURE__*/React.createElement("div", {
     className: "fcol"
-  }, /*#__PURE__*/React.createElement("h4", null, "Bidify"), /*#__PURE__*/React.createElement("a", null, "Chi siamo"), /*#__PURE__*/React.createElement("a", null, "Blog"), /*#__PURE__*/React.createElement("a", null, "Privacy"), /*#__PURE__*/React.createElement("a", null, "Contatti"))), /*#__PURE__*/React.createElement("div", {
+  }, /*#__PURE__*/React.createElement("h4", null, "Bidify"), /*#__PURE__*/React.createElement("a", null, "Chi siamo"), /*#__PURE__*/React.createElement("a", null, "Blog"), /*#__PURE__*/React.createElement("a", null, "Privacy"), /*#__PURE__*/React.createElement("a", {
+    href: "mailto:" + EMAIL_ASSISTENZA,
+    style: { cursor: "pointer" }
+  }, "Assistenza: ", EMAIL_ASSISTENZA))), /*#__PURE__*/React.createElement("div", {
     className: "fbot"
   }, /*#__PURE__*/React.createElement("span", null, "© 2025 Bidify S.r.l. · P.IVA IT12345678901 · Milano, Italia"), /*#__PURE__*/React.createElement("span", null, "Bidify · Piattaforma aste e vendite tra privati verificati"))), selItem && /*#__PURE__*/React.createElement(DetailModal, {
     item: selItem,
