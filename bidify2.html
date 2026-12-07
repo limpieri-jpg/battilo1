@@ -1612,6 +1612,263 @@ function ModalCauzione({
 }
 
 /* ─── DETAIL MODAL ─── */
+// Interruttore sulla scheda del lotto. Senza questo la watchlist
+// esisteva solo nel database e nessuno poteva arrivarci.
+function SeguiLotto({
+  auctionId,
+  user
+}) {
+  const vero = !!window.supabase && !!auctionId && String(auctionId).length > 20;
+  const [segue, setSegue] = React.useState(null);
+  const [busy, setBusy] = React.useState(false);
+  React.useEffect(() => {
+    if (!vero || !user) {
+      setSegue(null);
+      return;
+    }
+    let vivo = true;
+    getSB().rpc("seguo_lotto", {
+      p_auction: auctionId
+    }).then(({
+      data,
+      error
+    }) => {
+      if (vivo && !error) setSegue(data === true);
+    });
+    return () => {
+      vivo = false;
+    };
+  }, [vero, user, auctionId]);
+  if (!vero) return null;
+  if (!user) return /*#__PURE__*/React.createElement("span", {
+    style: {
+      fontSize: ".7rem",
+      color: "var(--muted)"
+    }
+  }, "Accedi per farti avvisare quando la tua offerta viene superata");
+  if (segue === null) return null;
+  const cambia = async () => {
+    setBusy(true);
+    const {
+      data,
+      error
+    } = await getSB().rpc("segui_lotto", {
+      p_auction: auctionId,
+      p_segui: !segue
+    });
+    setBusy(false);
+    if (error) {
+      alert("Non riuscito: " + error.message);
+      return;
+    }
+    setSegue(data === true);
+  };
+  return /*#__PURE__*/React.createElement("button", {
+    onClick: cambia,
+    disabled: busy,
+    title: segue ? "Ti avvisiamo per mail quando la tua offerta viene superata" : "Mettilo nella tua lista e ti avvisiamo se vieni superato",
+    style: {
+      fontSize: ".7rem",
+      letterSpacing: ".04em",
+      padding: ".25rem .7rem",
+      borderRadius: "2px",
+      cursor: busy ? "default" : "pointer",
+      opacity: busy ? .5 : 1,
+      border: "1px solid " + (segue ? "rgba(200,133,42,.5)" : "var(--border)"),
+      background: segue ? "rgba(200,133,42,.12)" : "transparent",
+      color: segue ? "#9a6414" : "var(--muted)"
+    }
+  }, segue ? "★ Lo stai seguendo" : "☆ Segui questo lotto");
+}
+
+// I lotti seguiti, nell'area personale, con scritto per esteso quando
+// arriva l'avviso e quando no: senza questa spiegazione al primo
+// silenzio uno pensa che il sistema sia rotto.
+function LottiSeguiti({
+  ricarica
+}) {
+  const [righe, setRighe] = React.useState([]);
+  const [caric, setCaric] = React.useState(true);
+  const [err, setErr] = React.useState("");
+  const [aperto, setAperto] = React.useState(false);
+  const carica = React.useCallback(() => {
+    if (!window.supabase) {
+      setCaric(false);
+      return;
+    }
+    setCaric(true);
+    setErr("");
+    getSB().rpc("miei_lotti_seguiti").then(({
+      data,
+      error
+    }) => {
+      setCaric(false);
+      if (error) {
+        setErr(error.message);
+        return;
+      }
+      setRighe(data || []);
+    });
+  }, []);
+  React.useEffect(() => {
+    carica();
+  }, [carica, ricarica]);
+  const togli = async r => {
+    const {
+      error
+    } = await getSB().rpc("segui_lotto", {
+      p_auction: r.auction_id,
+      p_segui: false
+    });
+    if (error) {
+      alert("Non riuscito: " + error.message);
+      return;
+    }
+    setRighe(p => p.filter(x => x.auction_id !== r.auction_id));
+  };
+  const euro = n => (Number(n) || 0).toLocaleString("it", {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2
+  });
+  const aperta = r => r.status === "attiva" || r.status === "approvata";
+  const spiegazione = /*#__PURE__*/React.createElement("div", {
+    style: {
+      border: "1px solid var(--border)",
+      borderRadius: "2px",
+      padding: ".75rem .9rem",
+      marginBottom: ".7rem",
+      background: "var(--cream)"
+    }
+  }, /*#__PURE__*/React.createElement("div", {
+    onClick: () => setAperto(a => !a),
+    style: {
+      fontSize: ".76rem",
+      fontWeight: 600,
+      cursor: "pointer",
+      display: "flex",
+      justifyContent: "space-between",
+      gap: ".5rem"
+    }
+  }, /*#__PURE__*/React.createElement("span", null, "Quando ti avvisiamo, e quando no"), /*#__PURE__*/React.createElement("span", {
+    style: {
+      color: "var(--muted)"
+    }
+  }, aperto ? "−" : "+")), aperto && /*#__PURE__*/React.createElement("div", {
+    style: {
+      fontSize: ".76rem",
+      lineHeight: 1.65,
+      color: "rgba(0,0,0,.65)",
+      marginTop: ".5rem"
+    }
+  }, /*#__PURE__*/React.createElement("p", {
+    style: {
+      margin: "0 0 .5rem"
+    }
+  }, "Per i lotti in questa lista ti mandiamo una mail quando la tua offerta viene superata da qualcun altro. Mai quando sei tu a rilanciare."), /*#__PURE__*/React.createElement("p", {
+    style: {
+      margin: "0 0 .5rem"
+    }
+  }, /*#__PURE__*/React.createElement("strong", null, "Aste a finestra"), " (quelle che durano giorni): un avviso ogni volta che vieni superato, ma non più di uno ogni quindici minuti per lo stesso lotto. Se due persone si rincorrono a colpi di rilancio, venti mail non ti direbbero niente più della prima. ", /*#__PURE__*/React.createElement("strong", null, "Nell'ultima ora"), " l'attesa scende a due minuti, perché lì essere avvisato subito cambia davvero l'esito."), /*#__PURE__*/React.createElement("p", {
+    style: {
+      margin: "0 0 .5rem"
+    }
+  }, /*#__PURE__*/React.createElement("strong", null, "Gare dal vivo"), ": un solo avviso, il primo. Durante una gara i rilanci si susseguono troppo in fretta perché la posta stia dietro, e una mail che arriva quaranta secondi dopo non ti serve a niente. Quell'unico avviso serve a dirti che la gara è aperta: da lì in poi si segue dallo schermo."), /*#__PURE__*/React.createElement("p", {
+    style: {
+      margin: "0 0 .5rem"
+    }
+  }, "Se partecipi ", /*#__PURE__*/React.createElement("strong", null, "di persona al banco"), " non ti mandiamo avvisi: sei già davanti all'operatore."), /*#__PURE__*/React.createElement("p", {
+    style: {
+      margin: 0
+    }
+  }, "Togliendo un lotto dalla lista gli avvisi si fermano subito.")));
+  if (caric) return /*#__PURE__*/React.createElement("div", {
+    style: {
+      fontSize: ".78rem",
+      color: "var(--muted)"
+    }
+  }, "Carico i lotti che segui…");
+  if (err) return /*#__PURE__*/React.createElement("div", {
+    style: {
+      fontSize: ".78rem",
+      color: "#C0392B"
+    }
+  }, err);
+  return /*#__PURE__*/React.createElement("div", null, spiegazione, righe.length === 0 && /*#__PURE__*/React.createElement("div", {
+    style: {
+      fontSize: ".78rem",
+      color: "var(--muted)"
+    }
+  }, "Non segui nessun lotto. Sulla scheda di un lotto trovi “Segui questo lotto”."), righe.map(r => /*#__PURE__*/React.createElement("div", {
+    key: r.auction_id,
+    style: {
+      border: "1px solid var(--border)",
+      borderLeft: "3px solid " + (r.in_testa ? "#2f8a60" : aperta(r) ? "#C8852A" : "var(--border)"),
+      borderRadius: "2px",
+      padding: ".7rem .85rem",
+      marginBottom: ".5rem",
+      display: "flex",
+      gap: ".75rem",
+      alignItems: "flex-start"
+    }
+  }, r.foto && /*#__PURE__*/React.createElement("img", {
+    src: r.foto,
+    alt: "",
+    style: {
+      width: "54px",
+      height: "54px",
+      objectFit: "cover",
+      borderRadius: "2px",
+      flexShrink: 0
+    }
+  }), /*#__PURE__*/React.createElement("div", {
+    style: {
+      flex: 1,
+      minWidth: 0
+    }
+  }, /*#__PURE__*/React.createElement("div", {
+    style: {
+      fontSize: ".82rem",
+      fontWeight: 600
+    }
+  }, r.titolo), /*#__PURE__*/React.createElement("div", {
+    style: {
+      fontSize: ".76rem",
+      lineHeight: 1.55,
+      marginTop: ".2rem"
+    }
+  }, r.offerta_corrente != null ? /*#__PURE__*/React.createElement("span", null, "Offerta corrente: ", /*#__PURE__*/React.createElement("strong", null, "€ ", euro(r.offerta_corrente))) : /*#__PURE__*/React.createElement("span", {
+    style: {
+      color: "var(--muted)"
+    }
+  }, "Base d'asta € ", euro(r.prezzo_base), " — ancora nessuna offerta")), r.mia_offerta != null && /*#__PURE__*/React.createElement("div", {
+    style: {
+      fontSize: ".74rem",
+      color: r.in_testa ? "#2f8a60" : "#C0392B",
+      marginTop: ".1rem"
+    }
+  }, r.in_testa ? "Sei in testa con € " + euro(r.mia_offerta) : "La tua offerta di € " + euro(r.mia_offerta) + " è stata superata"), !aperta(r) && /*#__PURE__*/React.createElement("div", {
+    style: {
+      fontSize: ".72rem",
+      color: "var(--muted)",
+      marginTop: ".1rem"
+    }
+  }, "Asta ", r.status === "conclusa" ? "conclusa" : r.status)), /*#__PURE__*/React.createElement("button", {
+    onClick: () => togli(r),
+    title: "Smetti di seguirlo",
+    style: {
+      fontSize: ".7rem",
+      padding: ".2rem .55rem",
+      borderRadius: "2px",
+      cursor: "pointer",
+      border: "1px solid var(--border)",
+      background: "transparent",
+      color: "var(--muted)",
+      flexShrink: 0
+    }
+  }, "Togli"))));
+}
+
+
 function DetailModal({
   item,
   user,
@@ -1825,7 +2082,10 @@ function DetailModal({
       color: auctionType === "sincrona" ? "#1A4D7C" : "var(--amber)",
       border: `1px solid ${auctionType === "sincrona" ? "rgba(26,77,124,.25)" : "rgba(200,133,42,.3)"}`
     }
-  }, auctionType === "sincrona" ? "⏱ Asta Sincrona" : auctionType === "mista" ? "🏛️ Sincrona Mista" : "📋 Asta Asincrona")), /*#__PURE__*/React.createElement("button", {
+  }, auctionType === "sincrona" ? "⏱ Asta Sincrona" : auctionType === "mista" ? "🏛️ Sincrona Mista" : "📋 Asta Asincrona"), /*#__PURE__*/React.createElement(SeguiLotto, {
+    auctionId: item.id,
+    user: user
+  })), /*#__PURE__*/React.createElement("button", {
     className: "mcl",
     onClick: onClose
   }, "✕")), /*#__PURE__*/React.createElement("div", {
@@ -3222,6 +3482,7 @@ function SellModal({
     ivaEsposta: false,
     regimeFiscale: "privato",
     impostaImmobile: "registro",
+    saldoGiorni: "",
     photoService: "self",
     photoServiceNote: "",
     // Tipo e parametri asta
@@ -3315,6 +3576,7 @@ function SellModal({
         regime_fiscale: f.regimeFiscale,
         iva_esposta: !!f.ivaEsposta,
         imposta_immobile: f.cat === "Immobili" ? f.impostaImmobile : null,
+        saldo_giorni: f.cat === "Immobili" && f.saldoGiorni ? parseInt(f.saldoGiorni, 10) : null,
         foto_urls: foto,
         is_lotto: !!f.lot,
         lotto_nome: f.lot ? f.lotName : null,
@@ -3541,7 +3803,27 @@ function SellModal({
       display: "block",
       lineHeight: 1.6
     }
-  }, f.impostaImmobile === "registro" ? "Imposta di registro: 2% prima casa / 9% seconda casa (min. € 1.000) + imposte ipotecaria e catastale fisse." : "IVA al 4% (prima casa agevolata) o 10% / 22% per altre tipologie — secondo normativa DPR 633/72."))), /*#__PURE__*/React.createElement("label", {
+  }, f.impostaImmobile === "registro" ? "Imposta di registro: 2% prima casa / 9% seconda casa (min. € 1.000) + imposte ipotecaria e catastale fisse." : "IVA al 4% (prima casa agevolata) o 10% / 22% per altre tipologie — secondo normativa DPR 633/72."))), f.cat === "Immobili" && /*#__PURE__*/React.createElement("div", {
+    className: "fg"
+  }, /*#__PURE__*/React.createElement("label", {
+    className: "fl"
+  }, "Giorni lavorativi per il saldo del prezzo"), /*#__PURE__*/React.createElement("input", {
+    className: "fi",
+    type: "number",
+    min: 1,
+    max: 180,
+    value: f.saldoGiorni,
+    placeholder: "5",
+    onChange: e => upd("saldoGiorni", e.target.value)
+  }), /*#__PURE__*/React.createElement("span", {
+    style: {
+      fontSize: ".7rem",
+      color: "var(--muted)",
+      marginTop: ".3rem",
+      display: "block",
+      lineHeight: 1.6
+    }
+  }, "Quanti giorni lavorativi ha l'aggiudicatario per saldare prezzo e commissioni. Per i beni mobili il termine \u00e8 di 5 giorni lavorativi; per gli immobili lo stabilisci tu qui. Se lo lasci vuoto valgono 5 giorni. Passato il termine senza pagamento l'aggiudicazione pu\u00f2 decadere e la cauzione viene trattenuta.")), /*#__PURE__*/React.createElement("label", {
     className: "lottoggle"
   }, /*#__PURE__*/React.createElement("input", {
     type: "checkbox",
@@ -4829,6 +5111,7 @@ function RoyaltiesTab() {
     ...f
   })));
   const [salvato, setSalvato] = React.useState("");
+  const [iva, setIva] = React.useState(22);
   const [tot, setTot] = React.useState(null);
   const carica = React.useCallback(() => {
     if (!window.supabase) {
@@ -4849,6 +5132,11 @@ function RoyaltiesTab() {
           ...f
         })));
       }
+    }).catch(() => {});
+    sb.rpc("iva_pct").then(({
+      data
+    }) => {
+      if (data != null) setIva(Number(data));
     }).catch(() => {});
     sb.rpc("riepilogo_contabile").then(({
       data
@@ -4887,6 +5175,11 @@ function RoyaltiesTab() {
     });
     if (error) {
       setSalvato("⚠ " + error.message);
+      return;
+    }
+    const rIva = await getSB().rpc("salva_iva", { p_iva: Number(iva) });
+    if (rIva.error) {
+      setSalvato("\u26a0 Tariffe salvate ma IVA no: " + rIva.error.message);
       return;
     }
     ROYALTY_MOBILE = Number(mobile);
@@ -4947,7 +5240,37 @@ function RoyaltiesTab() {
       color: "rgba(253,250,246,.4)",
       fontSize: "1.2rem"
     }
-  }, "%"))), /*#__PURE__*/React.createElement("div", {
+  }, "%"))), /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("div", {
+    style: {
+      fontSize: ".68rem",
+      letterSpacing: ".08em",
+      textTransform: "uppercase",
+      color: "rgba(253,250,246,.32)",
+      marginBottom: ".5rem"
+    }
+  }, "\ud83e\uddfe IVA sulla commissione (%)"), /*#__PURE__*/React.createElement("div", {
+    className: "pct-row"
+  }, /*#__PURE__*/React.createElement("input", {
+    className: "pct-input",
+    type: "number",
+    min: "0",
+    max: "100",
+    step: "0.5",
+    value: iva,
+    onChange: e => setIva(e.target.value)
+  }), /*#__PURE__*/React.createElement("span", {
+    style: {
+      color: "rgba(253,250,246,.4)",
+      fontSize: "1.2rem"
+    }
+  }, "%")), /*#__PURE__*/React.createElement("div", {
+    style: {
+      fontSize: ".66rem",
+      color: "rgba(253,250,246,.32)",
+      marginTop: ".4rem",
+      lineHeight: 1.6
+    }
+  }, "Si aggiunge sempre alla commissione d\u2019asta. Entra nel conteggio che l\u2019aggiudicatario riceve per mail.")), /*#__PURE__*/React.createElement("div", {
     style: {
       flex: "1 1 100%"
     }
@@ -9291,6 +9614,294 @@ function ItemsTab() {
     onClick: saveEdit
   }, "💾 Salva modifiche"))))));
 }
+// Il pezzo che mancava per chiudere un'asta vera: chi deve pagare, entro
+// quando, quanto, e i tre gesti dell'operatore — incassato, girato, decaduto.
+function SaldiTab() {
+  const [righe, setRighe] = React.useState([]);
+  const [caric, setCaric] = React.useState(true);
+  const [err, setErr] = React.useState("");
+  const [filtro, setFiltro] = React.useState("aperti");
+  const [occupato, setOccupato] = React.useState(null);
+  const ricarica = React.useCallback(() => {
+    if (!window.supabase) {
+      setCaric(false);
+      return;
+    }
+    setCaric(true);
+    setErr("");
+    getSB().rpc("saldi_aperti").then(({
+      data,
+      error
+    }) => {
+      setCaric(false);
+      if (error) {
+        setErr(error.message);
+        return;
+      }
+      setRighe(data || []);
+    });
+  }, []);
+  React.useEffect(() => {
+    ricarica();
+  }, [ricarica]);
+  const euro = n => (Number(n) || 0).toLocaleString("it", {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2
+  });
+  const giorno = t => t ? new Date(t).toLocaleDateString("it", {
+    day: "2-digit",
+    month: "2-digit",
+    year: "numeric"
+  }) : "—";
+  const etichetta = r => {
+    if (r.stato === "decaduto") return {
+      testo: "decaduta",
+      colore: "#C0392B"
+    };
+    if (r.stato === "saldato") return r.girato ? {
+      testo: "chiusa",
+      colore: "#2f8a60"
+    } : {
+      testo: "da girare al venditore",
+      colore: "#C8852A"
+    };
+    if (r.giorni > 0) return {
+      testo: "in ritardo di " + r.giorni + (r.giorni === 1 ? " giorno" : " giorni"),
+      colore: "#C0392B"
+    };
+    if (r.giorni === 0) return {
+      testo: "scade oggi",
+      colore: "#C8852A"
+    };
+    return {
+      testo: "mancano " + -r.giorni + (r.giorni === -1 ? " giorno" : " giorni"),
+      colore: "var(--muted)"
+    };
+  };
+  const visibili = righe.filter(r => {
+    if (filtro === "tutti") return true;
+    if (filtro === "ritardo") return r.stato === "scaduto" || r.stato === "atteso" && r.giorni > 0;
+    if (filtro === "girare") return r.stato === "saldato" && !r.girato;
+    return r.stato === "atteso" || r.stato === "scaduto" || r.stato === "saldato" && !r.girato;
+  });
+  const conteggio = {
+    aperti: righe.filter(r => r.stato === "atteso" || r.stato === "scaduto" || r.stato === "saldato" && !r.girato).length,
+    ritardo: righe.filter(r => r.stato === "scaduto" || r.stato === "atteso" && r.giorni > 0).length,
+    girare: righe.filter(r => r.stato === "saldato" && !r.girato).length,
+    tutti: righe.length
+  };
+  const incassa = async r => {
+    const d = await chiediDialogo({
+      titolo: "Saldo incassato",
+      testo: "Lotto: " + r.lotto + "\nAggiudicatario: " + r.aggiudicatario + "\nDovuto: euro " + euro(r.dovuto) + "\n\nConferma solo dopo aver visto l'accredito sul conto. Partono due mail: " + "all'acquirente con i dati del venditore, al venditore con i dati dell'acquirente.",
+      campi: [{
+        nome: "nota",
+        etichetta: "Nota (facoltativa)",
+        suggerimento: "es. bonifico del 12/12"
+      }],
+      confermaTesto: "Confermo l'incasso"
+    });
+    if (!d) return;
+    setOccupato(r.auction_id);
+    const {
+      error
+    } = await getSB().rpc("registra_saldo", {
+      p_auction: r.auction_id,
+      p_nota: d.nota || null
+    });
+    setOccupato(null);
+    if (error) {
+      alert("Non registrato: " + error.message);
+      return;
+    }
+    ricarica();
+  };
+  const gira = async r => {
+    const d = await chiediDialogo({
+      titolo: "Bonifico girato al venditore",
+      testo: "Lotto: " + r.lotto + "\nImporto da girare: euro " + euro(r.prezzo) + "\n\nLe commissioni restano a noi: al venditore va il prezzo pieno. " + "Il venditore riceve una mail che gli dice che il bonifico è partito.",
+      campi: [{
+        nome: "nota",
+        etichetta: "Riferimento del bonifico (facoltativo)"
+      }],
+      confermaTesto: "Confermo il bonifico"
+    });
+    if (!d) return;
+    setOccupato(r.auction_id);
+    const {
+      error
+    } = await getSB().rpc("gira_venditore", {
+      p_auction: r.auction_id,
+      p_nota: d.nota || null
+    });
+    setOccupato(null);
+    if (error) {
+      alert("Non registrato: " + error.message);
+      return;
+    }
+    ricarica();
+  };
+  const decadenza = async r => {
+    const d = await chiediDialogo({
+      titolo: "Dichiarare la decadenza",
+      testo: "Lotto: " + r.lotto + "\nAggiudicatario: " + r.aggiudicatario + "\nTermine scaduto il " + giorno(r.termine) + "\n\nLa cauzione viene trattenuta e acquisita dalla società: non torna " + "all'acquirente e non va al venditore. Il lotto torna al venditore, che " + "decide lui se rimetterlo in vendita.\n\nNon si torna indietro.",
+      campi: [{
+        nome: "motivo",
+        etichetta: "Motivo",
+        obbligatorio: true,
+        multilinea: true,
+        suggerimento: "es. nessun bonifico pervenuto entro il termine"
+      }],
+      confermaTesto: "Dichiaro la decadenza",
+      pericolo: true
+    });
+    if (!d) return;
+    setOccupato(r.auction_id);
+    const {
+      error
+    } = await getSB().rpc("dichiara_decadenza", {
+      p_auction: r.auction_id,
+      p_motivo: d.motivo
+    });
+    setOccupato(null);
+    if (error) {
+      alert("Non dichiarata: " + error.message);
+      return;
+    }
+    ricarica();
+  };
+  const bottone = (testo, onClick, colore, attivo) => /*#__PURE__*/React.createElement("button", {
+    onClick: onClick,
+    disabled: !attivo,
+    style: {
+      fontSize: ".72rem",
+      padding: ".3rem .7rem",
+      borderRadius: "2px",
+      cursor: attivo ? "pointer" : "default",
+      border: "1px solid " + colore,
+      background: "transparent",
+      color: colore,
+      opacity: attivo ? 1 : .4
+    }
+  }, testo);
+  return /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement("div", {
+    className: "admtitle"
+  }, "💶 Saldi"), /*#__PURE__*/React.createElement("div", {
+    style: {
+      display: "flex",
+      gap: ".3rem",
+      flexWrap: "wrap",
+      marginBottom: ".9rem"
+    }
+  }, [["aperti", "Da seguire"], ["ritardo", "In ritardo"], ["girare", "Da girare"], ["tutti", "Tutti"]].map(([k, v]) => /*#__PURE__*/React.createElement("button", {
+    key: k,
+    onClick: () => setFiltro(k),
+    style: {
+      fontSize: ".74rem",
+      padding: ".3rem .7rem",
+      borderRadius: "2px",
+      cursor: "pointer",
+      border: "1px solid " + (filtro === k ? "#C8852A" : "var(--border)"),
+      background: filtro === k ? "rgba(200,133,42,.12)" : "transparent",
+      color: filtro === k ? "#9a6414" : "var(--muted)"
+    }
+  }, v, " (", conteggio[k], ")"))), caric && /*#__PURE__*/React.createElement("div", {
+    style: {
+      fontSize: ".8rem",
+      color: "var(--muted)"
+    }
+  }, "Carico i saldi…"), err && /*#__PURE__*/React.createElement("div", {
+    style: {
+      fontSize: ".8rem",
+      color: "#C0392B"
+    }
+  }, err), !caric && !err && visibili.length === 0 && /*#__PURE__*/React.createElement("div", {
+    style: {
+      fontSize: ".82rem",
+      color: "var(--muted)",
+      padding: "1.2rem 0"
+    }
+  }, "Nessun saldo in questo elenco."), visibili.map(r => {
+    const e = etichetta(r);
+    const inCorso = occupato === r.auction_id;
+    return /*#__PURE__*/React.createElement("div", {
+      key: r.auction_id,
+      style: {
+        border: "1px solid var(--border)",
+        borderLeft: "3px solid " + e.colore,
+        borderRadius: "2px",
+        padding: ".8rem .9rem",
+        marginBottom: ".6rem",
+        opacity: inCorso ? .5 : 1
+      }
+    }, /*#__PURE__*/React.createElement("div", {
+      style: {
+        display: "flex",
+        justifyContent: "space-between",
+        gap: ".6rem",
+        flexWrap: "wrap"
+      }
+    }, /*#__PURE__*/React.createElement("div", {
+      style: {
+        fontSize: ".86rem",
+        fontWeight: 600
+      }
+    }, r.lotto), /*#__PURE__*/React.createElement("div", {
+      style: {
+        fontSize: ".74rem",
+        color: e.colore
+      }
+    }, e.testo)), /*#__PURE__*/React.createElement("div", {
+      style: {
+        fontSize: ".76rem",
+        color: "var(--muted)",
+        margin: ".25rem 0 .5rem"
+      }
+    }, r.aggiudicatario, r.email && r.email !== "—" ? " · " + r.email : "", r.telefono ? " · " + r.telefono : ""), /*#__PURE__*/React.createElement("div", {
+      style: {
+        fontSize: ".78rem",
+        lineHeight: 1.6,
+        marginBottom: ".55rem"
+      }
+    }, /*#__PURE__*/React.createElement("div", null, "Prezzo di aggiudicazione: ", /*#__PURE__*/React.createElement("strong", null, "€ ", euro(r.prezzo))), /*#__PURE__*/React.createElement("div", {
+      style: {
+        color: "var(--muted)"
+      }
+    }, "Commissione € ", euro(r.commissione), " + IVA € ", euro(r.iva)), /*#__PURE__*/React.createElement("div", null, "Totale dovuto: ", /*#__PURE__*/React.createElement("strong", null, "€ ", euro(r.dovuto))), /*#__PURE__*/React.createElement("div", {
+      style: {
+        color: "var(--muted)"
+      }
+    }, "Termine: ", giorno(r.termine)), r.nota && /*#__PURE__*/React.createElement("div", {
+      style: {
+        color: "var(--muted)"
+      }
+    }, "Nota: ", r.nota)), /*#__PURE__*/React.createElement("div", {
+      style: {
+        display: "flex",
+        gap: ".4rem",
+        flexWrap: "wrap"
+      }
+    }, (r.stato === "atteso" || r.stato === "scaduto") && bottone("Saldo incassato", () => incassa(r), "#2f8a60", !inCorso), (r.stato === "atteso" || r.stato === "scaduto") && r.giorni > 0 && bottone("Dichiara decadenza", () => decadenza(r), "#C0392B", !inCorso), r.stato === "saldato" && !r.girato && bottone("Girato al venditore", () => gira(r), "#C8852A", !inCorso), r.stato === "saldato" && r.girato && /*#__PURE__*/React.createElement("span", {
+      style: {
+        fontSize: ".74rem",
+        color: "#2f8a60"
+      }
+    }, "✓ incassato e girato al venditore"), r.stato === "decaduto" && /*#__PURE__*/React.createElement("span", {
+      style: {
+        fontSize: ".74rem",
+        color: "#C0392B"
+      }
+    }, "cauzione trattenuta · il lotto è tornato al venditore")), (r.stato === "atteso" || r.stato === "scaduto") && r.giorni <= 0 && /*#__PURE__*/React.createElement("div", {
+      style: {
+        fontSize: ".72rem",
+        color: "var(--muted)",
+        marginTop: ".45rem"
+      }
+    }, "La decadenza si può dichiarare solo dopo il termine."));
+  }));
+}
+
+
 function AdminPanel({
   onBack,
   registeredUsers: propUsers,
@@ -9672,7 +10283,7 @@ function AdminPanel({
     className: "ascn"
   }, n)))), /*#__PURE__*/React.createElement("div", {
     className: "tabs"
-  }, [["items", "Oggetti & Aste"], ["users", "Anagrafica Iscritti"], ["sellers", "Venditori"], ["royalties", "Royalties"], ["cauzione", "Cauzione"], ["richieste", "✉ Richieste"], ["contabilita", "📋 Contabilità"], ["settings", "Impostazioni"]].map(([k, v]) => /*#__PURE__*/React.createElement("div", {
+  }, [["items", "Oggetti & Aste"], ["users", "Anagrafica Iscritti"], ["sellers", "Venditori"], ["royalties", "Royalties"], ["cauzione", "Cauzione"], ["richieste", "✉ Richieste"], ["saldi", "💶 Saldi"], ["contabilita", "📋 Contabilità"], ["settings", "Impostazioni"]].map(([k, v]) => /*#__PURE__*/React.createElement("div", {
     key: k,
     className: `tab ${tab === k ? "on" : ""}`,
     onClick: () => setTab(k)
@@ -10332,7 +10943,7 @@ function AdminPanel({
       fontSize: ".72rem"
     },
     onClick: () => setResetEmailSent(false)
-  }, "Invia di nuovo")))))), tab === "sellers" && /*#__PURE__*/React.createElement(VenditoriTab, null), tab === "royalties" && /*#__PURE__*/React.createElement(RoyaltiesTab, null), tab === "cauzione" && /*#__PURE__*/React.createElement(CauzioneTab, null), tab === "richieste" && /*#__PURE__*/React.createElement(RichiesteTab, null), tab === "contabilita" && /*#__PURE__*/React.createElement(ContabilitaTab, null), tab === "settings" && /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement("div", {
+  }, "Invia di nuovo")))))), tab === "sellers" && /*#__PURE__*/React.createElement(VenditoriTab, null), tab === "royalties" && /*#__PURE__*/React.createElement(RoyaltiesTab, null), tab === "cauzione" && /*#__PURE__*/React.createElement(CauzioneTab, null), tab === "richieste" && /*#__PURE__*/React.createElement(RichiesteTab, null), tab === "saldi" && /*#__PURE__*/React.createElement(SaldiTab, null), tab === "contabilita" && /*#__PURE__*/React.createElement(ContabilitaTab, null), tab === "settings" && /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement("div", {
     className: "admtitle"
   }, "Impostazioni piattaforma"), /*#__PURE__*/React.createElement("p", {
     style: {
@@ -11181,7 +11792,7 @@ function MieAste({
       return;
     }
     setCaricamento(true);
-    getSB().from("auctions").select("id, titolo, categoria, status, prezzo_base, tipo_asta, created_at").eq("seller_id", userId).order("created_at", {
+    getSB().from("auctions").select("id, titolo, categoria, status, prezzo_base, tipo_asta, created_at, saldo_stato").eq("seller_id", userId).order("created_at", {
       ascending: false
     }).then(({
       data,
@@ -11194,6 +11805,22 @@ function MieAste({
   useEffect(carica, [userId]);
   const [correzioneSu, setCorrezioneSu] = React.useState(null);
   const richiediModifica = a => setCorrezioneSu(a);
+  const [riproposta, setRiproposta] = React.useState("");
+  const riproponi = async a => {
+    const d = await chiediDialogo({
+      titolo: "Rimettere in vendita \u201c" + a.titolo + "\u201d?",
+      testo: "L'aggiudicazione \u00e8 decaduta e il lotto \u00e8 tornato tuo.\n\n" +
+        "Ne creiamo una copia in bozza con le stesse condizioni: prezzo base, rilancio, " +
+        "cauzione e tempi. Puoi modificarla prima di mandarla in approvazione.\n\n" +
+        "Il lotto decaduto resta nello storico e non viene toccato.",
+      confermaTesto: "Crea la bozza"
+    });
+    if (!d) return;
+    const { error } = await getSB().rpc("riproponi_lotto", { p_auction: a.id });
+    if (error) { alert("Non riuscito: " + error.message); return; }
+    setRiproposta("Bozza creata: la trovi qui sotto, da completare e mandare in approvazione.");
+    carica();
+  };
   const richiediModificaPosta = a => {
     const subj = encodeURIComponent("Richiesta modifica asta — " + a.titolo);
     const body = encodeURIComponent("Buongiorno,\nchiedo la modifica della seguente asta gia pubblicata:\n\n" + "Titolo: " + a.titolo + "\n" + "Riferimento: " + a.id + "\n" + "Stato: " + etichettaStato(a.status) + "\n" + "Account: " + (email || "") + "\n\n" + "Dato da correggere: \nValore corretto: \nMotivo: \n\nCordiali saluti");
@@ -11210,7 +11837,16 @@ function MieAste({
       fontSize: ".8rem",
       color: "var(--muted)"
     }
-  }, "Non hai ancora messo in vendita nulla."), aste.map(a => /*#__PURE__*/React.createElement("div", {
+  }, "Non hai ancora messo in vendita nulla."), riproposta && /*#__PURE__*/React.createElement("div", {
+    style: {
+      fontSize: ".76rem",
+      color: "#2f8a60",
+      border: "1px solid rgba(47,138,96,.35)",
+      borderRadius: "2px",
+      padding: ".55rem .7rem",
+      marginBottom: ".6rem"
+    }
+  }, riproposta), aste.map(a => /*#__PURE__*/React.createElement("div", {
     key: a.id,
     style: {
       border: "1px solid var(--border)",
@@ -11258,7 +11894,15 @@ function MieAste({
       color: "var(--amber)",
       cursor: "pointer"
     }
-  }, "✉ Richiedi una correzione"), /*#__PURE__*/React.createElement("div", {
+  }, "✉ Richiedi una correzione"), a.saldo_stato === "decaduto" && /*#__PURE__*/React.createElement("span", {
+    onClick: () => riproponi(a),
+    style: {
+      fontSize: ".74rem",
+      color: "var(--amber)",
+      cursor: "pointer",
+      marginLeft: ".9rem"
+    }
+  }, "↻ Rimetti in vendita"), /*#__PURE__*/React.createElement("div", {
     style: {
       fontSize: ".7rem",
       color: "var(--muted)",
@@ -12151,6 +12795,14 @@ function ProfileModal({
     userId: base.id || user?.id,
     email: user?.email
   }), /*#__PURE__*/React.createElement("div", {
+    style: {
+      fontSize: ".66rem",
+      letterSpacing: ".1em",
+      textTransform: "uppercase",
+      color: "var(--muted)",
+      margin: "1.6rem 0 .6rem"
+    }
+  }, "I lotti che seguo"), /*#__PURE__*/React.createElement(LottiSeguiti, null), /*#__PURE__*/React.createElement("div", {
     style: {
       display: "flex",
       gap: ".7rem",
