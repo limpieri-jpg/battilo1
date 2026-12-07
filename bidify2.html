@@ -3641,7 +3641,7 @@ function SellModal({
   const canNext = () => {
     if (step === 0) return f.title.trim() && f.desc.trim() && f.provenance;
     if (step === 1) return f.photos.length >= 1 || f.photoService !== "self";
-    if (step === 2) return f.base && f.reserve && parseFloat(f.reserve) >= parseFloat(f.base) && f.start && (f.auctionType !== "asincrona" || f.end) && f.terms && f.comm && (!f.buyNow || f.buyNowPrice) && (!f.buyNow || !f.buyNowPrice || parseFloat(f.buyNowPrice) >= parseFloat(f.reserve));
+    if (step === 2) return f.base && f.reserve && parseFloat(f.reserve) >= parseFloat(f.base) && f.start && (f.auctionType !== "asincrona" || f.end) && f.terms && f.comm && (!f.buyNow || f.buyNowPrice) && (!f.buyNow || !f.buyNowPrice || parseFloat(f.buyNowPrice) >= parseFloat(f.reserve)) && (f.cat !== "Immobili" || parseInt(f.saldoGiorni, 10) >= 1);
     return true;
   };
   if (step === 4) return /*#__PURE__*/React.createElement("div", {
@@ -3824,7 +3824,7 @@ function SellModal({
     className: "fg"
   }, /*#__PURE__*/React.createElement("label", {
     className: "fl"
-  }, "Giorni lavorativi per il saldo del prezzo"), /*#__PURE__*/React.createElement("input", {
+  }, "Giorni lavorativi per il saldo del prezzo *"), /*#__PURE__*/React.createElement("input", {
     className: "fi",
     type: "number",
     min: 1,
@@ -3840,7 +3840,7 @@ function SellModal({
       display: "block",
       lineHeight: 1.6
     }
-  }, "Quanti giorni lavorativi ha l'aggiudicatario per saldare prezzo e commissioni. Per i beni mobili il termine \u00e8 di 5 giorni lavorativi; per gli immobili lo stabilisci tu qui. Se lo lasci vuoto valgono 5 giorni. Passato il termine senza pagamento l'aggiudicazione pu\u00f2 decadere e la cauzione viene trattenuta.")), /*#__PURE__*/React.createElement("label", {
+  }, "Quanti giorni lavorativi ha l'aggiudicatario per saldare prezzo e commissioni. Per i beni mobili il termine \u00e8 di 5 giorni lavorativi; per un immobile lo stabilisci tu, lotto per lotto, tenendo conto dei tempi di un eventuale mutuo. \u00c8 obbligatorio: senza non si pu\u00f2 proseguire. Il termine entra nell'avviso di vendita e non si tocca a gara iniziata. Passato il termine senza pagamento l'aggiudicazione pu\u00f2 decadere e la cauzione viene trattenuta.")), /*#__PURE__*/React.createElement("label", {
     className: "lottoggle"
   }, /*#__PURE__*/React.createElement("input", {
     type: "checkbox",
