@@ -12971,12 +12971,20 @@ function App() {
     className: "fcol"
   }, /*#__PURE__*/React.createElement("h4", null, "Per i venditori"), /*#__PURE__*/React.createElement("a", null, "Metti in vendita"), /*#__PURE__*/React.createElement("a", null, "Gestisci lotti"), /*#__PURE__*/React.createElement("a", null, "Prezzo di riserva"), /*#__PURE__*/React.createElement("a", null, "Come funzionano le commissioni")), /*#__PURE__*/React.createElement("div", {
     className: "fcol"
-  }, /*#__PURE__*/React.createElement("h4", null, "Bidify"), /*#__PURE__*/React.createElement("a", null, "Chi siamo"), /*#__PURE__*/React.createElement("a", null, "Blog"), /*#__PURE__*/React.createElement("a", null, "Privacy"), /*#__PURE__*/React.createElement("a", {
-    href: "mailto:" + EMAIL_ASSISTENZA,
-    style: { cursor: "pointer" }
-  }, "Assistenza: ", EMAIL_ASSISTENZA))), /*#__PURE__*/React.createElement("div", {
+  }, /*#__PURE__*/React.createElement("h4", null, "Contatti"), /*#__PURE__*/React.createElement("a", {
+    style: { cursor: "default", lineHeight: 1.5 }
+  }, "Pro.Ges.S. S.r.l."), /*#__PURE__*/React.createElement("a", {
+    style: { cursor: "default", lineHeight: 1.5 }
+  }, "Via Giuseppe Parini 29 \u2014 23900 Lecco"), /*#__PURE__*/React.createElement("a", {
+    href: "mailto:" + EMAIL_ASSISTENZA
+  }, EMAIL_ASSISTENZA), /*#__PURE__*/React.createElement("a", {
+    href: "mailto:progess@arubapec.it"
+  }, "PEC: progess@arubapec.it"), /*#__PURE__*/React.createElement("a", {
+    href: "mailto:" + EMAIL_ASSISTENZA + "?subject=" + encodeURIComponent("Richiesta di assistenza \u2014 Bidify"),
+    style: { marginTop: ".5rem", color: "var(--amber)" }
+  }, "\u2709 Richiedi assistenza"), /*#__PURE__*/React.createElement("a", null, "Privacy"))), /*#__PURE__*/React.createElement("div", {
     className: "fbot"
-  }, /*#__PURE__*/React.createElement("span", null, "© 2025 Bidify S.r.l. · P.IVA IT12345678901 · Milano, Italia"), /*#__PURE__*/React.createElement("span", null, "Bidify · Piattaforma aste e vendite tra privati verificati"))), selItem && /*#__PURE__*/React.createElement(DetailModal, {
+  }, /*#__PURE__*/React.createElement("span", null, "© 2027 Procedure Gestite e Servizi S.r.l. (Pro.Ges.S.) · C.F. e P.IVA 03546380134 · REA LC-319816 · Via Giuseppe Parini 29, 23900 Lecco"), /*#__PURE__*/React.createElement("span", null, "Bidify · Piattaforma di aste tra privati"))), selItem && /*#__PURE__*/React.createElement(DetailModal, {
     item: selItem,
     user: user,
     onClose: () => setSelItem(null)
