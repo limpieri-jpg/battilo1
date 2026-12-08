@@ -1886,6 +1886,341 @@ function LottiSeguiti({
 }
 
 
+// Consegna dalla parte delle persone: l'acquirente conferma o segnala,
+// il venditore inserisce il codice di ritiro o i dati della spedizione.
+// Il prezzo resta presso di noi finche la consegna non e confermata.
+
+const euroIt = n => (Number(n) || 0).toLocaleString("it", {
+  minimumFractionDigits: 2,
+  maximumFractionDigits: 2
+});
+const giornoIt = t => t ? new Date(t).toLocaleDateString("it", {
+  day: "2-digit",
+  month: "2-digit",
+  year: "numeric"
+}) : "—";
+const titoloSezione = testo => /*#__PURE__*/React.createElement("div", {
+  style: {
+    fontSize: ".66rem",
+    letterSpacing: ".1em",
+    textTransform: "uppercase",
+    color: "var(--muted)",
+    margin: "1.6rem 0 .6rem"
+  }
+}, testo);
+const tastino = (testo, onClick, colore, attivo = true) => /*#__PURE__*/React.createElement("button", {
+  onClick: onClick,
+  disabled: !attivo,
+  style: {
+    fontSize: ".72rem",
+    padding: ".3rem .7rem",
+    borderRadius: "2px",
+    cursor: attivo ? "pointer" : "default",
+    border: "1px solid " + colore,
+    background: "transparent",
+    color: colore,
+    opacity: attivo ? 1 : .4
+  }
+}, testo);
+const riquadro = (colore, figli, chiave) => /*#__PURE__*/React.createElement("div", {
+  key: chiave,
+  style: {
+    border: "1px solid var(--border)",
+    borderLeft: "3px solid " + colore,
+    borderRadius: "2px",
+    padding: ".75rem .85rem",
+    marginBottom: ".55rem"
+  }
+}, figli);
+function MieiAcquisti() {
+  const [righe, setRighe] = React.useState([]);
+  const [busy, setBusy] = React.useState(null);
+  const [msg, setMsg] = React.useState("");
+  const carica = React.useCallback(() => {
+    if (!window.supabase) return;
+    getSB().rpc("miei_acquisti").then(({
+      data,
+      error
+    }) => {
+      if (!error) setRighe(data || []);
+    });
+  }, []);
+  React.useEffect(() => {
+    carica();
+  }, [carica]);
+  const esegui = async (id, fn, args, ok) => {
+    setBusy(id);
+    setMsg("");
+    const {
+      error
+    } = await getSB().rpc(fn, args);
+    setBusy(null);
+    if (error) {
+      alert("Non riuscito: " + error.message);
+      return;
+    }
+    setMsg(ok);
+    carica();
+  };
+  const ricevuto = async r => {
+    const d = await chiediDialogo({
+      titolo: "Hai ricevuto il bene?",
+      testo: "Lotto: " + r.titolo + "\n\nConferma solo dopo averlo controllato. Con la conferma la consegna risulta avvenuta e il prezzo viene girato al venditore: dopo non si può più segnalare un problema.",
+      confermaTesto: "Sì, l'ho ricevuto e va bene"
+    });
+    if (d) esegui(r.auction_id, "conferma_ricevuto", {
+      p_auction: r.auction_id
+    }, "Ricezione confermata. Grazie.");
+  };
+  const problema = async r => {
+    const d = await chiediDialogo({
+      titolo: "Segnala un problema",
+      testo: "Lotto: " + r.titolo + "\n\nIl pagamento al venditore resta sospeso finché la questione non è chiarita. Descrivi cosa non va: non è arrivato, è danneggiato, è diverso dalla descrizione. Tieni le fotografie: te le chiederemo.",
+      campi: [{
+        nome: "testo",
+        etichetta: "Cosa non va",
+        obbligatorio: true,
+        multilinea: true,
+        max: 2000
+      }],
+      confermaTesto: "Invia la segnalazione",
+      pericolo: true
+    });
+    if (d) esegui(r.auction_id, "contesta_consegna", {
+      p_auction: r.auction_id,
+      p_testo: d.testo
+    }, "Segnalazione inviata: il pagamento al venditore è sospeso. Ti contatteremo.");
+  };
+  const nuovoCodice = async r => {
+    const d = await chiediDialogo({
+      titolo: "Nuovo codice di consegna",
+      testo: "Ti mandiamo per posta un codice nuovo. Quello di prima smette di valere.",
+      confermaTesto: "Mandamelo"
+    });
+    if (d) esegui(r.auction_id, "rigenera_codice_consegna", {
+      p_auction: r.auction_id
+    }, "Nuovo codice inviato alla tua posta.");
+  };
+  if (!righe.length) return null;
+  return /*#__PURE__*/React.createElement("div", null, titoloSezione("I miei acquisti"), msg && /*#__PURE__*/React.createElement("div", {
+    style: {
+      fontSize: ".76rem",
+      color: "#2f8a60",
+      marginBottom: ".5rem"
+    }
+  }, msg), righe.map(r => {
+    const aperta = r.consegna === "da_consegnare" || r.consegna === "spedito";
+    let colore = "var(--border)",
+      stato = "";
+    if (r.saldo_stato === "atteso" || r.saldo_stato === "scaduto") {
+      colore = "#C8852A";
+      stato = "Da saldare: € " + euroIt(r.dovuto) + " entro il " + giornoIt(r.saldo_termine) + ". Le istruzioni sono nella mail di aggiudicazione.";
+    } else if (r.saldo_stato === "decaduto") {
+      colore = "#C0392B";
+      stato = "Aggiudicazione decaduta per mancato saldo.";
+    } else if (r.immobile) {
+      colore = "#2f8a60";
+      stato = "Saldato. Per il rogito accordati con il venditore.";
+    } else if (r.consegna === "da_consegnare") {
+      colore = "#C8852A";
+      stato = "Saldato. In attesa di consegna: se ritiri di persona, dai al venditore il codice che hai ricevuto per posta solo dopo aver controllato il bene.";
+    } else if (r.consegna === "spedito") {
+      colore = "#C8852A";
+      stato = "Spedito con " + (r.corriere || "corriere") + ", numero " + (r.numero_spedizione || "—") + ". Conferma o segnala un problema entro il " + giornoIt(r.scadenza_conferma) + ": dopo, la consegna si considera avvenuta.";
+    } else if (r.consegna === "contestato") {
+      colore = "#C0392B";
+      stato = "Hai segnalato un problema: il pagamento al venditore è sospeso.";
+    } else {
+      colore = "#2f8a60";
+      stato = "Consegna conclusa.";
+    }
+    return riquadro(colore, /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement("div", {
+      style: {
+        fontSize: ".84rem",
+        fontWeight: 600
+      }
+    }, r.titolo), /*#__PURE__*/React.createElement("div", {
+      style: {
+        fontSize: ".76rem",
+        color: "var(--muted)",
+        margin: ".2rem 0 .4rem"
+      }
+    }, "Aggiudicato a € ", euroIt(r.prezzo), r.venditore ? " · venditore " + r.venditore + (r.venditore_email ? " (" + r.venditore_email + ")" : "") : ""), /*#__PURE__*/React.createElement("div", {
+      style: {
+        fontSize: ".77rem",
+        lineHeight: 1.55,
+        marginBottom: aperta ? ".55rem" : 0
+      }
+    }, stato), aperta && !r.immobile && /*#__PURE__*/React.createElement("div", {
+      style: {
+        display: "flex",
+        gap: ".4rem",
+        flexWrap: "wrap"
+      }
+    }, tastino("Ho ricevuto il bene", () => ricevuto(r), "#2f8a60", busy !== r.auction_id), tastino("Segnala un problema", () => problema(r), "#C0392B", busy !== r.auction_id), r.consegna === "da_consegnare" && tastino("Rimandami il codice", () => nuovoCodice(r), "var(--muted)", busy !== r.auction_id))), r.auction_id);
+  }));
+}
+function MieVendite() {
+  const [righe, setRighe] = React.useState([]);
+  const [busy, setBusy] = React.useState(null);
+  const [msg, setMsg] = React.useState({
+    testo: "",
+    ok: true
+  });
+  const carica = React.useCallback(() => {
+    if (!window.supabase) return;
+    getSB().rpc("mie_vendite").then(({
+      data,
+      error
+    }) => {
+      if (!error) setRighe(data || []);
+    });
+  }, []);
+  React.useEffect(() => {
+    carica();
+  }, [carica]);
+  const inserisciCodice = async r => {
+    const d = await chiediDialogo({
+      titolo: "Codice di consegna",
+      testo: "Lotto: " + r.titolo + "\n\nInserisci il codice di sei cifre che l'acquirente ti dà al ritiro. Con il codice giusto la consegna risulta avvenuta e ti giriamo il prezzo entro ventiquattro ore lavorative.",
+      campi: [{
+        nome: "codice",
+        etichetta: "Codice",
+        obbligatorio: true,
+        max: 6,
+        suggerimento: "000000"
+      }],
+      confermaTesto: "Conferma la consegna"
+    });
+    if (!d) return;
+    setBusy(r.auction_id);
+    const {
+      data,
+      error
+    } = await getSB().rpc("consegna_con_codice", {
+      p_auction: r.auction_id,
+      p_codice: d.codice
+    });
+    setBusy(null);
+    if (error) {
+      alert("Non riuscito: " + error.message);
+      return;
+    }
+    const testi = {
+      confermato: ["Consegna confermata: ti giriamo il prezzo entro ventiquattro ore lavorative.", true],
+      non_valido: ["Codice non valido. Controllalo con l'acquirente.", false],
+      bloccato: ["Troppi codici sbagliati: l'acquirente deve chiederne uno nuovo dalla sua area personale.", false],
+      gia_chiusa: ["La consegna di questo lotto risulta già chiusa.", false]
+    };
+    const [t, ok] = testi[data] || ["Esito: " + data, false];
+    setMsg({
+      testo: t,
+      ok
+    });
+    carica();
+  };
+  const spedito = async r => {
+    const d = await chiediDialogo({
+      titolo: "Hai spedito il bene?",
+      testo: "Lotto: " + r.titolo + "\n\nDall'avviso di spedizione l'acquirente ha un termine per confermare o segnalare un problema; senza segnalazioni la consegna si considera avvenuta. Inserisci dati veri e verificabili.",
+      campi: [{
+        nome: "corriere",
+        etichetta: "Corriere",
+        obbligatorio: true,
+        suggerimento: "es. BRT, Poste, GLS"
+      }, {
+        nome: "numero",
+        etichetta: "Numero di spedizione",
+        obbligatorio: true
+      }],
+      confermaTesto: "Segna come spedito"
+    });
+    if (!d) return;
+    setBusy(r.auction_id);
+    const {
+      error
+    } = await getSB().rpc("segna_spedito", {
+      p_auction: r.auction_id,
+      p_corriere: d.corriere,
+      p_numero: d.numero
+    });
+    setBusy(null);
+    if (error) {
+      alert("Non riuscito: " + error.message);
+      return;
+    }
+    setMsg({
+      testo: "Spedizione registrata: l'acquirente è stato avvisato.",
+      ok: true
+    });
+    carica();
+  };
+  if (!righe.length) return null;
+  return /*#__PURE__*/React.createElement("div", null, titoloSezione("Lotti venduti"), msg.testo && /*#__PURE__*/React.createElement("div", {
+    style: {
+      fontSize: ".76rem",
+      color: msg.ok ? "#2f8a60" : "#C0392B",
+      marginBottom: ".5rem"
+    }
+  }, msg.testo), righe.map(r => {
+    let colore = "var(--border)",
+      stato = "";
+    if (r.saldo_stato === "atteso" || r.saldo_stato === "scaduto") {
+      colore = "#C8852A";
+      stato = "Aggiudicato: in attesa del saldo dell'acquirente. Ti avvisiamo noi.";
+    } else if (r.saldo_stato === "decaduto") {
+      colore = "#C0392B";
+      stato = "L'aggiudicazione è decaduta per mancato saldo: il bene resta tuo.";
+    } else if (r.girato) {
+      colore = "#2f8a60";
+      stato = "Prezzo girato sul tuo conto.";
+    } else if (r.immobile) {
+      colore = "#2f8a60";
+      stato = "Saldato: il prezzo ti viene girato entro ventiquattro ore lavorative.";
+    } else if (r.consegna === "da_consegnare") {
+      colore = "#C8852A";
+      stato = "Saldato. Consegna il bene: al ritiro fatti dare il codice di consegna, oppure segna la spedizione.";
+    } else if (r.consegna === "spedito") {
+      colore = "#C8852A";
+      stato = "Spedito con " + (r.corriere || "—") + ", numero " + (r.numero_spedizione || "—") + ". Se l'acquirente non segnala problemi, la consegna si chiude il " + giornoIt(r.scadenza_conferma) + ".";
+    } else if (r.consegna === "contestato") {
+      colore = "#C0392B";
+      stato = "L'acquirente ha segnalato un problema: «" + (r.contestazione || "") + "». Il pagamento è sospeso.";
+    } else if (r.consegna === "chiuso" && r.esito === "rimborsa_acquirente") {
+      colore = "#C0392B";
+      stato = "Pratica chiusa con il rimborso all'acquirente: il prezzo non ti viene girato.";
+    } else {
+      colore = "#2f8a60";
+      stato = "Consegna confermata: ti giriamo il prezzo entro ventiquattro ore lavorative.";
+    }
+    return riquadro(colore, /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement("div", {
+      style: {
+        fontSize: ".84rem",
+        fontWeight: 600
+      }
+    }, r.titolo), /*#__PURE__*/React.createElement("div", {
+      style: {
+        fontSize: ".76rem",
+        color: "var(--muted)",
+        margin: ".2rem 0 .4rem"
+      }
+    }, "Aggiudicato a € ", euroIt(r.prezzo), r.acquirente ? " · acquirente " + r.acquirente + (r.acquirente_email ? " (" + r.acquirente_email + ")" : "") : ""), /*#__PURE__*/React.createElement("div", {
+      style: {
+        fontSize: ".77rem",
+        lineHeight: 1.55,
+        marginBottom: r.consegna === "da_consegnare" ? ".55rem" : 0
+      }
+    }, stato), r.consegna === "da_consegnare" && !r.immobile && /*#__PURE__*/React.createElement("div", {
+      style: {
+        display: "flex",
+        gap: ".4rem",
+        flexWrap: "wrap"
+      }
+    }, tastino("Inserisci il codice di consegna", () => inserisciCodice(r), "#2f8a60", busy !== r.auction_id), tastino("Ho spedito", () => spedito(r), "#C8852A", busy !== r.auction_id))), r.auction_id);
+  }));
+}
+
+
 function DetailModal({
   item,
   user,
@@ -9675,13 +10010,32 @@ function SaldiTab() {
       testo: "decaduta",
       colore: "#C0392B"
     };
-    if (r.stato === "saldato") return r.girato ? {
-      testo: "chiusa",
-      colore: "#2f8a60"
-    } : {
-      testo: "da girare al venditore",
-      colore: "#C8852A"
-    };
+    if (r.stato === "saldato") {
+      if (r.girato) return {
+        testo: "chiusa",
+        colore: "#2f8a60"
+      };
+      if (r.consegna === "contestato") return {
+        testo: "consegna contestata",
+        colore: "#C0392B"
+      };
+      if (r.consegna === "chiuso" && r.esito === "rimborsa_acquirente") return {
+        testo: "rimborso all'acquirente",
+        colore: "#C0392B"
+      };
+      if (r.girabile) return {
+        testo: "da girare al venditore",
+        colore: "#C8852A"
+      };
+      if (r.consegna === "spedito") return {
+        testo: "spedito, si chiude il " + giorno(r.scadenza_conferma),
+        colore: "var(--muted)"
+      };
+      return {
+        testo: "in attesa di consegna",
+        colore: "var(--muted)"
+      };
+    }
     if (r.giorni > 0) return {
       testo: "in ritardo di " + r.giorni + (r.giorni === 1 ? " giorno" : " giorni"),
       colore: "#C0392B"
@@ -9698,13 +10052,15 @@ function SaldiTab() {
   const visibili = righe.filter(r => {
     if (filtro === "tutti") return true;
     if (filtro === "ritardo") return r.stato === "scaduto" || r.stato === "atteso" && r.giorni > 0;
-    if (filtro === "girare") return r.stato === "saldato" && !r.girato;
+    if (filtro === "girare") return !!r.girabile;
+    if (filtro === "contestati") return r.consegna === "contestato";
     return r.stato === "atteso" || r.stato === "scaduto" || r.stato === "saldato" && !r.girato;
   });
   const conteggio = {
     aperti: righe.filter(r => r.stato === "atteso" || r.stato === "scaduto" || r.stato === "saldato" && !r.girato).length,
     ritardo: righe.filter(r => r.stato === "scaduto" || r.stato === "atteso" && r.giorni > 0).length,
-    girare: righe.filter(r => r.stato === "saldato" && !r.girato).length,
+    girare: righe.filter(r => !!r.girabile).length,
+    contestati: righe.filter(r => r.consegna === "contestato").length,
     tutti: righe.length
   };
   const incassa = async r => {
@@ -9754,6 +10110,48 @@ function SaldiTab() {
     setOccupato(null);
     if (error) {
       alert("Non registrato: " + error.message);
+      return;
+    }
+    ricarica();
+  };
+  const chiudiPratica = async r => {
+    const d = await chiediDialogo({
+      titolo: "Chiudere la pratica di consegna",
+      testo: "Lotto: " + r.lotto + (r.contestazione ? "\nSegnalazione dell'acquirente: «" + r.contestazione + "»" : "") + "\n\nNoi non decidiamo nel merito: chiudi la pratica quando le parti hanno trovato un accordo o c'è una decisione. " + "Scegli l'esito e scrivi come si è risolta. Partono le mail a entrambi.",
+      scelte: [{
+        campo: "esito",
+        valore: "gira_venditore",
+        etichetta: "Il prezzo va al venditore"
+      }, {
+        campo: "esito",
+        valore: "rimborsa_acquirente",
+        etichetta: "Rimborso all'acquirente"
+      }],
+      campi: [{
+        nome: "nota",
+        etichetta: "Come si è risolta",
+        obbligatorio: true,
+        multilinea: true
+      }],
+      confermaTesto: "Chiudi la pratica",
+      pericolo: true
+    });
+    if (!d) return;
+    if (!d.esito) {
+      alert("Scegli l'esito: prezzo al venditore o rimborso all'acquirente.");
+      return;
+    }
+    setOccupato(r.auction_id);
+    const {
+      error
+    } = await getSB().rpc("risolvi_consegna", {
+      p_auction: r.auction_id,
+      p_esito: d.esito,
+      p_nota: d.nota
+    });
+    setOccupato(null);
+    if (error) {
+      alert("Non chiusa: " + error.message);
       return;
     }
     ricarica();
@@ -9810,7 +10208,7 @@ function SaldiTab() {
       flexWrap: "wrap",
       marginBottom: ".9rem"
     }
-  }, [["aperti", "Da seguire"], ["ritardo", "In ritardo"], ["girare", "Da girare"], ["tutti", "Tutti"]].map(([k, v]) => /*#__PURE__*/React.createElement("button", {
+  }, [["aperti", "Da seguire"], ["ritardo", "In ritardo"], ["contestati", "Contestati"], ["girare", "Da girare"], ["tutti", "Tutti"]].map(([k, v]) => /*#__PURE__*/React.createElement("button", {
     key: k,
     onClick: () => setFiltro(k),
     style: {
@@ -9892,13 +10290,25 @@ function SaldiTab() {
       style: {
         color: "var(--muted)"
       }
-    }, "Nota: ", r.nota)), /*#__PURE__*/React.createElement("div", {
+    }, "Nota: ", r.nota), r.stato === "saldato" && !r.immobile && r.consegna === "spedito" && /*#__PURE__*/React.createElement("div", {
+      style: {
+        color: "var(--muted)"
+      }
+    }, "Spedizione: ", r.corriere, " ", r.numero_spedizione), r.stato === "saldato" && r.immobile && /*#__PURE__*/React.createElement("div", {
+      style: {
+        color: "var(--muted)"
+      }
+    }, "Immobile: il prezzo si gira dopo il saldo, senza conferma di consegna."), r.contestazione && /*#__PURE__*/React.createElement("div", {
+      style: {
+        color: "#C0392B"
+      }
+    }, "Segnalazione: «", r.contestazione, "»")), /*#__PURE__*/React.createElement("div", {
       style: {
         display: "flex",
         gap: ".4rem",
         flexWrap: "wrap"
       }
-    }, (r.stato === "atteso" || r.stato === "scaduto") && bottone("Saldo incassato", () => incassa(r), "#2f8a60", !inCorso), (r.stato === "atteso" || r.stato === "scaduto") && r.giorni > 0 && bottone("Dichiara decadenza", () => decadenza(r), "#C0392B", !inCorso), r.stato === "saldato" && !r.girato && bottone("Girato al venditore", () => gira(r), "#C8852A", !inCorso), r.stato === "saldato" && r.girato && /*#__PURE__*/React.createElement("span", {
+    }, (r.stato === "atteso" || r.stato === "scaduto") && bottone("Saldo incassato", () => incassa(r), "#2f8a60", !inCorso), (r.stato === "atteso" || r.stato === "scaduto") && r.giorni > 0 && bottone("Dichiara decadenza", () => decadenza(r), "#C0392B", !inCorso), r.stato === "saldato" && !r.girato && r.girabile && bottone("Girato al venditore", () => gira(r), "#C8852A", !inCorso), r.stato === "saldato" && !r.girato && !r.immobile && ["da_consegnare", "spedito", "contestato"].includes(r.consegna) && bottone("Chiudi la pratica", () => chiudiPratica(r), r.consegna === "contestato" ? "#C0392B" : "var(--muted)", !inCorso), r.stato === "saldato" && r.girato && /*#__PURE__*/React.createElement("span", {
       style: {
         fontSize: ".74rem",
         color: "#2f8a60"
@@ -12811,7 +13221,7 @@ function ProfileModal({
   }, "Le mie aste"), /*#__PURE__*/React.createElement(MieAste, {
     userId: base.id || user?.id,
     email: user?.email
-  }), /*#__PURE__*/React.createElement("div", {
+  }), /*#__PURE__*/React.createElement(MieVendite, null), /*#__PURE__*/React.createElement(MieiAcquisti, null), /*#__PURE__*/React.createElement("div", {
     style: {
       fontSize: ".66rem",
       letterSpacing: ".1em",
