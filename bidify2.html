@@ -3551,9 +3551,26 @@ function RegisterModal({
     onChange: e => supd("prov3", e.target.checked)
   }), /*#__PURE__*/React.createElement("span", null, "✅ Ho letto e accetto il ", /*#__PURE__*/React.createElement("strong", {
     style: {
-      color: "var(--amber)"
-    }
-  }, "Regolamento Venditori Bidify"), ", Privacy Policy e Termini di Servizio."))), f.isSeller && /*#__PURE__*/React.createElement("div", {
+      color: "var(--amber)",
+      cursor: "pointer",
+      textDecoration: "underline"
+    },
+    onClick: e => { e.preventDefault(); apriPagina("mandato"); }
+  }, "Mandato a vendere"), ", ", /*#__PURE__*/React.createElement("strong", {
+    style: {
+      color: "var(--amber)",
+      cursor: "pointer",
+      textDecoration: "underline"
+    },
+    onClick: e => { e.preventDefault(); apriPagina("privacy"); }
+  }, "Informativa privacy"), " e ", /*#__PURE__*/React.createElement("strong", {
+    style: {
+      color: "var(--amber)",
+      cursor: "pointer",
+      textDecoration: "underline"
+    },
+    onClick: e => { e.preventDefault(); apriPagina("condizioni"); }
+  }, "Condizioni d'uso"), "."))), f.isSeller && /*#__PURE__*/React.createElement("div", {
     className: "reg-section"
   }, /*#__PURE__*/React.createElement("div", {
     className: "reg-section-title"
@@ -5029,9 +5046,19 @@ function SellModal({
     onChange: e => upd("terms", e.target.checked)
   }), /*#__PURE__*/React.createElement("span", null, "✅ Ho letto e accetto i ", /*#__PURE__*/React.createElement("strong", {
     style: {
-      color: "var(--amber)"
-    }
-  }, "Termini e Condizioni"), " di Bidify.")), /*#__PURE__*/React.createElement("div", {
+      color: "var(--amber)",
+      cursor: "pointer",
+      textDecoration: "underline"
+    },
+    onClick: e => { e.preventDefault(); apriPagina("condizioni"); }
+  }, "Condizioni d'uso"), " di Bidify e l'", /*#__PURE__*/React.createElement("strong", {
+    style: {
+      color: "var(--amber)",
+      cursor: "pointer",
+      textDecoration: "underline"
+    },
+    onClick: e => { e.preventDefault(); apriPagina("privacy"); }
+  }, "Informativa privacy"), ".")), /*#__PURE__*/React.createElement("div", {
     style: {
       marginTop: "1.3rem",
       borderTop: "1px solid var(--border)",
@@ -9966,6 +9993,1330 @@ function ItemsTab() {
     onClick: saveEdit
   }, "💾 Salva modifiche"))))));
 }
+const PAGINE_SITO = {
+ "come-funziona": {
+  "titolo": "Come funziona",
+  "blocchi": [
+   {
+    "h": "Chi c'è dietro Bidify",
+    "p": [
+     "Bidify nasce da Procedure Gestite e Servizi S.r.l., gestore delle vendite telematiche iscritto al registro ministeriale e autorizzato a operare presso tutte le Corti d'Appello italiane.",
+     "Vuol dire che le aste non sono il nostro esperimento: sono il nostro mestiere quotidiano. Da anni gestiamo vendite giudiziarie, dove ogni rilancio deve essere tracciabile, ogni termine è perentorio e ogni partecipante va identificato prima di poter offrire. Quella disciplina l'abbiamo portata qui, sul mercato libero.",
+     "Bidify è il risultato: la stessa serietà di una vendita giudiziaria, applicata agli oggetti che le persone vendono e comprano tra loro."
+    ]
+   },
+   {
+    "h": "Le tre forme di gara",
+    "p": [
+     "Asta a tempo. Si apre a un'ora stabilita e dura pochi minuti, condotta da un operatore. Ogni rilancio fatto negli ultimi minuti fa ripartire il cronometro: nessuno vince appostandosi sull'ultimo secondo. Quando il tempo finisce, finisce davvero — dopo lo scadere le offerte vengono rifiutate.",
+     "Asta a finestra. Resta aperta per giorni, con una data di apertura e una di chiusura. Un'offerta vicina alla scadenza sposta la chiusura in avanti, per lo stesso principio.",
+     "Asta mista. Si svolge contemporaneamente in sala e online. Chi è presente alza la mano e l'operatore registra l'offerta; chi è collegato rilancia dal proprio schermo. Il cronometro è uno solo, quello del server, uguale per tutti."
+    ]
+   },
+   {
+    "h": "Le regole che non cambiano",
+    "p": [
+     "Chi offre è identificato: servono dati anagrafici veri e una cauzione effettivamente accreditata, controllata da un operatore.",
+     "Dal momento in cui la gara si apre, le condizioni del lotto sono bloccate: prezzo base, rilancio minimo, cauzione, tempi e prezzo di riserva non si possono più toccare. Nemmeno noi.",
+     "Durante la gara i partecipanti si vedono tra loro con un codice, mai con il nome.",
+     "Ogni offerta resta scritta, con l'ora e con l'indicazione di chi l'ha fatta e di chi l'ha eventualmente registrata al banco."
+    ]
+   },
+   {
+    "h": "In due righe",
+    "p": [
+     "Ti registri, versi la cauzione del lotto che ti interessa, attendi l'abilitazione e offri. Se vinci la cauzione diventa un acconto sul prezzo; se non vinci torna sul tuo conto."
+    ]
+   }
+  ]
+ },
+ "come-fare-offerte": {
+  "titolo": "Come fare offerte",
+  "blocchi": [
+   {
+    "h": "1. Registrati",
+    "p": [
+     "Dal tasto Registrati in alto a destra. Servono nome, cognome, codice fiscale, un indirizzo di posta e un recapito telefonico. Se partecipi come società, servono anche ragione sociale e partita IVA.",
+     "Usa i dati veri: sono quelli che finiranno nel verbale di aggiudicazione. Nome, cognome, codice fiscale e indirizzo di posta non sono modificabili in autonomia proprio per questo: se c'è un errore lo segnali dalla tua scheda con Richiedi una correzione e lo sistemiamo noi, lasciandone traccia.",
+     "Riceverai una mail per confermare l'indirizzo. Finché non la confermi l'account resta inattivo."
+    ]
+   },
+   {
+    "h": "2. Scegli il lotto e leggi le condizioni",
+    "p": [
+     "Sulla scheda di ogni lotto trovi prezzo base, rilancio minimo, cauzione richiesta, tipo di asta e data di apertura. Per le aste miste trovi anche sede e orario della sala.",
+     "La cauzione è normalmente il 10% del prezzo base, salvo diversa indicazione sul lotto."
+    ]
+   },
+   {
+    "h": "3. Versa la cauzione — attenzione ai tempi",
+    "p": [
+     "Il versamento si fa con bonifico sul conto intestato a Procedure Gestite e Servizi S.r.l., con i riferimenti indicati sulla scheda del lotto, oppure con assegno circolare consegnato al banco in caso di asta mista.",
+     "La cauzione deve risultare accreditata e visibile sul nostro conto almeno il giorno prima della scadenza, e in ogni caso prima che tu venga abilitato. Non conta la data del bonifico: conta il giorno in cui il denaro è effettivamente arrivato. Un bonifico ordinario può impiegare due o tre giorni lavorativi, quindi muoviti per tempo.",
+     "Se hai già versato una parte puoi integrare con un secondo versamento: gli importi si sommano fino a raggiungere il minimo richiesto."
+    ]
+   },
+   {
+    "h": "4. Attendi l'abilitazione",
+    "p": [
+     "Versare non basta. L'abilitazione a offrire la dà un operatore dopo aver verificato l'effettivo accredito. Finché non sei abilitato vedi la gara ma non puoi rilanciare.",
+     "Quando l'abilitazione viene concessa ricevi una mail di conferma. Da quel momento sei dentro."
+    ]
+   },
+   {
+    "h": "5. Offri",
+    "p": [
+     "Durante la gara vedi l'offerta corrente, il minimo per rilanciare e il tempo che resta. Ogni offerta deve superare quella corrente di almeno il rilancio minimo.",
+     "Un'offerta registrata non si ritira: è un impegno a comprare a quel prezzo.",
+     "Se sei in sala, alzi la mano e l'operatore registra l'offerta a tuo nome; il risultato è identico a un rilancio fatto dallo schermo."
+    ]
+   },
+   {
+    "h": "6. Se ti aggiudichi il lotto",
+    "p": [
+     "Ricevi una mail con il lotto, il prezzo e le istruzioni per il saldo. La cauzione resta trattenuta e viene scalata dall'importo dovuto.",
+     "Il saldo — prezzo del bene più commissione d'asta — va versato entro cinque giorni lavorativi dall'aggiudicazione. Per gli immobili il termine è indicato sulla scheda del lotto, perché viene stabilito di volta in volta al momento della pubblicazione.",
+     "A saldo avvenuto ricevi per posta i riferimenti del venditore, per accordarvi sulla consegna, e un codice di consegna. Il venditore riceve i tuoi riferimenti.",
+     "Il codice è la tua conferma di aver ricevuto il bene: dallo al venditore solo quando il bene è nelle tue mani. Se invece il bene ti viene spedito, lo confermi o lo contesti dalla tua area personale, sezione I miei acquisti, entro sette giorni lavorativi dalla spedizione; trascorso quel termine senza contestazioni la consegna si considera avvenuta.",
+     "Il prezzo resta fermo presso di noi finché la consegna non è confermata: al venditore lo giriamo solo dopo."
+    ]
+   },
+   {
+    "h": "Se non salda nei termini",
+    "p": [
+     "Il termine di saldo è perentorio quanto quello della gara. Se il pagamento non arriva entro i cinque giorni lavorativi — o entro il termine indicato sul lotto per gli immobili — l'aggiudicazione decade.",
+     "In questo caso la cauzione viene trattenuta e acquisita da Procedure Gestite e Servizi S.r.l. a titolo di penale e di rimborso delle spese sostenute. Non viene restituita all'aggiudicatario inadempiente e non viene girata al venditore.",
+     "È bene saperlo prima di offrire: un'offerta è un impegno a comprare, e la cauzione è ciò che lo rende serio."
+    ]
+   },
+   {
+    "h": "Se non ti aggiudichi il lotto",
+    "p": [
+     "La cauzione viene restituita con bonifico sullo stesso conto da cui è partita, al netto di 5 euro di spese bancarie.",
+     "Chi ha consegnato un assegno circolare lo riprende, oppure lo riceve indietro con le modalità concordate al banco."
+    ]
+   }
+  ]
+ },
+ "autobid": {
+  "titolo": "Autobid",
+  "blocchi": [
+   {
+    "h": "In arrivo",
+    "p": [
+     "L'offerta automatica è in preparazione: indicherai la cifra massima che sei disposto a spendere e il sistema rilancerà per te, del minimo necessario, fino a quel limite.",
+     "Finché non è disponibile, le offerte si fanno dalla scheda del lotto durante la gara. Quando sarà attiva lo troverai scritto qui."
+    ]
+   }
+  ]
+ },
+ "watchlist": {
+  "titolo": "Watchlist",
+  "blocchi": [
+   {
+    "h": "A cosa serve",
+    "p": [
+     "Con il tasto Segui, sulla scheda di un lotto, lo metti nella tua lista. La trovi nella tua area personale, sezione I lotti che seguo, con il prezzo corrente e il tempo che resta.",
+     "Per i lotti che segui ti mandiamo una mail quando la tua offerta viene superata da qualcun altro. Mai quando sei tu a rilanciare."
+    ]
+   },
+   {
+    "h": "Quanti avvisi",
+    "p": [
+     "Aste a finestra, quelle che durano giorni: un avviso ogni volta che vieni superato, ma non più di uno ogni quindici minuti per lo stesso lotto. Nell'ultima ora l'attesa scende a due minuti, perché lì essere avvisato subito cambia davvero l'esito.",
+     "Gare dal vivo: un solo avviso, il primo. Durante una gara i rilanci si susseguono troppo in fretta perché la posta stia dietro: da lì in poi si segue dallo schermo.",
+     "Se partecipi di persona al banco non ti mandiamo avvisi: sei già davanti all'operatore.",
+     "Togliendo un lotto dalla lista gli avvisi si fermano subito."
+    ]
+   }
+  ]
+ },
+ "sicurezza": {
+  "titolo": "Sicurezza",
+  "blocchi": [
+   {
+    "h": "Chi partecipa è identificato",
+    "p": [
+     "Per offrire servono dati anagrafici veri e una cauzione effettivamente accreditata, verificata una per una da un operatore. Non si entra in gara con un indirizzo di posta e un soprannome."
+    ]
+   },
+   {
+    "h": "Le offerte sono anonime verso gli altri",
+    "p": [
+     "Durante la gara i partecipanti si vedono tra loro solo con un codice. Nomi, recapiti e importi delle cauzioni restano riservati all'operatore di gara."
+    ]
+   },
+   {
+    "h": "Le regole non cambiano a gara iniziata",
+    "p": [
+     "Dall'apertura della gara le condizioni del lotto sono bloccate dal sistema: nessuno, nemmeno l'amministratore, può modificare prezzo base, rilancio minimo, cauzione, tempi o prezzo di riserva."
+    ]
+   },
+   {
+    "h": "Il termine è il termine",
+    "p": [
+     "Quando il cronometro arriva a zero le offerte successive vengono rifiutate, senza tolleranza. Il tempo è quello del server, identico per chi è in sala e per chi è collegato, e non dipende dall'orologio del singolo computer."
+    ]
+   },
+   {
+    "h": "Ogni offerta resta scritta",
+    "p": [
+     "Tutte le offerte, con l'ora, l'autore e l'eventuale operatore che le ha registrate al banco, restano in archivio e non sono modificabili."
+    ]
+   },
+   {
+    "h": "Il denaro non passa dal sito",
+    "p": [
+     "Bidify non è un intermediario di pagamenti. Le cauzioni vengono incassate da Procedure Gestite e Servizi S.r.l. sul proprio conto, e dalla stessa società vengono restituite a chi non si aggiudica o girate al venditore a vendita conclusa.",
+     "Il sito non conserva dati di carte di credito."
+    ]
+   }
+  ]
+ },
+ "metti-in-vendita": {
+  "titolo": "Metti in vendita",
+  "blocchi": [
+   {
+    "h": "Chi può vendere",
+    "p": [
+     "Chiunque, privato o società, dopo la registrazione e la verifica del venditore. La verifica serve a garantire a chi compra che dall'altra parte ci sia una persona reale e identificata: è la stessa logica della cauzione, applicata a chi vende.",
+     "Si fa tutta dalla tua area personale, sezione Verifica dell'account: carichi un documento d'identità, sottoscrivi il mandato a vendere con un codice che ti mandiamo per posta e verifichi il tuo conto con un bonifico di un centesimo.",
+     "Finché la verifica non è completata puoi preparare i lotti ma non pubblicarli."
+    ]
+   },
+   {
+    "h": "Come si pubblica un lotto",
+    "p": [
+     "Compili la scheda con titolo, descrizione, stato di conservazione, fotografie e prezzo base. Scegli il tipo di asta e indichi rilancio minimo e cauzione richiesta. Se vuoi, imposti il prezzo di riserva.",
+     "Il lotto resta in bozza finché non viene approvato. L'approvazione la facciamo noi, verificando la coerenza della scheda: che le fotografie corrispondano, che la descrizione sia veritiera, che le condizioni economiche siano sensate. È un controllo nell'interesse di tutti, venditore compreso: una scheda confusa genera contestazioni dopo l'aggiudicazione."
+    ]
+   },
+   {
+    "h": "Cosa non si può più cambiare",
+    "p": [
+     "Dal momento in cui la gara si apre, le condizioni del lotto sono congelate: tipo d'asta, prezzo base, rilancio minimo, cauzione, tempi e prezzo di riserva. Restano correggibili i refusi nella descrizione, non le regole della gara.",
+     "È la garanzia di chi ha versato la cauzione fidandosi di quelle condizioni."
+    ]
+   },
+   {
+    "h": "Cosa dichiari pubblicando",
+    "p": [
+     "Di essere il legittimo proprietario del bene o di avere piena facoltà di venderlo, che il bene non proviene da attività illecite e che la descrizione è veritiera e accurata.",
+     "Il venditore non può offrire sul proprio lotto, né direttamente né tramite altri."
+    ]
+   },
+   {
+    "h": "Di cosa rispondi",
+    "p": [
+     "Il bene resta tuo fino alla consegna, e tuo resta anche il rischio. Sei l'unico responsabile di quello che vendi: conformità alla descrizione, stato di conservazione, vizi, imballaggio, spedizione e danni durante il trasporto.",
+     "Bidify conduce l'asta e verifica che le somme corrispondano. Non entra nel merito del bene e non risponde di contestazioni tra te e l'acquirente. La pagina Responsabilità lo spiega per esteso."
+    ]
+   }
+  ]
+ },
+ "gestisci-lotti": {
+  "titolo": "Gestisci lotti",
+  "blocchi": [
+   {
+    "h": "La tua area",
+    "p": [
+     "Dalla tua scheda vedi tutti i lotti che hai messo in vendita e lo stato di ciascuno: in bozza, in attesa di approvazione, attivo, concluso o aggiudicato.",
+     "Per i lotti già pubblicati non modifichi da solo le condizioni: usi Richiedi una correzione, scrivi cosa va cambiato, e la richiesta arriva all'operatore. La risposta la leggi nella stessa schermata."
+    ]
+   },
+   {
+    "h": "Quando il lotto viene aggiudicato",
+    "p": [
+     "Ricevi subito una mail che ti informa dell'aggiudicazione, con il prezzo raggiunto.",
+     "Quando l'aggiudicatario salda, ricevi una seconda mail con i suoi dati, per organizzare la spedizione o il ritiro. Contemporaneamente anche lui riceve i tuoi riferimenti, nome e indirizzo di posta, così potete accordarvi direttamente.",
+     "Il prezzo ti viene girato dopo che l'acquirente ha ricevuto il bene. Se lo consegni di persona, ti fai dare il codice di consegna che l'acquirente ha ricevuto per posta e lo inserisci nella tua area, sezione Le mie vendite. Se lo spedisci, indichi lì corriere e numero di spedizione: l'acquirente ha sette giorni lavorativi per confermare o contestare, e in mancanza di contestazioni la consegna si considera avvenuta.",
+     "Dalla conferma della consegna il bonifico parte entro ventiquattro ore lavorative. Per gli immobili valgono i tempi indicati sulla scheda del lotto."
+    ]
+   },
+   {
+    "h": "Se il lotto non si aggiudica",
+    "p": [
+     "Ricevi una mail che ti informa della chiusura senza offerte o senza raggiungimento della riserva. Non ti viene addebitato nulla."
+    ]
+   },
+   {
+    "h": "Se l'aggiudicatario non salda",
+    "p": [
+     "L'aggiudicazione decade e il bene resta tuo. La cauzione dell'inadempiente viene acquisita da Procedure Gestite e Servizi S.r.l. a titolo di penale e rimborso spese: non ti viene girata.",
+     "Il lotto torna a te: dalla tua area, sezione Le mie aste, lo rimetti in vendita con il tasto Rimetti in vendita. La nuova asta passa dalla nostra approvazione, come la prima."
+    ]
+   }
+  ]
+ },
+ "prezzo-di-riserva": {
+  "titolo": "Prezzo di riserva",
+  "blocchi": [
+   {
+    "h": "Cos'è",
+    "p": [
+     "Il prezzo di riserva è la cifra sotto la quale il venditore non intende vendere. È cosa diversa dal prezzo base, che è solo il punto di partenza delle offerte.",
+     "La riserva non è pubblica: i partecipanti vedono soltanto se è stata raggiunta o no, mai il suo importo. La gara resta libera e il venditore resta protetto."
+    ]
+   },
+   {
+    "h": "Chi lo imposta e quando",
+    "p": [
+     "Lo imposta il venditore al momento del caricamento del lotto, e può modificarlo fino all'apertura della gara.",
+     "A gara iniziata il prezzo di riserva è bloccato dal sistema e non è più modificabile da nessuno."
+    ]
+   },
+   {
+    "h": "Se la riserva non viene raggiunta",
+    "p": [
+     "L'asta non si aggiudica automaticamente. Serve il via libera del venditore: se acconsente, il lotto viene aggiudicato al miglior offerente anche sotto la riserva; se non acconsente, l'asta si chiude senza aggiudicazione.",
+     "L'operatore non procede mai sotto riserva di propria iniziativa."
+    ]
+   }
+  ]
+ },
+ "commissioni": {
+  "titolo": "Come funzionano le commissioni",
+  "blocchi": [
+   {
+    "h": "Chi la paga",
+    "p": [
+     "La commissione d'asta è a carico dell'acquirente. Il venditore riceve l'intero prezzo di aggiudicazione, senza trattenute."
+    ]
+   },
+   {
+    "h": "Quanto",
+    "p": [
+     "@TARIFFE"
+    ]
+   },
+   {
+    "h": "Quando si paga",
+    "p": [
+     "Insieme al saldo del prezzo, entro cinque giorni lavorativi dall'aggiudicazione, con il termine indicato sulla scheda del lotto per gli immobili."
+    ]
+   },
+   {
+    "h": "Se l'asta non si aggiudica",
+    "p": [
+     "Nessuna commissione, né al venditore né a chi ha partecipato. Si paga solo a vendita conclusa."
+    ]
+   }
+  ]
+ },
+ "responsabilita": {
+  "titolo": "Responsabilità",
+  "blocchi": [
+   {
+    "h": "Cosa fa Bidify",
+    "p": [
+     "Procedure Gestite e Servizi S.r.l. gestisce l'asta: pubblica il lotto dopo averne verificato la scheda, identifica i partecipanti, controlla che le cauzioni siano effettivamente accreditate, conduce la gara e ne garantisce il corretto svolgimento tecnico.",
+     "Incassa le cauzioni sul proprio conto, le restituisce a chi non si aggiudica, le scala dal prezzo per chi si aggiudica e gira al venditore quanto dovuto. In caso di contestazione sugli importi versati, verifica la corrispondenza delle somme e fa da tramite tra le parti."
+    ]
+   },
+   {
+    "h": "Cosa non fa",
+    "p": [
+     "Bidify non è parte del contratto di compravendita. Il contratto si conclude tra venditore e acquirente: noi mettiamo a disposizione la piattaforma e conduciamo la gara.",
+     "Non entriamo nel possesso dei beni, non li esaminiamo fisicamente, non li custodiamo e non li spediamo."
+    ]
+   },
+   {
+    "h": "Di cosa risponde il venditore",
+    "p": [
+     "Il venditore è l'unico responsabile del bene che mette in vendita: della sua proprietà e della facoltà di venderlo, della veridicità della descrizione e delle fotografie, dello stato di conservazione dichiarato.",
+     "È inoltre l'unico responsabile della consegna: imballaggio, spedizione, tempi, danni subiti dal bene durante il trasporto, difformità rispetto a quanto descritto e vizi del bene.",
+     "Ogni contestazione su questi aspetti riguarda venditore e acquirente. Procedure Gestite e Servizi S.r.l. resta estranea e non risponde né dell'una né dell'altra parte."
+    ]
+   },
+   {
+    "h": "Di cosa risponde l'acquirente",
+    "p": [
+     "Dell'esattezza dei propri dati, della provenienza lecita delle somme versate e del pagamento del saldo nei termini.",
+     "Un'offerta è un impegno: non si ritira."
+    ]
+   }
+  ]
+ },
+ "chi-siamo": {
+  "titolo": "Chi siamo",
+  "blocchi": [
+   {
+    "h": "",
+    "p": [
+     "Procedure Gestite e Servizi S.r.l. è una società di Lecco che si occupa di gestione delle vendite telematiche. Siamo iscritti al registro ministeriale dei gestori ed operiamo presso tutte le Corti d'Appello italiane.",
+     "Il nostro lavoro quotidiano sono le vendite giudiziarie: procedure in cui ogni partecipante va identificato, ogni offerta tracciata e ogni termine rispettato alla lettera. È un mestiere che non ammette approssimazione, e che in anni di pratica ci ha insegnato cosa serve davvero perché un'asta sia limpida.",
+     "Con Bidify portiamo quella esperienza sul mercato libero. Stessa disciplina, stessa tracciabilità, stessa attenzione a chi versa una cauzione — applicate alle cose che le persone vendono e comprano tra loro."
+    ]
+   }
+  ]
+ },
+ "privacy": {
+  "titolo": "Privacy",
+  "blocchi": [
+   {
+    "h": "Chi tratta i tuoi dati",
+    "p": [
+     "Titolare del trattamento è Procedure Gestite e Servizi S.r.l., Via Giuseppe Parini 29, 23900 Lecco, C.F. e P.IVA 03546380134, PEC progess@arubapec.it. Per qualsiasi richiesta sui tuoi dati scrivi a assistenza@bidify.it o alla PEC."
+    ]
+   },
+   {
+    "h": "Quali dati raccogliamo",
+    "p": [
+     "Dati di registrazione: nome, cognome, codice fiscale, indirizzo di posta, telefono, indirizzo; per le società ragione sociale, partita IVA e dati di fatturazione. Coordinate bancarie, per restituirti le cauzioni e, se vendi, per girarti il prezzo.",
+     "Per chi vende: tipo, numero e copia del documento d'identità, conservata in un archivio riservato all'operatore.",
+     "Dati di gara: cauzioni versate, abilitazioni, offerte con data e ora, aggiudicazioni, saldi e consegne. Per chi partecipa in sala, il documento esibito al banco.",
+     "Accettazioni e sottoscrizioni: quale testo hai accettato, quando, con quale codice di conferma, da quale indirizzo di rete e con quale programma di navigazione.",
+     "Comunicazioni: le mail che ti inviamo, i messaggi scambiati con l'operatore e le richieste di correzione dei dati."
+    ]
+   },
+   {
+    "h": "Perché li trattiamo",
+    "p": [
+     "Per eseguire il contratto che concludi registrandoti: identificarti, farti partecipare alle aste o vendere, gestire cauzioni, saldi, consegne e pagamenti.",
+     "Per adempiere agli obblighi di legge, a partire da quelli fiscali e contabili.",
+     "Per tutelare i diritti nostri e degli altri utenti in caso di contestazioni: per questo le offerte e le accettazioni restano registrate e non sono modificabili."
+    ]
+   },
+   {
+    "h": "Dove stanno",
+    "p": [
+     "La base dati, i documenti caricati e le fotografie dei lotti sono conservati presso Supabase, su server nell'Unione europea (Irlanda). Le mail sono inviate tramite Resend, anch'esso con server in Irlanda. Entrambi agiscono come responsabili del trattamento per nostro conto.",
+     "Non vendiamo né cediamo i tuoi dati a terzi per fini commerciali. Gli altri partecipanti a una gara ti vedono solo con un codice; i tuoi riferimenti vengono comunicati alla controparte solo a vendita conclusa, per organizzare la consegna."
+    ]
+   },
+   {
+    "h": "Per quanto tempo",
+    "p": [
+     "Per tutta la durata della tua iscrizione e, dopo, per il tempo necessario a far valere o difendere un diritto e a rispettare gli obblighi di legge: dieci anni per la documentazione contabile e per quella relativa alle vendite concluse."
+    ]
+   },
+   {
+    "h": "I tuoi diritti",
+    "p": [
+     "Puoi chiedere di accedere ai tuoi dati, di correggerli, di cancellarli, di limitarne il trattamento o di riceverli in un formato leggibile, e puoi opporti al trattamento, nei limiti previsti dal Regolamento (UE) 2016/679. La cancellazione non può riguardare i dati che la legge ci impone di conservare né quelli che documentano offerte e vendite già concluse.",
+     "Hai anche diritto di proporre reclamo al Garante per la protezione dei dati personali (www.garanteprivacy.it)."
+    ]
+   },
+   {
+    "h": "Cookie",
+    "p": [
+     "Il sito usa solo la memoria tecnica del programma di navigazione necessaria a tenerti collegato. Non usiamo cookie di profilazione né strumenti di analisi del comportamento."
+    ]
+   }
+  ]
+ }
+};
+// Le pagine informative del sito: si aprono da qualunque punto con apriPagina("id").
+function apriPagina(id) {
+  window.dispatchEvent(new CustomEvent("bidify-pagina", {
+    detail: id
+  }));
+}
+function TariffeInPagina() {
+  const [pronto, setPronto] = React.useState(false);
+  const [iva, setIva] = React.useState(22);
+  React.useEffect(() => {
+    if (!window.supabase) {
+      setPronto(true);
+      return;
+    }
+    const sb = getSB();
+    Promise.all([sb.rpc("tariffe").then(({
+      data
+    }) => {
+      const r = Array.isArray(data) ? data[0] : data;
+      if (r) applicaTariffe(r);
+    }), sb.rpc("iva_pct").then(({
+      data
+    }) => {
+      if (data != null) setIva(Number(data));
+    })]).catch(() => {}).finally(() => setPronto(true));
+  }, []);
+  if (!pronto) return /*#__PURE__*/React.createElement("p", {
+    style: {
+      color: "var(--muted)"
+    }
+  }, "Carico le tariffe…");
+  const pct = n => String(n).replace(".", ",") + "%";
+  return /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement("p", null, "Beni mobili: ", /*#__PURE__*/React.createElement("strong", null, pct(ROYALTY_MOBILE)), " del prezzo di aggiudicazione."), /*#__PURE__*/React.createElement("p", {
+    style: {
+      marginBottom: ".3rem"
+    }
+  }, "Immobili, a scaglioni sul prezzo di aggiudicazione:"), /*#__PURE__*/React.createElement("ul", {
+    style: {
+      margin: "0 0 .7rem",
+      paddingLeft: "1.2rem"
+    }
+  }, FASCE_IMMOBILE.map((f, i) => /*#__PURE__*/React.createElement("li", {
+    key: i
+  }, f.label, ": ", /*#__PURE__*/React.createElement("strong", null, pct(f.pct))))), /*#__PURE__*/React.createElement("p", null, "A questi importi si aggiunge l'IVA di legge, oggi al ", pct(iva), "."));
+}
+const VOCI_DOCUMENTI = {
+  condizioni: ["condizioni", "condizioni_clausole"],
+  mandato: ["mandato_venditore", "mandato_clausole"]
+};
+function PagineSito() {
+  const [id, setId] = React.useState(null);
+  const [doc, setDoc] = React.useState(null);
+  React.useEffect(() => {
+    const h = e => {
+      setId(e.detail);
+      setDoc(null);
+    };
+    window.addEventListener("bidify-pagina", h);
+    return () => window.removeEventListener("bidify-pagina", h);
+  }, []);
+  React.useEffect(() => {
+    if (!id || !VOCI_DOCUMENTI[id]) return;
+    if (!window.supabase) {
+      setDoc({
+        errore: true
+      });
+      return;
+    }
+    const sb = getSB();
+    Promise.all(VOCI_DOCUMENTI[id].map(c => sb.rpc("documento_in_vigore", {
+      p_codice: c
+    }))).then(rs => {
+      const [a, b] = rs.map(r => r.data);
+      setDoc(a && a.testo ? {
+        testo: a.testo,
+        titolo: a.titolo,
+        clausole: b
+      } : {
+        errore: true
+      });
+    }).catch(() => setDoc({
+      errore: true
+    }));
+  }, [id]);
+  React.useEffect(() => {
+    if (!id) return;
+    const esc = e => {
+      if (e.key === "Escape") setId(null);
+    };
+    document.addEventListener("keydown", esc);
+    return () => document.removeEventListener("keydown", esc);
+  }, [id]);
+  if (!id) return null;
+  const pagina = PAGINE_SITO[id];
+  const legale = VOCI_DOCUMENTI[id];
+  if (!pagina && !legale) return null;
+  const titolo = pagina ? pagina.titolo : id === "condizioni" ? "Condizioni d'uso" : "Mandato a vendere";
+  return /*#__PURE__*/React.createElement("div", {
+    onClick: e => {
+      if (e.target === e.currentTarget) setId(null);
+    },
+    style: {
+      position: "fixed",
+      inset: 0,
+      background: "rgba(0,0,0,.55)",
+      zIndex: 9990,
+      display: "flex",
+      alignItems: "center",
+      justifyContent: "center",
+      padding: "1rem"
+    }
+  }, /*#__PURE__*/React.createElement("div", {
+    role: "dialog",
+    "aria-label": titolo,
+    style: {
+      background: "#FDFAF6",
+      color: "#1a1a1a",
+      borderRadius: "3px",
+      width: "100%",
+      maxWidth: "700px",
+      maxHeight: "90vh",
+      display: "flex",
+      flexDirection: "column",
+      boxShadow: "0 12px 40px rgba(0,0,0,.35)"
+    }
+  }, /*#__PURE__*/React.createElement("div", {
+    style: {
+      display: "flex",
+      justifyContent: "space-between",
+      alignItems: "center",
+      padding: "1rem 1.2rem .7rem",
+      borderBottom: "1px solid rgba(0,0,0,.1)"
+    }
+  }, /*#__PURE__*/React.createElement("div", {
+    style: {
+      fontFamily: "Georgia,serif",
+      fontSize: "1.25rem"
+    }
+  }, titolo), /*#__PURE__*/React.createElement("button", {
+    onClick: () => setId(null),
+    "aria-label": "Chiudi",
+    style: {
+      border: "none",
+      background: "transparent",
+      fontSize: "1.4rem",
+      cursor: "pointer",
+      color: "#555",
+      lineHeight: 1
+    }
+  }, "×")), /*#__PURE__*/React.createElement("div", {
+    className: "pagina-sito",
+    style: {
+      overflowY: "auto",
+      padding: "1rem 1.2rem 1.4rem",
+      fontSize: ".88rem",
+      lineHeight: 1.65
+    }
+  }, pagina && pagina.blocchi.map((b, i) => /*#__PURE__*/React.createElement("div", {
+    key: i,
+    style: {
+      marginBottom: "1rem"
+    }
+  }, b.h && /*#__PURE__*/React.createElement("div", {
+    style: {
+      fontWeight: 600,
+      fontSize: ".95rem",
+      margin: "0 0 .35rem",
+      color: "#7a5518"
+    }
+  }, b.h), b.p.map((x, j) => x === "@TARIFFE" ? /*#__PURE__*/React.createElement(TariffeInPagina, {
+    key: j
+  }) : /*#__PURE__*/React.createElement("p", {
+    key: j,
+    style: {
+      margin: "0 0 .55rem"
+    }
+  }, x)))), legale && !doc && /*#__PURE__*/React.createElement("p", {
+    style: {
+      color: "#777"
+    }
+  }, "Carico il testo…"), legale && doc && doc.errore && /*#__PURE__*/React.createElement("p", null, "Il testo non è ancora pubblicato. Per informazioni scrivi a ", EMAIL_ASSISTENZA, "."), legale && doc && !doc.errore && /*#__PURE__*/React.createElement("div", {
+    style: {
+      whiteSpace: "pre-line",
+      fontSize: ".8rem"
+    }
+  }, doc.testo, doc.clausole && doc.clausole.testo ? "\n\n" + doc.clausole.titolo + "\n" + doc.clausole.testo : ""), pagina && (id === "responsabilita" || id === "sicurezza") && /*#__PURE__*/React.createElement("p", {
+    style: {
+      fontSize: ".8rem"
+    }
+  }, "Le regole complete sono nelle", " ", /*#__PURE__*/React.createElement("a", {
+    onClick: () => setId("condizioni"),
+    style: {
+      color: "#9a6414",
+      cursor: "pointer",
+      textDecoration: "underline"
+    }
+  }, "condizioni d'uso"), id === "responsabilita" && /*#__PURE__*/React.createElement(React.Fragment, null, " e nel", " ", /*#__PURE__*/React.createElement("a", {
+    onClick: () => setId("mandato"),
+    style: {
+      color: "#9a6414",
+      cursor: "pointer",
+      textDecoration: "underline"
+    }
+  }, "mandato a vendere")), "."))));
+}
+
+// Verifica dell'account, dalla parte dell'utente: quattro passi, ognuno
+// con il suo stato. Il livello lo calcola il database dai fatti.
+
+const OVERLAY_STILE = {
+  position: "fixed",
+  inset: 0,
+  background: "rgba(0,0,0,.5)",
+  zIndex: 9998,
+  display: "flex",
+  alignItems: "center",
+  justifyContent: "center",
+  padding: "1rem"
+};
+const PANNELLO_STILE = {
+  background: "#FDFAF6",
+  color: "#1a1a1a",
+  borderRadius: "3px",
+  padding: "1.1rem",
+  width: "100%",
+  maxWidth: "620px",
+  maxHeight: "90vh",
+  display: "flex",
+  flexDirection: "column",
+  boxShadow: "0 12px 40px rgba(0,0,0,.35)"
+};
+const TESTO_LEGALE_STILE = {
+  flex: 1,
+  overflowY: "auto",
+  border: "1px solid rgba(0,0,0,.12)",
+  borderRadius: "2px",
+  padding: ".8rem",
+  fontSize: ".76rem",
+  lineHeight: 1.6,
+  whiteSpace: "pre-line",
+  background: "#fff",
+  marginBottom: ".7rem",
+  minHeight: "180px"
+};
+const CAMPO_STILE = {
+  width: "100%",
+  boxSizing: "border-box",
+  borderRadius: "2px",
+  border: "1px solid rgba(0,0,0,.18)",
+  padding: ".45rem .6rem",
+  fontSize: ".82rem",
+  marginBottom: ".45rem"
+};
+function TestoDaAccettare({
+  titolo,
+  testo,
+  clausole,
+  conCodice,
+  onChiudi,
+  onFatto
+}) {
+  const [letto, setLetto] = React.useState(false);
+  const [approvo, setApprovo] = React.useState(false);
+  const [fase, setFase] = React.useState("leggi"); // leggi | codice1 | codice2 | fatto
+  const [idCodice, setIdCodice] = React.useState(null);
+  const [codice, setCodice] = React.useState("");
+  const [err, setErr] = React.useState("");
+  const [busy, setBusy] = React.useState(false);
+  const chiediCodice = async docId => {
+    setBusy(true);
+    setErr("");
+    const {
+      data,
+      error
+    } = await getSB().rpc("richiedi_codice", {
+      p_scopo: "accettazione",
+      p_riferimento: docId
+    });
+    setBusy(false);
+    if (error) {
+      setErr(error.message);
+      return false;
+    }
+    setIdCodice(data && data[0] && data[0].id_codice || null);
+    setCodice("");
+    return true;
+  };
+  const confermaCodice = async () => {
+    setBusy(true);
+    setErr("");
+    const {
+      data,
+      error
+    } = await getSB().rpc("conferma_codice", {
+      p_codice_id: idCodice,
+      p_codice: codice.trim()
+    });
+    setBusy(false);
+    if (error) {
+      setErr(error.message);
+      return;
+    }
+    const esito = data && data[0] && data[0].esito;
+    if (esito === "troppi_tentativi") {
+      setErr("Troppi tentativi: chiedi un codice nuovo.");
+      return;
+    }
+    if (esito !== "confermato") {
+      setErr("Codice non valido o scaduto.");
+      return;
+    }
+    const doc = fase === "codice1" ? testo : clausole;
+    setBusy(true);
+    const acc = await getSB().rpc("accetta_documento", {
+      p_codice_doc: doc.codice,
+      p_metodo: "codice_email",
+      p_codice_id: idCodice
+    });
+    setBusy(false);
+    if (acc.error) {
+      setErr(acc.error.message);
+      return;
+    }
+    if (fase === "codice1") {
+      if (await chiediCodice(clausole.id)) setFase("codice2");
+    } else {
+      setFase("fatto");
+      onFatto();
+    }
+  };
+  const accetta = async () => {
+    if (!letto || !approvo) {
+      setErr("Servono entrambe le conferme.");
+      return;
+    }
+    if (conCodice) {
+      if (await chiediCodice(testo.id)) setFase("codice1");
+      return;
+    }
+    setBusy(true);
+    setErr("");
+    const a = await getSB().rpc("accetta_documento", {
+      p_codice_doc: testo.codice,
+      p_metodo: "spunta"
+    });
+    const b = a.error ? a : await getSB().rpc("accetta_documento", {
+      p_codice_doc: clausole.codice,
+      p_metodo: "spunta"
+    });
+    setBusy(false);
+    if (b.error) {
+      setErr(b.error.message);
+      return;
+    }
+    setFase("fatto");
+    onFatto();
+  };
+  const spunta = (v, set, testoEt) => /*#__PURE__*/React.createElement("label", {
+    style: {
+      display: "flex",
+      gap: ".5rem",
+      alignItems: "flex-start",
+      fontSize: ".78rem",
+      lineHeight: 1.45,
+      marginBottom: ".45rem",
+      cursor: "pointer"
+    }
+  }, /*#__PURE__*/React.createElement("input", {
+    type: "checkbox",
+    checked: v,
+    onChange: e => set(e.target.checked),
+    style: {
+      marginTop: ".15rem"
+    }
+  }), /*#__PURE__*/React.createElement("span", null, testoEt));
+  return /*#__PURE__*/React.createElement("div", {
+    style: OVERLAY_STILE,
+    onClick: e => {
+      if (e.target === e.currentTarget) onChiudi();
+    }
+  }, /*#__PURE__*/React.createElement("div", {
+    style: PANNELLO_STILE
+  }, /*#__PURE__*/React.createElement("div", {
+    style: {
+      fontFamily: "Georgia,serif",
+      fontSize: "1.05rem",
+      marginBottom: ".55rem"
+    }
+  }, titolo), fase === "leggi" && /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement("div", {
+    style: TESTO_LEGALE_STILE
+  }, testo.testo, "\n\n────────\n\n", /*#__PURE__*/React.createElement("strong", null, clausole.titolo), "\n", clausole.testo), spunta(letto, setLetto, "Ho letto il testo e lo accetto."), spunta(approvo, setApprovo, "Ai sensi degli artt. 1341 e 1342 del codice civile approvo specificamente le clausole elencate nell'ultima parte."), conCodice && /*#__PURE__*/React.createElement("div", {
+    style: {
+      fontSize: ".72rem",
+      color: "rgba(0,0,0,.55)",
+      marginBottom: ".5rem"
+    }
+  }, "La sottoscrizione avviene con due codici che ti mandiamo per posta: il primo per il mandato, il secondo per l'approvazione delle clausole.")), (fase === "codice1" || fase === "codice2") && /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement("div", {
+    style: {
+      fontSize: ".8rem",
+      lineHeight: 1.55,
+      marginBottom: ".6rem"
+    }
+  }, fase === "codice1" ? "Ti abbiamo mandato per posta il codice per sottoscrivere il mandato. Vale dieci minuti." : "Mandato sottoscritto. Ora il secondo codice, per l'approvazione specifica delle clausole: te l'abbiamo appena mandato."), /*#__PURE__*/React.createElement("input", {
+    style: {
+      ...CAMPO_STILE,
+      fontSize: "1.1rem",
+      letterSpacing: ".3em",
+      textAlign: "center"
+    },
+    value: codice,
+    maxLength: 6,
+    inputMode: "numeric",
+    placeholder: "000000",
+    onChange: e => setCodice(e.target.value.replace(/\D/g, ""))
+  }), /*#__PURE__*/React.createElement("div", {
+    style: {
+      fontSize: ".72rem"
+    }
+  }, /*#__PURE__*/React.createElement("span", {
+    style: {
+      color: "#9a6414",
+      cursor: "pointer"
+    },
+    onClick: () => chiediCodice(fase === "codice1" ? testo.id : clausole.id)
+  }, "Non è arrivato? Mandane un altro"))), fase === "fatto" && /*#__PURE__*/React.createElement("div", {
+    style: {
+      fontSize: ".82rem",
+      color: "#2f8a60",
+      margin: ".5rem 0 .8rem"
+    }
+  }, "Fatto: accettazione registrata."), err && /*#__PURE__*/React.createElement("div", {
+    style: {
+      fontSize: ".76rem",
+      color: "#C0392B",
+      margin: ".3rem 0"
+    }
+  }, err), /*#__PURE__*/React.createElement("div", {
+    style: {
+      display: "flex",
+      justifyContent: "flex-end",
+      gap: ".5rem",
+      marginTop: ".5rem"
+    }
+  }, /*#__PURE__*/React.createElement("button", {
+    onClick: onChiudi,
+    style: {
+      padding: ".45rem .9rem",
+      border: "1px solid rgba(0,0,0,.2)",
+      background: "transparent",
+      borderRadius: "2px",
+      cursor: "pointer",
+      fontSize: ".8rem"
+    }
+  }, fase === "fatto" ? "Chiudi" : "Annulla"), fase === "leggi" && /*#__PURE__*/React.createElement("button", {
+    disabled: busy,
+    onClick: accetta,
+    style: {
+      padding: ".45rem .9rem",
+      border: "none",
+      background: "#C8852A",
+      color: "#fff",
+      borderRadius: "2px",
+      cursor: "pointer",
+      fontSize: ".8rem",
+      fontWeight: 600,
+      opacity: busy ? .5 : 1
+    }
+  }, conCodice ? "Ricevi il codice" : "Accetto"), (fase === "codice1" || fase === "codice2") && /*#__PURE__*/React.createElement("button", {
+    disabled: busy || codice.length !== 6,
+    onClick: confermaCodice,
+    style: {
+      padding: ".45rem .9rem",
+      border: "none",
+      background: "#C8852A",
+      color: "#fff",
+      borderRadius: "2px",
+      cursor: "pointer",
+      fontSize: ".8rem",
+      fontWeight: 600,
+      opacity: busy || codice.length !== 6 ? .5 : 1
+    }
+  }, "Conferma il codice"))));
+}
+function VerificaAccount({
+  user
+}) {
+  const [st, setSt] = React.useState(null);
+  const [docs, setDocs] = React.useState({});
+  const [banca, setBanca] = React.useState(null);
+  const [aperto, setAperto] = React.useState(null); // "condizioni" | "mandato"
+  const [form, setForm] = React.useState({
+    tipo: "Carta d'identità",
+    numero: "",
+    scadenza: "",
+    file: null
+  });
+  const [busy, setBusy] = React.useState(false);
+  const [msg, setMsg] = React.useState({
+    t: "",
+    ok: true
+  });
+  const uid = user && user.id;
+  const carica = React.useCallback(async () => {
+    if (!window.supabase || !uid) return;
+    const sb = getSB();
+    const {
+      data
+    } = await sb.rpc("stato_verifica");
+    setSt(data && data[0] || null);
+    const codici = ["condizioni", "condizioni_clausole", "mandato_venditore", "mandato_clausole"];
+    const out = {};
+    for (const c of codici) {
+      const r = await sb.rpc("documento_in_vigore", {
+        p_codice: c
+      });
+      if (r.data && r.data.id) out[c] = r.data;
+    }
+    setDocs(out);
+    const b = await sb.from("impostazioni").select("intestatario, iban, bic").limit(1).maybeSingle();
+    setBanca(b.data || null);
+  }, [uid]);
+  React.useEffect(() => {
+    carica();
+  }, [carica]);
+  if (!uid || !st) return null;
+  const caricaDocumento = async () => {
+    if (!form.numero.trim() || !form.scadenza || !form.file) {
+      setMsg({
+        t: "Compila tutti i campi e allega il documento.",
+        ok: false
+      });
+      return;
+    }
+    if (form.file.size > 8 * 1024 * 1024) {
+      setMsg({
+        t: "Il file supera 8 MB.",
+        ok: false
+      });
+      return;
+    }
+    setBusy(true);
+    setMsg({
+      t: "",
+      ok: true
+    });
+    const sb = getSB();
+    const ext = (form.file.name.split(".").pop() || "jpg").toLowerCase().replace(/[^a-z0-9]/g, "");
+    const percorso = uid + "/documento-" + Date.now() + "." + ext;
+    const up = await sb.storage.from("documents").upload(percorso, form.file, {
+      upsert: false
+    });
+    if (up.error) {
+      setBusy(false);
+      setMsg({
+        t: "Caricamento non riuscito: " + up.error.message,
+        ok: false
+      });
+      return;
+    }
+    const r = await sb.rpc("carica_documento_identita", {
+      p_tipo: form.tipo,
+      p_numero: form.numero,
+      p_scadenza: form.scadenza,
+      p_percorso: percorso
+    });
+    setBusy(false);
+    if (r.error) {
+      setMsg({
+        t: r.error.message,
+        ok: false
+      });
+      return;
+    }
+    setMsg({
+      t: "Documento caricato: lo verifichiamo e ti avvisiamo per posta.",
+      ok: true
+    });
+    setForm(f => ({
+      ...f,
+      numero: "",
+      scadenza: "",
+      file: null
+    }));
+    carica();
+  };
+  const livelli = ["Da completare", "Puoi partecipare alle aste", "Puoi mettere in vendita", "Verifica completa"];
+  const passo = (n, titolo, fatto, inCorso, corpo) => /*#__PURE__*/React.createElement("div", {
+    style: {
+      border: "1px solid var(--border)",
+      borderLeft: "3px solid " + (fatto ? "#2f8a60" : inCorso ? "#C8852A" : "var(--border)"),
+      borderRadius: "2px",
+      padding: ".7rem .85rem",
+      marginBottom: ".5rem"
+    }
+  }, /*#__PURE__*/React.createElement("div", {
+    style: {
+      display: "flex",
+      justifyContent: "space-between",
+      gap: ".5rem",
+      fontSize: ".82rem",
+      fontWeight: 600
+    }
+  }, /*#__PURE__*/React.createElement("span", null, n, ". ", titolo), /*#__PURE__*/React.createElement("span", {
+    style: {
+      fontSize: ".72rem",
+      fontWeight: 400,
+      color: fatto ? "#2f8a60" : inCorso ? "#C8852A" : "var(--muted)"
+    }
+  }, fatto ? "✓ fatto" : inCorso ? "in verifica" : "da fare")), corpo && /*#__PURE__*/React.createElement("div", {
+    style: {
+      fontSize: ".77rem",
+      lineHeight: 1.55,
+      marginTop: ".35rem"
+    }
+  }, corpo));
+  const link = (t, f) => /*#__PURE__*/React.createElement("span", {
+    onClick: f,
+    style: {
+      color: "#9a6414",
+      cursor: "pointer",
+      textDecoration: "underline"
+    }
+  }, t);
+  const testiPronti = docs.condizioni && docs.condizioni_clausole;
+  const mandatoPronto = docs.mandato_venditore && docs.mandato_clausole;
+  return /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("div", {
+    style: {
+      fontSize: ".66rem",
+      letterSpacing: ".1em",
+      textTransform: "uppercase",
+      color: "var(--muted)",
+      margin: "1.6rem 0 .6rem"
+    }
+  }, "Verifica dell'account"), /*#__PURE__*/React.createElement("div", {
+    style: {
+      fontSize: ".8rem",
+      marginBottom: ".6rem"
+    }
+  }, "Livello: ", /*#__PURE__*/React.createElement("strong", null, livelli[st.livello] || livelli[0])), st.nota && !st.documento_verificato && /*#__PURE__*/React.createElement("div", {
+    style: {
+      fontSize: ".76rem",
+      color: "#C0392B",
+      marginBottom: ".5rem"
+    }
+  }, "Nota dell'operatore: ", st.nota), msg.t && /*#__PURE__*/React.createElement("div", {
+    style: {
+      fontSize: ".76rem",
+      color: msg.ok ? "#2f8a60" : "#C0392B",
+      marginBottom: ".5rem"
+    }
+  }, msg.t), passo(1, "Posta e condizioni d'uso", st.email_confermata && st.condizioni, false, !st.email_confermata ? "Conferma l'indirizzo di posta con il collegamento che ti abbiamo mandato alla registrazione." : st.condizioni ? null : testiPronti ? /*#__PURE__*/React.createElement("span", null, "Servono per offrire. ", link("Leggi e accetta le condizioni", () => setAperto("condizioni"))) : "Le condizioni d'uso non sono ancora pubblicate."), passo(2, "Documento d'identità", st.documento_verificato, st.documento_caricato && !st.documento_verificato, st.documento_verificato ? st.doc_tipo + " n. " + st.doc_numero : st.documento_caricato ? "Lo stiamo verificando: ti avvisiamo per posta." : /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("div", {
+    style: {
+      marginBottom: ".45rem"
+    }
+  }, "Serve per mettere in vendita. Allega una foto leggibile o un PDF, fronte e retro."), /*#__PURE__*/React.createElement("select", {
+    style: CAMPO_STILE,
+    value: form.tipo,
+    onChange: e => setForm(f => ({
+      ...f,
+      tipo: e.target.value
+    }))
+  }, /*#__PURE__*/React.createElement("option", null, "Carta d'identità"), /*#__PURE__*/React.createElement("option", null, "Patente di guida"), /*#__PURE__*/React.createElement("option", null, "Passaporto")), /*#__PURE__*/React.createElement("input", {
+    style: CAMPO_STILE,
+    placeholder: "Numero del documento",
+    value: form.numero,
+    onChange: e => setForm(f => ({
+      ...f,
+      numero: e.target.value
+    }))
+  }), /*#__PURE__*/React.createElement("label", {
+    style: {
+      fontSize: ".72rem",
+      color: "var(--muted)"
+    }
+  }, "Scadenza"), /*#__PURE__*/React.createElement("input", {
+    style: CAMPO_STILE,
+    type: "date",
+    value: form.scadenza,
+    onChange: e => setForm(f => ({
+      ...f,
+      scadenza: e.target.value
+    }))
+  }), /*#__PURE__*/React.createElement("input", {
+    style: {
+      ...CAMPO_STILE,
+      border: "none",
+      padding: 0
+    },
+    type: "file",
+    accept: "image/*,application/pdf",
+    onChange: e => setForm(f => ({
+      ...f,
+      file: e.target.files && e.target.files[0]
+    }))
+  }), /*#__PURE__*/React.createElement("button", {
+    disabled: busy,
+    onClick: caricaDocumento,
+    style: {
+      fontSize: ".76rem",
+      padding: ".4rem .8rem",
+      border: "none",
+      background: "#C8852A",
+      color: "#fff",
+      borderRadius: "2px",
+      cursor: "pointer",
+      opacity: busy ? .5 : 1
+    }
+  }, busy ? "Carico…" : "Carica il documento"))), passo(3, "Mandato a vendere", st.mandato, false, st.mandato ? null : mandatoPronto ? /*#__PURE__*/React.createElement("span", null, "Serve per mettere in vendita: lo sottoscrivi con due codici che ti mandiamo per posta. ", link("Leggi e sottoscrivi", () => setAperto("mandato"))) : "Il mandato non è ancora pubblicato."), passo(4, "Conto per ricevere gli incassi", st.iban_verificato, false, st.iban_verificato ? "IBAN " + st.iban : !st.iban ? "Indica il tuo IBAN nei recapiti di questa pagina: è il conto su cui ti giriamo il prezzo." : /*#__PURE__*/React.createElement("span", null, "Per verificare che il conto ", /*#__PURE__*/React.createElement("strong", null, st.iban), " sia tuo, fai da quel conto un bonifico di ", /*#__PURE__*/React.createElement("strong", null, "0,01 €"), " a", " ", banca && banca.intestatario ? banca.intestatario : "Procedure Gestite e Servizi S.r.l.", banca && banca.iban ? /*#__PURE__*/React.createElement("span", null, ", IBAN ", /*#__PURE__*/React.createElement("strong", null, banca.iban)) : null, ", con causale ", /*#__PURE__*/React.createElement("strong", null, st.causale_iban), ". Quando arriva lo verifichiamo e ti avvisiamo.")), aperto === "condizioni" && testiPronti && /*#__PURE__*/React.createElement(TestoDaAccettare, {
+    titolo: "Condizioni d'uso",
+    testo: docs.condizioni,
+    clausole: docs.condizioni_clausole,
+    conCodice: false,
+    onChiudi: () => setAperto(null),
+    onFatto: carica
+  }), aperto === "mandato" && mandatoPronto && /*#__PURE__*/React.createElement(TestoDaAccettare, {
+    titolo: "Mandato a vendere",
+    testo: docs.mandato_venditore,
+    clausole: docs.mandato_clausole,
+    conCodice: true,
+    onChiudi: () => setAperto(null),
+    onFatto: carica
+  }));
+}
+
+// La scheda dell'operatore: chi aspetta una verifica, e l'interruttore.
+function VerificheTab() {
+  const [righe, setRighe] = React.useState([]);
+  const [obbl, setObbl] = React.useState(null);
+  const [err, setErr] = React.useState("");
+  const [busy, setBusy] = React.useState(null);
+  const carica = React.useCallback(async () => {
+    if (!window.supabase) return;
+    const sb = getSB();
+    const o = await sb.rpc("verifica_obbligatoria");
+    setObbl(o.data === true);
+    const r = await sb.rpc("verifiche_in_attesa");
+    if (r.error) {
+      setErr(r.error.message);
+      return;
+    }
+    setErr("");
+    setRighe(r.data || []);
+  }, []);
+  React.useEffect(() => {
+    carica();
+  }, [carica]);
+  const cambiaObbligo = async () => {
+    const nuovo = !obbl;
+    const d = await chiediDialogo({
+      titolo: nuovo ? "Accendere la verifica obbligatoria?" : "Spegnere la verifica obbligatoria?",
+      testo: nuovo ? "Da subito: per iscriversi a un'asta o versare una cauzione servono posta confermata e condizioni accettate; per mettere in vendita anche documento verificato e mandato sottoscritto; per ricevere il prezzo l'IBAN verificato.\n\nVa accesa quando i testi definitivi, rivisti dal legale, sono in vigore." : "Iscrizioni, vendite e bonifici torneranno possibili senza verifica.",
+      confermaTesto: nuovo ? "Accendi" : "Spegni",
+      pericolo: !nuovo
+    });
+    if (!d) return;
+    const r = await getSB().rpc("imposta_verifica_obbligatoria", {
+      p_attiva: nuovo
+    });
+    if (r.error) {
+      alert(r.error.message);
+      return;
+    }
+    setObbl(r.data === true);
+  };
+  const apriDocumento = async percorso => {
+    const r = await getSB().storage.from("documents").createSignedUrl(percorso, 120);
+    if (r.error) {
+      alert("Non riesco ad aprire il documento: " + r.error.message);
+      return;
+    }
+    window.open(r.data.signedUrl, "_blank", "noopener");
+  };
+  const decidi = async (r, cosa, ok) => {
+    let nota = null;
+    if (!ok) {
+      const d = await chiediDialogo({
+        titolo: cosa === "documento" ? "Respingere il documento" : "Respingere la verifica dell'IBAN",
+        testo: r.nome + "\n\nScrivi il motivo: lo vede l'utente nella sua area personale.",
+        campi: [{
+          nome: "nota",
+          etichetta: "Motivo",
+          obbligatorio: true,
+          multilinea: true
+        }],
+        confermaTesto: "Respingi",
+        pericolo: true
+      });
+      if (!d) return;
+      nota = d.nota;
+    }
+    setBusy(r.user_id);
+    const res = await getSB().rpc("verifica_venditore", {
+      p_user: r.user_id,
+      p_cosa: cosa,
+      p_ok: ok,
+      p_nota: nota
+    });
+    setBusy(null);
+    if (res.error) {
+      alert(res.error.message);
+      return;
+    }
+    carica();
+  };
+  const tasto = (t, f, c, on) => /*#__PURE__*/React.createElement("button", {
+    onClick: f,
+    disabled: !on,
+    style: {
+      fontSize: ".72rem",
+      padding: ".3rem .7rem",
+      borderRadius: "2px",
+      cursor: on ? "pointer" : "default",
+      border: "1px solid " + c,
+      background: "transparent",
+      color: c,
+      opacity: on ? 1 : .4
+    }
+  }, t);
+  return /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement("div", {
+    className: "admtitle"
+  }, "🪪 Verifiche"), /*#__PURE__*/React.createElement("div", {
+    style: {
+      border: "1px solid var(--border)",
+      borderRadius: "2px",
+      padding: ".7rem .85rem",
+      marginBottom: ".9rem",
+      display: "flex",
+      justifyContent: "space-between",
+      alignItems: "center",
+      gap: ".6rem",
+      flexWrap: "wrap"
+    }
+  }, /*#__PURE__*/React.createElement("div", {
+    style: {
+      fontSize: ".8rem"
+    }
+  }, "Verifica obbligatoria: ", /*#__PURE__*/React.createElement("strong", {
+    style: {
+      color: obbl ? "#2f8a60" : "#C0392B"
+    }
+  }, obbl === null ? "…" : obbl ? "accesa" : "spenta"), /*#__PURE__*/React.createElement("div", {
+    style: {
+      fontSize: ".72rem",
+      color: "var(--muted)",
+      marginTop: ".2rem"
+    }
+  }, obbl ? "Iscrizioni, vendite e bonifici richiedono il livello giusto." : "Tutto funziona anche senza verifica. Da accendere quando i testi definitivi sono in vigore.")), obbl !== null && tasto(obbl ? "Spegni" : "Accendi", cambiaObbligo, obbl ? "#C0392B" : "#2f8a60", true)), err && /*#__PURE__*/React.createElement("div", {
+    style: {
+      fontSize: ".8rem",
+      color: "#C0392B"
+    }
+  }, err), !err && righe.length === 0 && /*#__PURE__*/React.createElement("div", {
+    style: {
+      fontSize: ".82rem",
+      color: "var(--muted)"
+    }
+  }, "Nessuna verifica in attesa."), righe.map(r => /*#__PURE__*/React.createElement("div", {
+    key: r.user_id,
+    style: {
+      border: "1px solid var(--border)",
+      borderRadius: "2px",
+      padding: ".75rem .85rem",
+      marginBottom: ".55rem",
+      opacity: busy === r.user_id ? .5 : 1
+    }
+  }, /*#__PURE__*/React.createElement("div", {
+    style: {
+      fontSize: ".85rem",
+      fontWeight: 600
+    }
+  }, r.nome, " ", /*#__PURE__*/React.createElement("span", {
+    style: {
+      fontWeight: 400,
+      color: "var(--muted)"
+    }
+  }, r.codice)), /*#__PURE__*/React.createElement("div", {
+    style: {
+      fontSize: ".75rem",
+      color: "var(--muted)",
+      marginBottom: ".5rem"
+    }
+  }, r.email, r.telefono ? " · " + r.telefono : "", " · livello ", r.livello, " · condizioni " + (r.condizioni ? "✓" : "✗") + " · mandato " + (r.mandato ? "✓" : "✗")), r.doc_url && !r.doc_ok && /*#__PURE__*/React.createElement("div", {
+    style: {
+      fontSize: ".78rem",
+      marginBottom: ".5rem"
+    }
+  }, /*#__PURE__*/React.createElement("div", null, "Documento: ", r.doc_tipo, " n. ", r.doc_numero, ", scade il ", r.doc_scadenza ? new Date(r.doc_scadenza).toLocaleDateString("it") : "—"), /*#__PURE__*/React.createElement("div", {
+    style: {
+      display: "flex",
+      gap: ".4rem",
+      flexWrap: "wrap",
+      marginTop: ".35rem"
+    }
+  }, tasto("Apri il documento", () => apriDocumento(r.doc_url), "var(--muted)", true), tasto("Documento valido", () => decidi(r, "documento", true), "#2f8a60", busy !== r.user_id), tasto("Respingi", () => decidi(r, "documento", false), "#C0392B", busy !== r.user_id))), r.doc_ok && r.iban && !r.iban_ok && /*#__PURE__*/React.createElement("div", {
+    style: {
+      fontSize: ".78rem"
+    }
+  }, /*#__PURE__*/React.createElement("div", null, "IBAN ", r.iban, r.intestatario ? " · intestato a " + r.intestatario : ""), /*#__PURE__*/React.createElement("div", {
+    style: {
+      color: "var(--muted)"
+    }
+  }, "Cerca sull'estratto conto un bonifico da 0,01 € da questo IBAN con causale ", r.causale_iban, "."), /*#__PURE__*/React.createElement("div", {
+    style: {
+      display: "flex",
+      gap: ".4rem",
+      flexWrap: "wrap",
+      marginTop: ".35rem"
+    }
+  }, tasto("IBAN verificato", () => decidi(r, "iban", true), "#2f8a60", busy !== r.user_id), tasto("Respingi", () => decidi(r, "iban", false), "#C0392B", busy !== r.user_id))))));
+}
+
 // Il pezzo che mancava per chiudere un'asta vera: chi deve pagare, entro
 // quando, quanto, e i tre gesti dell'operatore — incassato, girato, decaduto.
 function SaldiTab() {
@@ -10710,7 +12061,7 @@ function AdminPanel({
     className: "ascn"
   }, n)))), /*#__PURE__*/React.createElement("div", {
     className: "tabs"
-  }, [["items", "Oggetti & Aste"], ["users", "Anagrafica Iscritti"], ["sellers", "Venditori"], ["royalties", "Royalties"], ["cauzione", "Cauzione"], ["richieste", "✉ Richieste"], ["saldi", "💶 Saldi"], ["contabilita", "📋 Contabilità"], ["settings", "Impostazioni"]].map(([k, v]) => /*#__PURE__*/React.createElement("div", {
+  }, [["items", "Oggetti & Aste"], ["users", "Anagrafica Iscritti"], ["sellers", "Venditori"], ["royalties", "Royalties"], ["cauzione", "Cauzione"], ["richieste", "✉ Richieste"], ["saldi", "💶 Saldi"], ["verifiche", "🪪 Verifiche"], ["contabilita", "📋 Contabilità"], ["settings", "Impostazioni"]].map(([k, v]) => /*#__PURE__*/React.createElement("div", {
     key: k,
     className: `tab ${tab === k ? "on" : ""}`,
     onClick: () => setTab(k)
@@ -11370,7 +12721,7 @@ function AdminPanel({
       fontSize: ".72rem"
     },
     onClick: () => setResetEmailSent(false)
-  }, "Invia di nuovo")))))), tab === "sellers" && /*#__PURE__*/React.createElement(VenditoriTab, null), tab === "royalties" && /*#__PURE__*/React.createElement(RoyaltiesTab, null), tab === "cauzione" && /*#__PURE__*/React.createElement(CauzioneTab, null), tab === "richieste" && /*#__PURE__*/React.createElement(RichiesteTab, null), tab === "saldi" && /*#__PURE__*/React.createElement(SaldiTab, null), tab === "contabilita" && /*#__PURE__*/React.createElement(ContabilitaTab, null), tab === "settings" && /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement("div", {
+  }, "Invia di nuovo")))))), tab === "sellers" && /*#__PURE__*/React.createElement(VenditoriTab, null), tab === "royalties" && /*#__PURE__*/React.createElement(RoyaltiesTab, null), tab === "cauzione" && /*#__PURE__*/React.createElement(CauzioneTab, null), tab === "richieste" && /*#__PURE__*/React.createElement(RichiesteTab, null), tab === "saldi" && /*#__PURE__*/React.createElement(SaldiTab, null), tab === "verifiche" && /*#__PURE__*/React.createElement(VerificheTab, null), tab === "contabilita" && /*#__PURE__*/React.createElement(ContabilitaTab, null), tab === "settings" && /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement("div", {
     className: "admtitle"
   }, "Impostazioni piattaforma"), /*#__PURE__*/React.createElement("p", {
     style: {
@@ -13210,7 +14561,9 @@ function ProfileModal({
       color: "var(--muted)",
       marginTop: "1rem"
     }
-  }, "Iscritto dal ", new Date(base.created_at).toLocaleDateString("it-IT")), /*#__PURE__*/React.createElement("div", {
+  }, "Iscritto dal ", new Date(base.created_at).toLocaleDateString("it-IT")), /*#__PURE__*/React.createElement(VerificaAccount, {
+    user: { id: base.id || user?.id }
+  }), /*#__PURE__*/React.createElement("div", {
     style: {
       fontSize: ".66rem",
       letterSpacing: ".1em",
@@ -13903,7 +15256,10 @@ function App() {
   }, "Aste in corso"), /*#__PURE__*/React.createElement("a", {
     onClick: () => vaiAlleAste(true),
     style: { cursor: "pointer" }
-  }, "Lotti"), /*#__PURE__*/React.createElement("a", null, "Come funziona"), /*#__PURE__*/React.createElement("a", {
+  }, "Lotti"), /*#__PURE__*/React.createElement("a", {
+    onClick: () => apriPagina("come-funziona"),
+    style: { cursor: "pointer" }
+  }, "Come funziona"), /*#__PURE__*/React.createElement("a", {
     onClick: () => {
       if (user?.isSeller) setShowSell(true);else setShowReg(true);
     }
@@ -14070,9 +15426,33 @@ function App() {
     className: "ftag"
   }, "La piattaforma italiana di aste tra privati.", /*#__PURE__*/React.createElement("br", null), "Pezzi unici, storie autentiche, prezzi onesti.", /*#__PURE__*/React.createElement("br", null), "Venditori verificati.")), /*#__PURE__*/React.createElement("div", {
     className: "fcol"
-  }, /*#__PURE__*/React.createElement("h4", null, "Per gli acquirenti"), /*#__PURE__*/React.createElement("a", null, "Come fare offerte"), /*#__PURE__*/React.createElement("a", null, "Autobid"), /*#__PURE__*/React.createElement("a", null, "Watchlist"), /*#__PURE__*/React.createElement("a", null, "Sicurezza")), /*#__PURE__*/React.createElement("div", {
+  }, /*#__PURE__*/React.createElement("h4", null, "Per gli acquirenti"), /*#__PURE__*/React.createElement("a", {
+    onClick: () => apriPagina("come-fare-offerte"),
+    style: { cursor: "pointer" }
+  }, "Come fare offerte"), /*#__PURE__*/React.createElement("a", {
+    onClick: () => apriPagina("autobid"),
+    style: { cursor: "pointer" }
+  }, "Autobid"), /*#__PURE__*/React.createElement("a", {
+    onClick: () => apriPagina("watchlist"),
+    style: { cursor: "pointer" }
+  }, "Watchlist"), /*#__PURE__*/React.createElement("a", {
+    onClick: () => apriPagina("sicurezza"),
+    style: { cursor: "pointer" }
+  }, "Sicurezza")), /*#__PURE__*/React.createElement("div", {
     className: "fcol"
-  }, /*#__PURE__*/React.createElement("h4", null, "Per i venditori"), /*#__PURE__*/React.createElement("a", null, "Metti in vendita"), /*#__PURE__*/React.createElement("a", null, "Gestisci lotti"), /*#__PURE__*/React.createElement("a", null, "Prezzo di riserva"), /*#__PURE__*/React.createElement("a", null, "Come funzionano le commissioni")), /*#__PURE__*/React.createElement("div", {
+  }, /*#__PURE__*/React.createElement("h4", null, "Per i venditori"), /*#__PURE__*/React.createElement("a", {
+    onClick: () => apriPagina("metti-in-vendita"),
+    style: { cursor: "pointer" }
+  }, "Metti in vendita"), /*#__PURE__*/React.createElement("a", {
+    onClick: () => apriPagina("gestisci-lotti"),
+    style: { cursor: "pointer" }
+  }, "Gestisci lotti"), /*#__PURE__*/React.createElement("a", {
+    onClick: () => apriPagina("prezzo-di-riserva"),
+    style: { cursor: "pointer" }
+  }, "Prezzo di riserva"), /*#__PURE__*/React.createElement("a", {
+    onClick: () => apriPagina("commissioni"),
+    style: { cursor: "pointer" }
+  }, "Come funzionano le commissioni")), /*#__PURE__*/React.createElement("div", {
     className: "fcol"
   }, /*#__PURE__*/React.createElement("h4", null, "Contatti"), /*#__PURE__*/React.createElement("a", {
     style: { cursor: "default", lineHeight: 1.5 }
@@ -14083,9 +15463,21 @@ function App() {
     style: { marginTop: ".4rem" }
   }, "\u2709 Richiedi assistenza"), /*#__PURE__*/React.createElement("a", {
     href: "mailto:" + PEC_SOCIETA
-  }, "\u2709 Scrivi alla PEC"), /*#__PURE__*/React.createElement("a", null, "Privacy"))), /*#__PURE__*/React.createElement("div", {
+  }, "\u2709 Scrivi alla PEC"), /*#__PURE__*/React.createElement("a", {
+    onClick: () => apriPagina("chi-siamo"),
+    style: { cursor: "pointer" }
+  }, "Chi siamo"), /*#__PURE__*/React.createElement("a", {
+    onClick: () => apriPagina("responsabilita"),
+    style: { cursor: "pointer" }
+  }, "Responsabilità"), /*#__PURE__*/React.createElement("a", {
+    onClick: () => apriPagina("condizioni"),
+    style: { cursor: "pointer" }
+  }, "Condizioni d'uso"), /*#__PURE__*/React.createElement("a", {
+    onClick: () => apriPagina("privacy"),
+    style: { cursor: "pointer" }
+  }, "Privacy"))), /*#__PURE__*/React.createElement("div", {
     className: "fbot"
-  }, /*#__PURE__*/React.createElement("span", null, "© 2027 Procedure Gestite e Servizi S.r.l. (Pro.Ges.S.) · C.F. e P.IVA 03546380134 · REA LC-319816 · Via Giuseppe Parini 29, 23900 Lecco"), /*#__PURE__*/React.createElement("span", null, "Bidify · Piattaforma di aste tra privati"))), selItem && /*#__PURE__*/React.createElement(DetailModal, {
+  }, /*#__PURE__*/React.createElement("span", null, "© 2027 Procedure Gestite e Servizi S.r.l. (Pro.Ges.S.) · C.F. e P.IVA 03546380134 · REA LC-319816 · Via Giuseppe Parini 29, 23900 Lecco"), /*#__PURE__*/React.createElement("span", null, "Bidify · Piattaforma di aste tra privati"))), /*#__PURE__*/React.createElement(PagineSito, null), selItem && /*#__PURE__*/React.createElement(DetailModal, {
     item: selItem,
     user: user,
     onClose: () => setSelItem(null)
