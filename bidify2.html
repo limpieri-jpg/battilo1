@@ -2249,15 +2249,18 @@ function DetailModal({
   // Console di gara: per sincrone e miste si apre da sola quando
   // l'operatore avvia la gara, una volta sola per apertura della scheda.
   const garaConsole = liveDB && (item.auctionType || "sincrona") !== "asincrona";
+  // Il venditore non offre e non versa cauzioni: segue la gara dalla console.
+  const sonoVenditore = !!user?.id && !!item.sellerId && item.sellerId === user.id;
+  const puoConsole = cauzioneOk || sonoVenditore;
   const statoGara = useStatoGara(item.id, garaConsole);
   const [consoleAperta, setConsoleAperta] = useState(false);
   const consoleAutoRef = React.useRef(false);
   useEffect(() => {
-    if (statoGara === "in_corso" && cauzioneOk && !consoleAutoRef.current) {
+    if (statoGara === "in_corso" && puoConsole && !consoleAutoRef.current) {
       consoleAutoRef.current = true;
       setConsoleAperta(true);
     }
-  }, [statoGara, cauzioneOk]);
+  }, [statoGara, puoConsole]);
 
   const ricaricaOfferte = React.useCallback(async () => {
     if (!liveDB) return;
@@ -2803,7 +2806,10 @@ function DetailModal({
       borderTop: "1px solid var(--border)",
       background: "var(--cream)"
     }
-  }, "🔒 Privacy: gli ID utente sono sempre anonimizzati")), /*#__PURE__*/React.createElement("div", {
+  }, "🔒 Privacy: gli ID utente sono sempre anonimizzati")), sonoVenditore ? /*#__PURE__*/React.createElement("div", {
+    className: "caubox",
+    style: { marginBottom: ".85rem" }
+  }, "🏷 ", /*#__PURE__*/React.createElement("strong", null, "Questo lotto è tuo."), " Non puoi offrire né versare la cauzione: puoi seguire la gara dalla console.") : /*#__PURE__*/React.createElement("div", {
     className: "caubox",
     style: {
       marginBottom: ".85rem"
@@ -2840,12 +2846,12 @@ function DetailModal({
     }
   }, cauzioneOk ? "✓ Cauzione versata" : cauzioneStato === "attesa" ? "⏳ Cauzione in verifica" : "💳 Versa cauzione e partecipa"))), garaConsole && statoAsta !== "aggiudicata" && /*#__PURE__*/React.createElement(TastoEntraInGara, {
     stato: statoGara,
-    cauzioneOk: cauzioneOk,
+    cauzioneOk: puoConsole,
     onApri: () => setConsoleAperta(true)
-  }), consoleAperta && cauzioneOk && /*#__PURE__*/React.createElement(ConsoleGaraOverlay, {
+  }), consoleAperta && puoConsole && /*#__PURE__*/React.createElement(ConsoleGaraOverlay, {
     item: item,
     onChiudi: () => setConsoleAperta(false)
-  }), /*#__PURE__*/React.createElement("div", {
+  }), !sonoVenditore && /*#__PURE__*/React.createElement("div", {
     className: "bform"
   }, /*#__PURE__*/React.createElement("input", {
     className: "bin",
@@ -2867,11 +2873,11 @@ function DetailModal({
     style: { marginTop: ".6rem", padding: ".6rem .75rem", background: "rgba(200,133,42,.08)", border: "1px solid rgba(200,133,42,.3)", borderRadius: "2px", fontSize: ".76rem", lineHeight: 1.4, color: "var(--amber)" }
   }, msg), liveDB && user?.id && !cauzioneOk && cauzioneStato === "attesa" && /*#__PURE__*/React.createElement("div", {
     style: { marginTop: ".5rem", fontSize: ".72rem", color: "var(--muted)" }
-  }, "⏳ Cauzione registrata, in attesa di verifica."), liveDB && user?.id && cauzioneOk && /*#__PURE__*/React.createElement(AutobidBox, {
+  }, "⏳ Cauzione registrata, in attesa di verifica."), liveDB && user?.id && cauzioneOk && !sonoVenditore && /*#__PURE__*/React.createElement(AutobidBox, {
     item: item,
     user: user,
     migliore: bestBid
-  }), item.buyNow && nOfferenti < 2 && statoAsta !== "aggiudicata" && /*#__PURE__*/React.createElement("div", {
+  }), item.buyNow && !sonoVenditore && nOfferenti < 2 && statoAsta !== "aggiudicata" && /*#__PURE__*/React.createElement("div", {
     style: {
       marginTop: ".8rem",
       background: "rgba(45,106,79,.06)",
@@ -16438,6 +16444,7 @@ function App() {
           imgs: a.foto_urls?.length ? a.foto_urls : [ITEMS[0].img],
           img: a.foto_urls?.[0] || ITEMS[0].img,
           seller: a.venditore_nome || "—",
+          sellerId: a.seller_id,
           buyNow: a.buy_now,
           buyNowPrice: a.buy_now_prezzo,
           mistaSede: a.mista_sede,
