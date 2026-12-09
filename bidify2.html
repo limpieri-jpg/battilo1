@@ -1403,6 +1403,11 @@ function ModalCauzione({
   onRegistrata
 }) {
   const [metodo, setMetodo] = useState("bonifico");
+  const baseOfferta = Number(item.basePrice ?? item.prezzoBase ?? 0);
+  const [offerta, setOfferta] = useState(baseOfferta ? String(baseOfferta) : "");
+  // La cauzione e il 10% dell'offerta indicata, non del prezzo base
+  const offertaNum = parseFloat(String(offerta).replace(",", ".")) || 0;
+  const cauzioneDovuta = Math.round(Math.max(offertaNum, baseOfferta) * 10) / 100;
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
   const [esito, setEsito] = useState(null); // { codice_causale, importo }
@@ -1426,6 +1431,15 @@ function ModalCauzione({
       setErr("Questo metodo non è ancora attivo: per ora la cauzione si versa con bonifico.");
       return;
     }
+    const valoreOfferta = parseFloat(String(offerta).replace(",", "."));
+    if (!(valoreOfferta > 0)) {
+      setErr("Indica la tua offerta.");
+      return;
+    }
+    if (baseOfferta && valoreOfferta < baseOfferta) {
+      setErr("L'offerta non può essere inferiore al prezzo base di € " + baseOfferta.toLocaleString("it") + ".");
+      return;
+    }
     setBusy(true);
     try {
       const {
@@ -1433,7 +1447,8 @@ function ModalCauzione({
         error
       } = await getSB().rpc("registra_cauzione", {
         p_auction: item.id,
-        p_metodo: metodo
+        p_metodo: metodo,
+        p_offerta: valoreOfferta
       });
       if (error) throw error;
       const riga = Array.isArray(data) ? data[0] : data;
@@ -1522,7 +1537,49 @@ function ModalCauzione({
       fontSize: ".84rem",
       lineHeight: 1.5
     }
-  }, "Per partecipare a ", /*#__PURE__*/React.createElement("strong", null, item.title), " serve una cauzione di", " ", /*#__PURE__*/React.createElement("strong", null, "€ ", Number(importo).toLocaleString("it")), ". Ti viene restituita per intero se non risulti aggiudicatario."), /*#__PURE__*/React.createElement("div", {
+  }, "Per partecipare a ", /*#__PURE__*/React.createElement("strong", null, item.title), " indichi la tua prima offerta e versi una cauzione pari al 10% dell'offerta, cioè", " ", /*#__PURE__*/React.createElement("strong", null, "€ ", cauzioneDovuta.toLocaleString("it", { minimumFractionDigits: 2, maximumFractionDigits: 2 })), ". Ti viene restituita per intero se non risulti aggiudicatario."), /*#__PURE__*/React.createElement("div", {
+    style: {
+      marginBottom: "1.1rem"
+    }
+  }, /*#__PURE__*/React.createElement("div", {
+    style: {
+      fontSize: ".66rem",
+      letterSpacing: ".1em",
+      textTransform: "uppercase",
+      color: "var(--muted)",
+      marginBottom: ".4rem"
+    }
+  }, "La tua offerta"), /*#__PURE__*/React.createElement("div", {
+    style: {
+      display: "flex",
+      alignItems: "center",
+      gap: ".5rem"
+    }
+  }, /*#__PURE__*/React.createElement("span", {
+    style: {
+      fontSize: ".95rem"
+    }
+  }, "€"), /*#__PURE__*/React.createElement("input", {
+    type: "number",
+    min: baseOfferta || undefined,
+    step: "any",
+    value: offerta,
+    onChange: e => setOfferta(e.target.value),
+    style: {
+      width: "180px",
+      padding: ".55rem .7rem",
+      border: "1px solid var(--border)",
+      borderRadius: "2px",
+      fontSize: ".95rem"
+    }
+  })), /*#__PURE__*/React.createElement("div", {
+    style: {
+      fontSize: ".72rem",
+      color: "var(--muted)",
+      marginTop: ".4rem",
+      lineHeight: 1.45
+    }
+  }, "Minimo € ", baseOfferta.toLocaleString("it"), " (prezzo base). La gara parte dalla migliore offerta ricevuta; a parità d'importo prevale chi è stato abilitato per primo. Durante la gara potrai rilanciare.")), /*#__PURE__*/React.createElement("div", {
     style: {
       fontSize: ".66rem",
       letterSpacing: ".1em",
@@ -1573,7 +1630,7 @@ function ModalCauzione({
       fontSize: ".84rem",
       lineHeight: 1.5
     }
-  }, "Versamento registrato. Esegui ora il bonifico con questi dati: la causale è il riferimento con cui riconosciamo il tuo pagamento,", /*#__PURE__*/React.createElement("strong", null, " riportala esattamente"), "."), /*#__PURE__*/React.createElement(Riga, {
+  }, "Offerta di € " + Number(esito.offerta ?? offerta).toLocaleString("it") + " registrata. Esegui ora il bonifico con questi dati: la causale è il riferimento con cui riconosciamo il tuo pagamento,", /*#__PURE__*/React.createElement("strong", null, " riportala esattamente"), "."), /*#__PURE__*/React.createElement(Riga, {
     etichetta: "Causale da riportare",
     valore: esito.codice_causale,
     chiave: "causale",
@@ -2403,6 +2460,8 @@ function DetailModal({
     if (t.includes("NON_ABILITATO"))
       return "Non sei ancora abilitato dal banditore per questo lotto.";
     if (t.includes("GARA_IN_PAUSA")) return "La gara è sospesa dal banditore.";
+    if (t.includes("ASTA_NON_INIZIATA")) return "La gara non è ancora iniziata.";
+    if (t.includes("GARA_CHIUSA")) return "La gara è chiusa.";
     if (t.includes("GARA_AVVIATA"))
       return "Acquisto immediato non piu disponibile: la gara e gia avviata con piu offerenti.";
     return t.replace(/^.*?:\s*/, "");
@@ -6455,7 +6514,7 @@ function AbilitazioniLotto() {
       marginBottom: ".8rem",
       lineHeight: 1.5
     }
-  }, "Le cauzioni dello stesso iscritto si sommano. L'abilitazione a offrire la dai tu, dopo aver controllato gli accrediti: il programma non la concede da solo."), /*#__PURE__*/React.createElement("select", {
+  }, "Le cauzioni dello stesso iscritto si sommano. L'abilitazione a offrire la dai tu, dopo aver controllato gli accrediti: il programma non la concede da solo. L'elenco è in ordine di offerta; a parità d'importo prevale chi hai abilitato per primo, quindi abilita nell'ordine in cui arrivano i bonifici."), /*#__PURE__*/React.createElement("select", {
     value: astaId,
     onChange: e => setAstaId(e.target.value),
     style: {
@@ -6526,7 +6585,13 @@ function AbilitazioniLotto() {
         fontFamily: "monospace",
         color: "rgba(253,250,246,.3)"
       }
-    }, r.codice)), /*#__PURE__*/React.createElement("td", {
+    }, r.codice), /*#__PURE__*/React.createElement("div", {
+      style: {
+        fontSize: ".72rem",
+        color: "#E8C97A",
+        marginTop: ".15rem"
+      }
+    }, r.offerta_iniziale != null ? "Offerta " + eur(r.offerta_iniziale) : "Offerta non indicata")), /*#__PURE__*/React.createElement("td", {
       style: {
         ...cella,
         color: manca > 0 ? "#e05c4e" : "#3aaa78"
@@ -6537,7 +6602,13 @@ function AbilitazioniLotto() {
       style: {
         color: r.puo_offrire ? "#3aaa78" : "rgba(253,250,246,.35)"
       }
-    }, r.puo_offrire ? "✓ abilitato" : "non abilitato"), r.abilitato_nota && /*#__PURE__*/React.createElement("div", {
+    }, r.puo_offrire ? "✓ abilitato" : "non abilitato"), r.puo_offrire && r.abilitato_at && /*#__PURE__*/React.createElement("div", {
+      style: {
+        fontSize: ".64rem",
+        color: "rgba(253,250,246,.4)",
+        marginTop: ".15rem"
+      }
+    }, "dal " + new Date(r.abilitato_at).toLocaleString("it", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit", second: "2-digit" })), r.abilitato_nota && /*#__PURE__*/React.createElement("div", {
       style: {
         fontSize: ".64rem",
         color: "#E8C97A",
@@ -8625,7 +8696,7 @@ function SchedaGara({
       letterSpacing: ".03em",
       lineHeight: 1.5
     }
-  }, cd.inPausa ? "⏸ Gara sospesa dal banditore." : "⏳ L'asta è in attesa di essere avviata dal banditore."), isOperatore && !cd.running && !cd.chiusa && /*#__PURE__*/React.createElement("button", {
+  }, cd.inPausa ? "⏸ Gara sospesa dal banditore." : asta.auctionType === "sincrona" && asta.dataInizio ? "⏳ La gara parte automaticamente il " + String(asta.dataInizio).slice(8, 10) + "/" + String(asta.dataInizio).slice(5, 7) + "/" + String(asta.dataInizio).slice(0, 4) + " alle " + String(asta.dataInizio).slice(11, 16) + ", dalla migliore offerta ricevuta." : "⏳ L'asta è in attesa di essere avviata dal banditore."), isOperatore && !cd.running && !cd.chiusa && /*#__PURE__*/React.createElement("button", {
     onClick: avviaGara,
     style: {
       marginTop: "1rem",
@@ -9581,15 +9652,15 @@ function ItemsTab() {
       padding: ".28rem .75rem",
       borderRadius: "2px",
       cursor: "pointer",
-      background: a.auctionType === "mista" ? "rgba(200,133,42,.2)" : "rgba(253,250,246,.06)",
-      border: a.auctionType === "mista" ? "1px solid rgba(200,133,42,.45)" : "1px solid rgba(253,250,246,.15)",
-      color: a.auctionType === "mista" ? "var(--amber-l)" : "rgba(253,250,246,.5)",
+      background: "rgba(200,133,42,.2)",
+      border: "1px solid rgba(200,133,42,.45)",
+      color: "var(--amber-l)",
       fontFamily: "'DM Sans',sans-serif",
       letterSpacing: ".04em",
-      fontWeight: a.auctionType === "mista" ? 600 : 400,
+      fontWeight: 600,
       whiteSpace: "nowrap"
     }
-  }, a.auctionType === "mista" ? "🔧 Consolle banditore" : "🔧 Monitor")))))), editAsta && /*#__PURE__*/React.createElement("div", {
+  }, "🔧 Consolle banditore")))))), editAsta && /*#__PURE__*/React.createElement("div", {
     style: {
       position: "fixed",
       inset: 0,
@@ -12832,7 +12903,8 @@ function PannelloRilancio({
     const t = e && e.message || String(e);
     if (t.includes("CAUZIONE_MANCANTE")) return "Per offrire devi prima versare la cauzione.";
     if (t.includes("GARA_CHIUSA")) return "La gara è chiusa.";
-    if (t.includes("GARA_IN_PAUSA")) return "La gara è sospesa dall'operatore.";
+    if (t.includes("GARA_IN_PAUSA")) return "La gara è sospesa dal banditore.";
+    if (t.includes("ASTA_NON_INIZIATA")) return "La gara non è ancora iniziata.";
     if (t.includes("NON_ABILITATO")) return "Non sei ancora abilitato dal banditore per questo lotto.";
     return t.replace(/^.*?:\s*/, "");
   };
