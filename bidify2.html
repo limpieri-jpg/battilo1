@@ -438,7 +438,7 @@ body{font-family:'DM Sans',sans-serif;background:var(--cream);color:var(--char);
 .ci{height:198px;overflow:hidden;position:relative;background:var(--amber-p);}
 .ci img{width:100%;height:100%;object-fit:cover;transition:transform .4s;}
 .card:hover .ci img{transform:scale(1.04);}
-.fascia-agg{position:absolute;top:22px;right:-52px;transform:rotate(45deg);background:#1e7a3c;color:#fff;font-size:.66rem;font-weight:700;letter-spacing:.16em;text-transform:uppercase;padding:.32rem 3.4rem;box-shadow:0 2px 8px rgba(0,0,0,.25);z-index:2;pointer-events:none;}
+.fascia-agg{position:absolute;top:22px;right:-52px;transform:rotate(45deg);background:#E8730C;color:#fff;font-size:.66rem;font-weight:700;letter-spacing:.16em;text-transform:uppercase;padding:.32rem 3.4rem;box-shadow:0 2px 8px rgba(0,0,0,.25);z-index:2;pointer-events:none;}
 .cbadge{position:absolute;top:.7rem;left:.7rem;background:var(--char);color:var(--amber-l);font-size:.6rem;letter-spacing:.1em;text-transform:uppercase;padding:.17rem .52rem;border-radius:1px;}
 .cbadge-buy{position:absolute;top:.7rem;left:50%;transform:translateX(-50%);background:var(--green);color:#fff;font-size:.6rem;letter-spacing:.1em;text-transform:uppercase;padding:.17rem .65rem;border-radius:1px;white-space:nowrap;}
 .cfav{position:absolute;top:.7rem;right:.7rem;background:rgba(253,250,246,.9);border:none;width:30px;height:30px;border-radius:50%;display:flex;align-items:center;justify-content:center;cursor:pointer;font-size:.92rem;transition:all .2s;}
@@ -2387,8 +2387,14 @@ function DetailModal({
   const riservaRaggiunta = riserva.ok;
   const basePrice = item.basePrice || Math.round(bestBid * 0.6);
   const cauzione = Math.round(basePrice * 10 / 100);
-  const ivaPrezzo = item.prezzoIva === "esclusa" ? Math.round(bestBid * (Number(item.aliquotaIva) || 0) / 100) : 0;
-  const totalDaPagare = Math.round(bestBid * (1 + royalty / 100)) + ivaPrezzo;
+  const cent = v => Math.round(v * 100) / 100;
+  const ivaPrezzo = item.prezzoIva === "esclusa" ? cent(bestBid * (Number(item.aliquotaIva) || 0) / 100) : 0;
+  const totaleBene = cent(bestBid + ivaPrezzo);
+  const dirittiAsta = cent(bestBid * royalty / 100);
+  const ivaDiritti = cent(dirittiAsta * 0.22);
+  const totaleDiritti = cent(dirittiAsta + ivaDiritti);
+  const totalDaPagare = cent(totaleBene + totaleDiritti);
+  const eur2 = v => "€ " + Number(v).toLocaleString("it", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   const auctionType = item.auctionType || "sincrona";
   const messaggioErrore = e => {
     const t = (e && (e.message || e.error_description)) || String(e);
@@ -2673,36 +2679,12 @@ function DetailModal({
       color: "var(--amber)",
       fontSize: "1.3rem"
     }
-  }, astaChiusa ? "Asta conclusa" : "€ " + bestBid.toLocaleString("it"))), !astaChiusa && ivaPrezzo > 0 && /*#__PURE__*/React.createElement("div", {
-    className: "br"
-  }, /*#__PURE__*/React.createElement("span", {
-    className: "bk"
-  }, "IVA sul prezzo (", String(item.aliquotaIva).replace(".", ","), "%)"), /*#__PURE__*/React.createElement("span", {
-    className: "bv",
-    style: { color: "var(--amber)" }
-  }, "+ € ", ivaPrezzo.toLocaleString("it"))), !astaChiusa && /*#__PURE__*/React.createElement("div", {
-    className: "br"
-  }, /*#__PURE__*/React.createElement("span", {
-    className: "bk"
-  }, "Commissione acquirente (", royalty, "%", item.cat === "Immobili" ? ` — ${FASCE_IMMOBILE.find(f => (item.bestBid || 0) <= f.max)?.label || ""}` : "", ")"), /*#__PURE__*/React.createElement("span", {
-    className: "bv",
-    style: {
-      color: "var(--amber)"
-    }
-  }, "+ € ", Math.round(bestBid * royalty / 100).toLocaleString("it"))), !astaChiusa && /*#__PURE__*/React.createElement("div", {
-    className: "br"
-  }, /*#__PURE__*/React.createElement("span", {
-    className: "bk",
-    style: {
-      fontWeight: 700
-    }
-  }, "Totale da pagare"), /*#__PURE__*/React.createElement("span", {
-    className: "bv",
-    style: {
-      color: "var(--green)",
-      fontWeight: 700
-    }
-  }, "€ ", totalDaPagare.toLocaleString("it"))), /*#__PURE__*/React.createElement("div", {
+  }, astaChiusa ? "Asta conclusa" : "€ " + bestBid.toLocaleString("it"))), !astaChiusa && /*#__PURE__*/React.createElement(RiepilogoCosti, {
+    bene: bestBid, ivaBene: ivaPrezzo, aliquota: item.aliquotaIva, inclusa: item.prezzoIva === "inclusa",
+    totaleBene: totaleBene, royalty: royalty, diritti: dirittiAsta, ivaDiritti: ivaDiritti,
+    totaleDiritti: totaleDiritti, totale: totalDaPagare, eur2: eur2,
+    fascia: item.cat === "Immobili" ? (FASCE_IMMOBILE.find(f => (item.bestBid || 0) <= f.max)?.label || "") : ""
+  }), /*#__PURE__*/React.createElement("div", {
     className: "br"
   }, /*#__PURE__*/React.createElement("span", {
     className: "bk"
@@ -12528,7 +12510,8 @@ function etichettaIva(item) {
   if (item && item.prezzoIva === "inclusa") return " · IVA " + a + " inclusa";
   if (item && item.prezzoIva === "da_verificare") return " · tassazione da verificare";
   if (item && item.prezzoIva === "iva_immobile") return " · soggetta a IVA";
-  return "";
+  if (item && item.cat === "Immobili") return item.impostaImmobile === "iva" ? " · oltre IVA" : " · imposta di registro";
+  return " · esente IVA";
 }
 function testoBadgeIva(item) {
   if (item.prezzoIva === "da_verificare" || item.impostaImmobile === "da_verificare") return "⚠️ Tassazione da verificare";
@@ -12536,9 +12519,34 @@ function testoBadgeIva(item) {
     if (item.impostaImmobile !== "iva") return "📋 Imposta di registro";
     return "🏢 Vendita soggetta a IVA";
   }
-  if (item.prezzoIva === "esclusa") return "💶 Prezzo oltre IVA " + String(item.aliquotaIva || "").replace(".", ",") + "%";
-  if (item.prezzoIva === "inclusa") return "💶 IVA " + String(item.aliquotaIva || "").replace(".", ",") + "% inclusa";
-  return "👤 Privato — senza IVA";
+  if (item.prezzoIva === "esclusa" || item.prezzoIva === "inclusa" || item.regimeFiscale === "azienda") return "🏢 Venditore azienda";
+  return "👤 Venditore privato";
+}
+function RiepilogoCosti(p) {
+  const riga = (k, v, extra) => /*#__PURE__*/React.createElement("div", {
+    className: "br",
+    style: extra && extra.box
+  }, /*#__PURE__*/React.createElement("span", {
+    className: "bk",
+    style: extra && extra.k
+  }, k), /*#__PURE__*/React.createElement("span", {
+    className: "bv",
+    style: Object.assign({ color: "var(--amber)", fontSize: ".9rem" }, extra && extra.v)
+  }, v));
+  const al = String(p.aliquota || "").replace(".", ",");
+  const forte = { k: { fontWeight: 700 }, v: { fontWeight: 700 } };
+  return /*#__PURE__*/React.createElement("div", {
+    style: { margin: ".3rem 0", padding: ".4rem 0", borderTop: "1px dashed rgba(200,133,42,.3)", borderBottom: "1px dashed rgba(200,133,42,.3)" }
+  }, /*#__PURE__*/React.createElement("div", {
+    style: { fontSize: ".68rem", letterSpacing: ".08em", textTransform: "uppercase", color: "var(--muted)", marginBottom: ".2rem" }
+  }, "Totale da pagare sulla migliore offerta"),
+  riga("Importo bene" + (p.inclusa ? " (IVA " + al + "% inclusa)" : ""), p.eur2(p.bene)),
+  p.ivaBene > 0 && riga("IVA " + al + "% sul bene", p.eur2(p.ivaBene)),
+  p.ivaBene > 0 && riga("Totale bene con IVA", p.eur2(p.totaleBene), forte),
+  riga("Diritti d'asta " + p.royalty + "%" + (p.fascia ? " — " + p.fascia : ""), p.eur2(p.diritti)),
+  riga("IVA 22% sui diritti d'asta", p.eur2(p.ivaDiritti)),
+  riga("Totale diritti d'asta con IVA", p.eur2(p.totaleDiritti), forte),
+  riga("Totale bene con oneri", p.eur2(p.totale), { k: { fontWeight: 700 }, v: { color: "var(--green)", fontWeight: 700, fontSize: "1.05rem" } }));
 }
 function SceltaIvaPrezzo({
   f,
