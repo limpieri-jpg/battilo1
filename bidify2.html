@@ -2310,19 +2310,38 @@ function DetailModal({
     return () => { vivo = false; canali.forEach(c => getSB().removeChannel(c)); clearInterval(ripasso); };
   }, [item.id, liveDB, ricaricaOfferte]);
 
+  // La cauzione la conferma l'amministrazione da un'altra finestra:
+  // la scheda aperta la deve vedere cambiare senza ricaricare.
+  const leggiCauzione = React.useCallback(async () => {
+    if (!liveDB) return;
+    if (!user?.id) { setCauzioneOk(false); setCauzioneStato(null); return; }
+    const { data, error } = await getSB().from("deposits").select("status")
+      .eq("auction_id", item.id).eq("user_id", user.id)
+      .order("created_at", { ascending: false }).limit(1);
+    if (error) return;
+    const s = data && data[0] ? data[0].status : null;
+    setCauzioneStato(s);
+    setCauzioneOk(s === "versata");
+  }, [item.id, user?.id, liveDB]);
   useEffect(() => {
     if (!liveDB) return;
     ricaricaOfferte();
-    if (!user?.id) { setCauzioneOk(false); setCauzioneStato(null); return; }
-    getSB().from("deposits").select("status")
-      .eq("auction_id", item.id).eq("user_id", user.id)
-      .order("created_at", { ascending: false }).limit(1)
-      .then(({ data }) => {
-        const s = data && data[0] ? data[0].status : null;
-        setCauzioneStato(s);
-        setCauzioneOk(s === "versata");
-      });
-  }, [item.id, user?.id, liveDB, ricaricaOfferte]);
+    leggiCauzione();
+  }, [liveDB, ricaricaOfferte, leggiCauzione]);
+  useEffect(() => {
+    if (!liveDB || !user?.id) return;
+    let vivo = true, canale = null;
+    getSB().auth.getSession().then(() => {
+      if (!vivo) return;
+      canale = getSB().channel("scheda-cauzione-" + item.id + "-" + user.id)
+        .on("postgres_changes", { event: "*", schema: "public", table: "deposits",
+                                  filter: "auction_id=eq." + item.id }, () => leggiCauzione())
+        .subscribe();
+    });
+    // rete di sicurezza: finche non e versata si ricontrolla spesso
+    const ripasso = setInterval(leggiCauzione, cauzioneOk ? 30000 : 4000);
+    return () => { vivo = false; clearInterval(ripasso); if (canale) getSB().removeChannel(canale); };
+  }, [item.id, user?.id, liveDB, leggiCauzione, cauzioneOk]);
 
   const bids = liveDB && offerte
     ? offerte.map(o => ({
