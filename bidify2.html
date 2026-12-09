@@ -12321,6 +12321,7 @@ function SaldiTab() {
   const [err, setErr] = React.useState("");
   const [filtro, setFiltro] = React.useState("aperti");
   const [occupato, setOccupato] = React.useState(null);
+  const [ivaLotti, setIvaLotti] = React.useState({});
   const ricarica = React.useCallback(() => {
     if (!window.supabase) {
       setCaric(false);
@@ -12338,6 +12339,16 @@ function SaldiTab() {
         return;
       }
       setRighe(data || []);
+      const ids = (data || []).map(r => r.auction_id);
+      if (ids.length) getSB().from("auctions").select("id, prezzo_iva, saldo_iva_prezzo").in("id", ids).then(({
+        data: a
+      }) => {
+        const m = {};
+        (a || []).forEach(x => {
+          m[x.id] = x;
+        });
+        setIvaLotti(m);
+      });
     });
   }, []);
   React.useEffect(() => {
@@ -12457,6 +12468,44 @@ function SaldiTab() {
     setOccupato(null);
     if (error) {
       alert("Non registrato: " + error.message);
+      return;
+    }
+    ricarica();
+  };
+
+  // Immobili con IVA o tassazione da verificare: l'IVA sul prezzo la definisce il professionista.
+  const ivaPrezzo = async r => {
+    const d = await chiediDialogo({
+      titolo: "IVA sul prezzo",
+      testo: "Lotto: " + r.lotto + "\nPrezzo di aggiudicazione: € " + euro(r.prezzo) + "\n\nScrivi l'importo dell'IVA sul prezzo definito dal professionista (0 se non è dovuta). " + "Il totale si aggiorna e parte la mail all'acquirente con il nuovo conteggio; se l'IVA è dovuta, avvisiamo anche il venditore.",
+      campi: [{
+        nome: "iva",
+        etichetta: "IVA sul prezzo (€)",
+        obbligatorio: true
+      }, {
+        nome: "nota",
+        etichetta: "Nota per l'acquirente (es. aliquota applicata)",
+        multilinea: true
+      }],
+      confermaTesto: "Aggiorna e avvisa"
+    });
+    if (!d) return;
+    const n = parseFloat(String(d.iva).replace(/\./g, "").replace(",", "."));
+    if (isNaN(n) || n < 0) {
+      alert("Importo non valido.");
+      return;
+    }
+    setOccupato(r.auction_id);
+    const {
+      error
+    } = await getSB().rpc("imposta_iva_prezzo", {
+      p_auction: r.auction_id,
+      p_iva: n,
+      p_nota: d.nota || null
+    });
+    setOccupato(null);
+    if (error) {
+      alert("Non aggiornato: " + error.message);
       return;
     }
     ricarica();
@@ -12672,7 +12721,15 @@ function SaldiTab() {
       style: {
         color: "var(--muted)"
       }
-    }, "Commissione € ", euro(r.commissione), " + IVA € ", euro(r.iva)), /*#__PURE__*/React.createElement("div", null, "Totale dovuto: ", /*#__PURE__*/React.createElement("strong", null, "€ ", euro(r.dovuto))), /*#__PURE__*/React.createElement("div", {
+    }, "Commissione € ", euro(r.commissione), " + IVA € ", euro(r.iva)), ivaLotti[r.auction_id] && Number(ivaLotti[r.auction_id].saldo_iva_prezzo) > 0 && /*#__PURE__*/React.createElement("div", {
+      style: {
+        color: "var(--muted)"
+      }
+    }, "IVA sul prezzo € ", euro(ivaLotti[r.auction_id].saldo_iva_prezzo)), ivaLotti[r.auction_id] && ["iva_immobile", "da_verificare"].includes(ivaLotti[r.auction_id].prezzo_iva) && ivaLotti[r.auction_id].saldo_iva_prezzo == null && /*#__PURE__*/React.createElement("div", {
+      style: {
+        color: "#C8852A"
+      }
+    }, "⚠️ IVA sul prezzo da definire (", ivaLotti[r.auction_id].prezzo_iva === "iva_immobile" ? "vendita soggetta a IVA" : "tassazione da verificare", ")"), /*#__PURE__*/React.createElement("div", null, "Totale dovuto: ", /*#__PURE__*/React.createElement("strong", null, "€ ", euro(r.dovuto))), /*#__PURE__*/React.createElement("div", {
       style: {
         color: "var(--muted)"
       }
@@ -12698,7 +12755,7 @@ function SaldiTab() {
         gap: ".4rem",
         flexWrap: "wrap"
       }
-    }, (r.stato === "atteso" || r.stato === "scaduto") && bottone("Saldo incassato", () => incassa(r), "#2f8a60", !inCorso), (r.stato === "atteso" || r.stato === "scaduto") && r.giorni > 0 && bottone("Dichiara decadenza", () => decadenza(r), "#C0392B", !inCorso), r.stato === "saldato" && !r.girato && r.girabile && bottone("Girato al venditore", () => gira(r), "#C8852A", !inCorso), r.stato === "saldato" && !r.girato && !r.immobile && ["da_consegnare", "spedito", "contestato"].includes(r.consegna) && bottone("Chiudi la pratica", () => chiudiPratica(r), r.consegna === "contestato" ? "#C0392B" : "var(--muted)", !inCorso), r.consegna === "chiuso" && r.esito === "rimborsa_acquirente" && bottone("Commissione", () => decidiCommissione(r).then(ricarica), "var(--muted)", !inCorso), r.stato === "saldato" && r.girato && /*#__PURE__*/React.createElement("span", {
+    }, (r.stato === "atteso" || r.stato === "scaduto") && bottone("Saldo incassato", () => incassa(r), "#2f8a60", !inCorso), (r.stato === "atteso" || r.stato === "scaduto") && ivaLotti[r.auction_id] && ["iva_immobile", "da_verificare"].includes(ivaLotti[r.auction_id].prezzo_iva) && bottone("IVA sul prezzo", () => ivaPrezzo(r), "#C8852A", !inCorso), (r.stato === "atteso" || r.stato === "scaduto") && r.giorni > 0 && bottone("Dichiara decadenza", () => decadenza(r), "#C0392B", !inCorso), r.stato === "saldato" && !r.girato && r.girabile && bottone("Girato al venditore", () => gira(r), "#C8852A", !inCorso), r.stato === "saldato" && !r.girato && !r.immobile && ["da_consegnare", "spedito", "contestato"].includes(r.consegna) && bottone("Chiudi la pratica", () => chiudiPratica(r), r.consegna === "contestato" ? "#C0392B" : "var(--muted)", !inCorso), r.consegna === "chiuso" && r.esito === "rimborsa_acquirente" && bottone("Commissione", () => decidiCommissione(r).then(ricarica), "var(--muted)", !inCorso), r.stato === "saldato" && r.girato && /*#__PURE__*/React.createElement("span", {
       style: {
         fontSize: ".74rem",
         color: "#2f8a60"
