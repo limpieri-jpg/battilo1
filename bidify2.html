@@ -8058,9 +8058,12 @@ function SchedaGara({
       nota: a.abilitato_nota,
       presente: a.stato_iscrizione === "presente"
     })));
+    // Al banco i nomi sono in chiaro; la proiezione pubblica resta anonima
+    const nomeDi = {};
+    if (isOperatore) (abil || []).forEach(a => { if (a.codice) nomeDi[a.codice] = a.nome; });
     const lista = (off || []).map(o => ({
       id: o.offerente,
-      label: o.offerente,
+      label: nomeDi[o.offerente] && nomeDi[o.offerente] !== o.offerente ? nomeDi[o.offerente] + " (" + o.offerente + ")" : o.offerente,
       importo: Number(o.importo),
       ora: new Date(o.quando).toLocaleTimeString("it"),
       tipo: o.tipo
@@ -8811,7 +8814,7 @@ function SchedaGara({
       textTransform: "uppercase",
       color: "rgba(253,250,246,.35)"
     }
-  }, "Storico offerte — ID anonimizzati"), offerte.map((o, i) => /*#__PURE__*/React.createElement("div", {
+  }, isOperatore ? "Storico offerte" : "Storico offerte — ID anonimizzati"), offerte.map((o, i) => /*#__PURE__*/React.createElement("div", {
     key: i,
     style: {
       display: "flex",
