@@ -12563,7 +12563,7 @@ function etichettaIva(item) {
   if (item && item.prezzoIva === "da_verificare") return " · tassazione da verificare";
   if (item && item.prezzoIva === "iva_immobile") return " · soggetta a IVA";
   if (item && item.cat === "Immobili") return item.impostaImmobile === "iva" ? " · oltre IVA" : " · imposta di registro";
-  return " · esente IVA";
+  return " · fuori campo IVA";
 }
 function testoBadgeIva(item) {
   if (item.prezzoIva === "da_verificare" || item.impostaImmobile === "da_verificare") return "⚠️ Tassazione da verificare";
