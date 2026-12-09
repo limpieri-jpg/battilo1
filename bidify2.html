@@ -2331,7 +2331,8 @@ function DetailModal({
   const riservaRaggiunta = riserva.ok;
   const basePrice = item.basePrice || Math.round(bestBid * 0.6);
   const cauzione = Math.round(basePrice * 10 / 100);
-  const totalDaPagare = Math.round(bestBid * (1 + royalty / 100));
+  const ivaPrezzo = item.prezzoIva === "esclusa" ? Math.round(bestBid * (Number(item.aliquotaIva) || 0) / 100) : 0;
+  const totalDaPagare = Math.round(bestBid * (1 + royalty / 100)) + ivaPrezzo;
   const auctionType = item.auctionType || "sincrona";
   const messaggioErrore = e => {
     const t = (e && (e.message || e.error_description)) || String(e);
@@ -2536,7 +2537,7 @@ function DetailModal({
       letterSpacing: ".05em",
       textTransform: "uppercase"
     }
-  }, item.impostaImmobile === "iva" ? "🏢 Vendita soggetta a IVA" : "📋 Imposta di registro") : /*#__PURE__*/React.createElement("span", {
+  }, testoBadgeIva(item)) : /*#__PURE__*/React.createElement("span", {
     style: {
       fontSize: ".68rem",
       padding: ".15rem .55rem",
@@ -2547,7 +2548,7 @@ function DetailModal({
       letterSpacing: ".05em",
       textTransform: "uppercase"
     }
-  }, item.ivaEsposta ? "💶 IVA esposta" : "👤 Privato — senza IVA")), /*#__PURE__*/React.createElement("p", {
+  }, testoBadgeIva(item))), /*#__PURE__*/React.createElement("p", {
     className: "mdesc",
     style: {
       marginTop: "1rem"
@@ -2582,7 +2583,7 @@ function DetailModal({
     className: "br"
   }, /*#__PURE__*/React.createElement("span", {
     className: "bk"
-  }, "Prezzo base d'asta"), /*#__PURE__*/React.createElement("span", {
+  }, "Prezzo base d'asta", etichettaIva(item)), /*#__PURE__*/React.createElement("span", {
     className: "bv",
     style: {
       color: "var(--muted)",
@@ -2601,13 +2602,20 @@ function DetailModal({
     style: {
       fontWeight: 600
     }
-  }, "🏆 Migliore offerta"), /*#__PURE__*/React.createElement("span", {
+  }, "🏆 Migliore offerta", etichettaIva(item)), /*#__PURE__*/React.createElement("span", {
     className: "bv",
     style: {
       color: "var(--amber)",
       fontSize: "1.3rem"
     }
-  }, "€ ", bestBid.toLocaleString("it"))), /*#__PURE__*/React.createElement("div", {
+  }, "€ ", bestBid.toLocaleString("it"))), ivaPrezzo > 0 && /*#__PURE__*/React.createElement("div", {
+    className: "br"
+  }, /*#__PURE__*/React.createElement("span", {
+    className: "bk"
+  }, "IVA sul prezzo (", String(item.aliquotaIva).replace(".", ","), "%)"), /*#__PURE__*/React.createElement("span", {
+    className: "bv",
+    style: { color: "var(--amber)" }
+  }, "+ € ", ivaPrezzo.toLocaleString("it"))), /*#__PURE__*/React.createElement("div", {
     className: "br"
   }, /*#__PURE__*/React.createElement("span", {
     className: "bk"
@@ -2801,7 +2809,7 @@ function DetailModal({
       fontSize: ".74rem",
       color: "var(--muted)"
     }
-  }, "Da versare per partecipare. Restituita integralmente se non risulti aggiudicatario.", item.cat === "Immobili" && " Per gli immobili la cauzione viene trattenuta come caparra in caso di aggiudicazione."), /*#__PURE__*/React.createElement("div", {
+  }, "Da versare per partecipare. Se non risulti aggiudicatario ti viene restituita entro 48 ore lavorative, al netto di 5 € di spese bancarie.", item.cat === "Immobili" && " Per gli immobili la cauzione viene trattenuta come caparra in caso di aggiudicazione."), /*#__PURE__*/React.createElement("div", {
     style: {
       marginTop: ".55rem"
     }
@@ -3860,6 +3868,8 @@ function SellModal({
     ibanVend: "",
     intestatario: "",
     ivaEsposta: false,
+    prezzoIva: "esclusa",
+    aliquotaIva: "22",
     regimeFiscale: "privato",
     impostaImmobile: "registro",
     saldoGiorni: "",
@@ -3955,7 +3965,8 @@ function SellModal({
         data_inizio: f.start ? new Date(f.start).toISOString() : null,
         data_fine: f.auctionType === "asincrona" && f.end ? new Date(f.end).toISOString() : null,
         regime_fiscale: f.regimeFiscale,
-        iva_esposta: !!f.ivaEsposta,
+        prezzo_iva: f.cat === "Immobili" && f.impostaImmobile === "da_verificare" ? "da_verificare" : (f.cat === "Immobili" ? f.impostaImmobile === "iva" : f.regimeFiscale === "azienda") ? f.prezzoIva : "non_soggetto",
+        aliquota_iva: (f.cat === "Immobili" ? f.impostaImmobile === "iva" : f.regimeFiscale === "azienda") && ["inclusa", "esclusa"].includes(f.prezzoIva) ? parseFloat(f.aliquotaIva) : null,
         imposta_immobile: f.cat === "Immobili" ? f.impostaImmobile : null,
         saldo_giorni: f.cat === "Immobili" && f.saldoGiorni ? parseInt(f.saldoGiorni, 10) : null,
         classe_energetica: f.cat === "Immobili" ? f.classeEnergetica || null : null,
@@ -4141,31 +4152,11 @@ function SellModal({
     value: "privato"
   }, "👤 Privato — vendita senza IVA"), /*#__PURE__*/React.createElement("option", {
     value: "azienda"
-  }, "🏢 Azienda / professionista con P.IVA"))), f.regimeFiscale === "azienda" && f.cat !== "Immobili" && /*#__PURE__*/React.createElement("div", {
-    className: "fg",
-    style: {
-      display: "flex",
-      alignItems: "center",
-      gap: ".8rem",
-      paddingTop: "1.4rem"
-    }
-  }, /*#__PURE__*/React.createElement("label", {
-    style: {
-      display: "flex",
-      alignItems: "center",
-      gap: ".5rem",
-      cursor: "pointer",
-      fontSize: ".82rem",
-      color: "var(--char)"
-    }
-  }, /*#__PURE__*/React.createElement("input", {
-    type: "checkbox",
-    checked: f.ivaEsposta,
-    onChange: e => upd("ivaEsposta", e.target.checked),
-    style: {
-      accentColor: "var(--amber)"
-    }
-  }), /*#__PURE__*/React.createElement("span", null, "💶 Prezzo con ", /*#__PURE__*/React.createElement("strong", null, "IVA esposta"), " (il prezzo base include IVA al 22%)")))), f.cat === "Immobili" && /*#__PURE__*/React.createElement("div", {
+  }, "🏢 Azienda / professionista con P.IVA"))), f.regimeFiscale === "azienda" && f.cat !== "Immobili" && /*#__PURE__*/React.createElement(SceltaIvaPrezzo, {
+    f: f,
+    upd: upd,
+    aliquote: [22, 10, 4]
+  })), f.cat === "Immobili" && /*#__PURE__*/React.createElement("div", {
     className: "fg"
   }, /*#__PURE__*/React.createElement("label", {
     className: "fl"
@@ -4177,7 +4168,9 @@ function SellModal({
     value: "registro"
   }, "📋 Imposta di registro (privato o esenzione IVA)"), /*#__PURE__*/React.createElement("option", {
     value: "iva"
-  }, "🏢 Vendita soggetta a IVA (impresa costruttrice / ristrutturatrice)")), /*#__PURE__*/React.createElement("span", {
+  }, "🏢 Vendita soggetta a IVA (impresa costruttrice / ristrutturatrice)"), /*#__PURE__*/React.createElement("option", {
+    value: "da_verificare"
+  }, "⚠️ Non lo so: da verificare con un professionista")), /*#__PURE__*/React.createElement("span", {
     style: {
       fontSize: ".7rem",
       color: "var(--muted)",
@@ -4185,7 +4178,11 @@ function SellModal({
       display: "block",
       lineHeight: 1.6
     }
-  }, f.impostaImmobile === "registro" ? "Imposta di registro: 2% prima casa / 9% seconda casa (min. € 1.000) + imposte ipotecaria e catastale fisse." : "IVA al 4% (prima casa agevolata) o 10% / 22% per altre tipologie — secondo normativa DPR 633/72."))), f.cat === "Immobili" && /*#__PURE__*/React.createElement("div", {
+  }, f.impostaImmobile === "da_verificare" ? "Sulla scheda comparirà «tassazione da verificare»: registro o IVA è spesso una questione tecnica, si chiarisce con un professionista prima del saldo." : f.impostaImmobile === "registro" ? "Imposta di registro: 2% prima casa / 9% seconda casa (min. € 1.000) + imposte ipotecaria e catastale fisse, a carico dell'acquirente e versate al notaio. Il prezzo non ha IVA." : "IVA al 4% (prima casa agevolata) o 10% / 22% per altre tipologie — secondo normativa DPR 633/72."))), f.cat === "Immobili" && f.impostaImmobile === "iva" && /*#__PURE__*/React.createElement(SceltaIvaPrezzo, {
+    f: f,
+    upd: upd,
+    aliquote: [4, 10, 22]
+  }), f.cat === "Immobili" && /*#__PURE__*/React.createElement("div", {
     className: "fg"
   }, /*#__PURE__*/React.createElement("label", {
     className: "fl"
@@ -10068,7 +10065,8 @@ const PAGINE_SITO = {
     "h": "2. Scegli il lotto e leggi le condizioni",
     "p": [
      "Sulla scheda di ogni lotto trovi prezzo base, rilancio minimo, cauzione richiesta, tipo di asta e data di apertura. Per le aste miste trovi anche sede e orario della sala.",
-     "La cauzione è normalmente il 10% del prezzo base, salvo diversa indicazione sul lotto."
+     "La cauzione è normalmente il 10% del prezzo base, salvo diversa indicazione sul lotto.",
+     "Sulla scheda trovi anche come va letto il prezzo. Chi vende da privato vende senza IVA. Un'azienda può indicare il prezzo IVA inclusa oppure oltre IVA: in questo caso le offerte sono al netto dell'IVA, e al saldo si aggiunge l'IVA sul prezzo con l'aliquota indicata. Per gli immobili la scheda dice se la vendita è soggetta a imposta di registro, che paghi al notaio, o a IVA. Se trovi scritto «tassazione da verificare», il venditore non ha ancora potuto indicarlo: le eventuali imposte ti vengono comunicate prima della scadenza del saldo."
     ]
    },
    {
@@ -10228,6 +10226,13 @@ const PAGINE_SITO = {
     "p": [
      "Compili la scheda con titolo, descrizione, stato di conservazione, fotografie e prezzo base. Scegli il tipo di asta e indichi rilancio minimo e cauzione richiesta. Se vuoi, imposti il prezzo di riserva.",
      "Il lotto resta in bozza finché non viene approvato. L'approvazione la facciamo noi, verificando la coerenza della scheda: che le fotografie corrispondano, che la descrizione sia veritiera, che le condizioni economiche siano sensate. È un controllo nell'interesse di tutti, venditore compreso: una scheda confusa genera contestazioni dopo l'aggiudicazione."
+    ]
+   },
+   {
+    "h": "Se vendi come azienda",
+    "p": [
+     "Indichi se il prezzo è IVA inclusa o oltre IVA, e l'aliquota. Se è oltre IVA, all'aggiudicatario chiediamo anche l'IVA sul prezzo e te la giriamo insieme al prezzo. In entrambi i casi la fattura all'aggiudicatario la emetti tu.",
+     "Per un immobile indichi se la vendita è soggetta a imposta di registro o a IVA. Con l'imposta di registro il prezzo non ha IVA e le imposte le paga l'acquirente al notaio. Se non lo sai con certezza, e per gli immobili capita spesso, scegli «da verificare»: sulla scheda comparirà «tassazione da verificare» e il punto si chiarisce con un professionista prima del saldo."
     ]
    },
    {
@@ -12245,6 +12250,70 @@ function AutobidBox({
       color: msg.ok ? "var(--green)" : "#C0392B"
     }
   }, msg.t));
+}
+
+// IVA sul prezzo: IVA inclusa, oltre IVA, o nessuna IVA (privati e immobili a registro).
+function etichettaIva(item) {
+  const a = item && item.aliquotaIva ? String(item.aliquotaIva).replace(".", ",") + "%" : "";
+  if (item && item.prezzoIva === "esclusa") return " · oltre IVA " + a;
+  if (item && item.prezzoIva === "inclusa") return " · IVA " + a + " inclusa";
+  if (item && item.prezzoIva === "da_verificare") return " · tassazione da verificare";
+  return "";
+}
+function testoBadgeIva(item) {
+  if (item.prezzoIva === "da_verificare" || item.impostaImmobile === "da_verificare") return "⚠️ Tassazione da verificare";
+  if (item.cat === "Immobili") {
+    if (item.impostaImmobile !== "iva") return "📋 Imposta di registro";
+    return "🏢 Vendita con IVA" + etichettaIva(item).replace(" · ", " — ");
+  }
+  if (item.prezzoIva === "esclusa") return "💶 Prezzo oltre IVA " + String(item.aliquotaIva || "").replace(".", ",") + "%";
+  if (item.prezzoIva === "inclusa") return "💶 IVA " + String(item.aliquotaIva || "").replace(".", ",") + "% inclusa";
+  return "👤 Privato — senza IVA";
+}
+function SceltaIvaPrezzo({
+  f,
+  upd,
+  aliquote
+}) {
+  return /*#__PURE__*/React.createElement("div", {
+    className: "frow",
+    style: {
+      marginTop: ".2rem"
+    }
+  }, /*#__PURE__*/React.createElement("div", {
+    className: "fg"
+  }, /*#__PURE__*/React.createElement("label", {
+    className: "fl"
+  }, "Il prezzo che indichi è…"), /*#__PURE__*/React.createElement("select", {
+    className: "fi",
+    value: f.prezzoIva,
+    onChange: e => upd("prezzoIva", e.target.value)
+  }, /*#__PURE__*/React.createElement("option", {
+    value: "esclusa"
+  }, "Oltre IVA (l'IVA si aggiunge al prezzo)"), /*#__PURE__*/React.createElement("option", {
+    value: "inclusa"
+  }, "IVA inclusa"), /*#__PURE__*/React.createElement("option", {
+    value: "da_verificare"
+  }, "Non lo so: da verificare")), /*#__PURE__*/React.createElement("span", {
+    style: {
+      fontSize: ".7rem",
+      color: "var(--muted)",
+      marginTop: ".3rem",
+      display: "block",
+      lineHeight: 1.6
+    }
+  }, f.prezzoIva === "da_verificare" ? "Sulla scheda comparirà «tassazione da verificare»: il punto si chiarisce con un professionista prima del saldo, e le eventuali imposte vengono comunicate all'aggiudicatario." : f.prezzoIva === "esclusa" ? "Le offerte sono al netto dell'IVA: all'aggiudicatario chiediamo anche l'IVA sul prezzo e te la giriamo insieme al prezzo. La fattura la emetti tu." : "Le offerte comprendono già l'IVA: la fattura all'aggiudicatario la emetti tu, scorporando l'IVA dal prezzo.")), f.prezzoIva !== "da_verificare" && /*#__PURE__*/React.createElement("div", {
+    className: "fg"
+  }, /*#__PURE__*/React.createElement("label", {
+    className: "fl"
+  }, "Aliquota IVA"), /*#__PURE__*/React.createElement("select", {
+    className: "fi",
+    value: String(f.aliquotaIva),
+    onChange: e => upd("aliquotaIva", e.target.value)
+  }, aliquote.map(a => /*#__PURE__*/React.createElement("option", {
+    key: a,
+    value: String(a)
+  }, a, "%")))));
 }
 
 // Il pezzo che mancava per chiudere un'asta vera: chi deve pagare, entro
@@ -15920,6 +15989,9 @@ function App() {
           mistaOra: a.mista_ora,
           lot: a.is_lotto,
           classeEnergetica: a.classe_energetica,
+          prezzoIva: a.prezzo_iva || "non_soggetto",
+          aliquotaIva: a.aliquota_iva,
+          ivaEsposta: !!a.iva_esposta,
           impostaImmobile: a.imposta_immobile || "registro",
           ts: "green",
           left: "—"
