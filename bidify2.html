@@ -2836,7 +2836,11 @@ function DetailModal({
     style: { marginTop: ".6rem", padding: ".6rem .75rem", background: "rgba(200,133,42,.08)", border: "1px solid rgba(200,133,42,.3)", borderRadius: "2px", fontSize: ".76rem", lineHeight: 1.4, color: "var(--amber)" }
   }, msg), liveDB && user?.id && !cauzioneOk && cauzioneStato === "attesa" && /*#__PURE__*/React.createElement("div", {
     style: { marginTop: ".5rem", fontSize: ".72rem", color: "var(--muted)" }
-  }, "⏳ Cauzione registrata, in attesa di verifica."), item.buyNow && nOfferenti < 2 && statoAsta !== "aggiudicata" && /*#__PURE__*/React.createElement("div", {
+  }, "⏳ Cauzione registrata, in attesa di verifica."), liveDB && user?.id && cauzioneOk && /*#__PURE__*/React.createElement(AutobidBox, {
+    item: item,
+    user: user,
+    migliore: bestBid
+  }), item.buyNow && nOfferenti < 2 && statoAsta !== "aggiudicata" && /*#__PURE__*/React.createElement("div", {
     style: {
       marginTop: ".8rem",
       background: "rgba(45,106,79,.06)",
@@ -8625,7 +8629,7 @@ function SchedaGara({
       fontSize: ".65rem",
       color: "rgba(253,250,246,.25)"
     }
-  }, o.tipo === "presenza" ? "🏛 Sala" : "🌐 Remoto")), /*#__PURE__*/React.createElement("div", {
+  }, o.tipo === "presenza" ? "🏛 Sala" : o.tipo === "automatica" ? "🤖 Automatica" : "🌐 Remoto")), /*#__PURE__*/React.createElement("div", {
     style: {
       display: "flex",
       alignItems: "center",
@@ -10129,10 +10133,18 @@ const PAGINE_SITO = {
   "titolo": "Autobid",
   "blocchi": [
    {
-    "h": "In arrivo",
+    "h": "A cosa serve",
     "p": [
-     "L'offerta automatica è in preparazione: indicherai la cifra massima che sei disposto a spendere e il sistema rilancerà per te, del minimo necessario, fino a quel limite.",
-     "Finché non è disponibile, le offerte si fanno dalla scheda del lotto durante la gara. Quando sarà attiva lo troverai scritto qui."
+     "L'offerta automatica è una comodità per chi si è dato un obiettivo, o sa che il giorno della gara non potrà seguirla. Indichi il massimo che sei disposto a spendere e il sistema rilancia per te, del minimo necessario, fino a quel limite e non oltre.",
+     "La trovi sulla scheda del lotto, sotto il campo delle offerte, quando la tua cauzione è confermata. Puoi alzare il limite o ritirarlo quando vuoi: le offerte già fatte restano valide."
+    ]
+   },
+   {
+    "h": "Come funziona",
+    "p": [
+     "Un'offerta automatica è un'offerta come le altre: passa dagli stessi controlli, avvisa chi viene superato e, negli ultimi minuti, fa ripartire il cronometro esattamente come un rilancio manuale. Non dà alcun vantaggio sulla gara.",
+     "Se due partecipanti hanno impostato un limite, il prezzo sale solo fin dove serve a superare il limite più basso. A parità di limite resta in testa chi l'ha impostato per primo.",
+     "Quando qualcuno supera il tuo limite, l'automatismo si ferma e ti mandiamo una mail: puoi alzarlo o rilanciare a mano."
     ]
    }
   ]
@@ -12098,6 +12110,141 @@ function ImmobiliTab() {
       borderBottom: "1px solid var(--border)"
     }
   }, /*#__PURE__*/React.createElement("strong", null, r.lotto), " — ", r.utente, " ", r.codice, " · ", r.email, " · patto del ", quando(r.quando), " · documenti aperti: ", r.documenti_visti)));
+}
+
+// Offerta automatica: un tetto, e il sistema rilancia del minimo necessario.
+function AutobidBox({
+  item,
+  user,
+  migliore
+}) {
+  const [mio, setMio] = React.useState(null);
+  const [aperto, setAperto] = React.useState(false);
+  const [val, setVal] = React.useState("");
+  const [msg, setMsg] = React.useState({
+    t: "",
+    ok: true
+  });
+  const [busy, setBusy] = React.useState(false);
+  const uid = user && user.id;
+  const carica = React.useCallback(async () => {
+    if (!window.supabase || !uid) return;
+    const r = await getSB().rpc("mio_autobid", {
+      p_auction: item.id
+    });
+    setMio(r.data && r.data[0] || null);
+  }, [uid, item.id]);
+  React.useEffect(() => {
+    carica();
+  }, [carica, migliore]);
+  const salva = async () => {
+    const n = parseFloat(String(val).replace(",", "."));
+    if (!n) {
+      setMsg({
+        t: "Scrivi il limite massimo.",
+        ok: false
+      });
+      return;
+    }
+    setBusy(true);
+    const r = await getSB().rpc("imposta_autobid", {
+      p_auction: item.id,
+      p_massimo: n
+    });
+    setBusy(false);
+    if (r.error) {
+      setMsg({
+        t: r.error.message,
+        ok: false
+      });
+      return;
+    }
+    setVal("");
+    setAperto(false);
+    setMsg({
+      t: "Offerta automatica attiva fino a € " + n.toLocaleString("it-IT") + ".",
+      ok: true
+    });
+    carica();
+  };
+  const ritira = async () => {
+    setBusy(true);
+    const r = await getSB().rpc("ritira_autobid", {
+      p_auction: item.id
+    });
+    setBusy(false);
+    if (r.error) {
+      setMsg({
+        t: r.error.message,
+        ok: false
+      });
+      return;
+    }
+    setMsg({
+      t: "Offerta automatica ritirata. Le offerte già fatte restano valide.",
+      ok: true
+    });
+    carica();
+  };
+  const attivo = mio && mio.stato === "attivo";
+  return /*#__PURE__*/React.createElement("div", {
+    style: {
+      marginTop: ".6rem",
+      fontSize: ".76rem",
+      lineHeight: 1.55
+    }
+  }, attivo ? /*#__PURE__*/React.createElement("div", null, "🤖 Offerta automatica attiva fino a ", /*#__PURE__*/React.createElement("strong", null, "€ ", Number(mio.massimo).toLocaleString("it-IT")), ".", " ", /*#__PURE__*/React.createElement("span", {
+    onClick: () => setAperto(!aperto),
+    style: {
+      color: "var(--amber)",
+      cursor: "pointer"
+    }
+  }, "Cambia"), " · ", /*#__PURE__*/React.createElement("span", {
+    onClick: ritira,
+    style: {
+      color: "#C0392B",
+      cursor: "pointer"
+    }
+  }, "Ritira")) : /*#__PURE__*/React.createElement("span", {
+    onClick: () => setAperto(!aperto),
+    style: {
+      color: "var(--amber)",
+      cursor: "pointer"
+    }
+  }, "🤖 ", mio && mio.stato === "superato" ? "Il tuo limite è stato superato: impostane uno nuovo" : "Offerta automatica"), aperto && /*#__PURE__*/React.createElement("div", {
+    style: {
+      marginTop: ".45rem"
+    }
+  }, /*#__PURE__*/React.createElement("div", {
+    style: {
+      color: "var(--muted)",
+      marginBottom: ".4rem"
+    }
+  }, "Indica il massimo che sei disposto a offrire. Ogni volta che qualcuno ti supera, rilanciamo per te del minimo necessario, fino a quel limite e non oltre. Le offerte automatiche valgono come le altre, anche per il prolungamento del tempo. A parità di limite resta in testa chi l'ha impostato per primo."), /*#__PURE__*/React.createElement("div", {
+    style: {
+      display: "flex",
+      gap: ".4rem"
+    }
+  }, /*#__PURE__*/React.createElement("input", {
+    className: "bin",
+    type: "number",
+    value: val,
+    onChange: e => setVal(e.target.value),
+    placeholder: "Limite massimo €"
+  }), /*#__PURE__*/React.createElement("button", {
+    className: "bsub",
+    disabled: busy,
+    onClick: salva,
+    style: {
+      background: "var(--amber)",
+      opacity: busy ? .5 : 1
+    }
+  }, busy ? "…" : "Attiva"))), msg.t && /*#__PURE__*/React.createElement("div", {
+    style: {
+      marginTop: ".35rem",
+      color: msg.ok ? "var(--green)" : "#C0392B"
+    }
+  }, msg.t));
 }
 
 // Il pezzo che mancava per chiudere un'asta vera: chi deve pagare, entro
