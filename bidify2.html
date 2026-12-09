@@ -979,7 +979,7 @@ function StatoSincrona({
   }, "Gara conclusa");
   if (stato.status === "pausa") return /*#__PURE__*/React.createElement("span", {
     style: corsivo
-  }, "Gara sospesa dall'operatore");
+  }, "Gara sospesa dal banditore");
   if (stato.status !== "in_corso" || !stato.scade_at) {
     return /*#__PURE__*/React.createElement("span", {
       style: corsivo
@@ -1793,7 +1793,7 @@ function LottiSeguiti({
     style: {
       margin: "0 0 .5rem"
     }
-  }, "Se partecipi ", /*#__PURE__*/React.createElement("strong", null, "di persona al banco"), " non ti mandiamo avvisi: sei già davanti all'operatore."), /*#__PURE__*/React.createElement("p", {
+  }, "Se partecipi ", /*#__PURE__*/React.createElement("strong", null, "di persona al banco"), " non ti mandiamo avvisi: sei già davanti al banditore."), /*#__PURE__*/React.createElement("p", {
     style: {
       margin: 0
     }
@@ -2261,6 +2261,23 @@ function DetailModal({
       setConsoleAperta(true);
     }
   }, [statoGara, puoConsole]);
+  // Iscrizioni: mai a gara iniziata, mai oltre il termine pubblicato.
+  // Lo decide il server; qui si legge solo per mostrarlo.
+  const [iscr, setIscr] = useState({ aperte: true, termine: item.termineIscrizioni || null, motivo: null });
+  const leggiIscr = React.useCallback(async () => {
+    if (!liveDB) return;
+    const { data, error } = await getSB().rpc("iscrizioni_aperte", { p_auction: item.id });
+    const r = !error && (Array.isArray(data) ? data[0] : data);
+    if (r) setIscr({ aperte: !!r.aperte, termine: r.termine, motivo: r.motivo });
+  }, [item.id, liveDB]);
+  useEffect(() => { leggiIscr(); }, [leggiIscr, statoGara]);
+  useEffect(() => {
+    if (!liveDB) return;
+    const id = setInterval(leggiIscr, 30000);
+    return () => clearInterval(id);
+  }, [liveDB, leggiIscr]);
+  const iscrittoGia = cauzioneStato === "attesa" || cauzioneStato === "versata";
+  const iscrizioniChiuse = liveDB && !iscr.aperte && !iscrittoGia;
 
   const ricaricaOfferte = React.useCallback(async () => {
     if (!liveDB) return;
@@ -2372,6 +2389,9 @@ function DetailModal({
     const t = (e && (e.message || e.error_description)) || String(e);
     if (t.includes("CAUZIONE_MANCANTE"))
       return "Per offrire devi prima versare la cauzione e attendere la conferma dell'amministrazione.";
+    if (t.includes("NON_ABILITATO"))
+      return "Non sei ancora abilitato dal banditore per questo lotto.";
+    if (t.includes("GARA_IN_PAUSA")) return "La gara è sospesa dal banditore.";
     if (t.includes("GARA_AVVIATA"))
       return "Acquisto immediato non piu disponibile: la gara e gia avviata con piu offerenti.";
     return t.replace(/^.*?:\s*/, "");
@@ -2419,6 +2439,7 @@ function DetailModal({
       return;
     }
     if (cauzioneOk) { setMsg("Cauzione già confermata: puoi offrire."); return; }
+    if (iscrizioniChiuse) { setMsg(iscr.motivo || "Iscrizioni chiuse."); return; }
     setModalCauzione(true);
   };
 
@@ -2850,11 +2871,17 @@ function DetailModal({
     style: {
       marginTop: ".55rem"
     }
-  }, /*#__PURE__*/React.createElement("button", {
+  }, iscr.termine && !iscrittoGia && /*#__PURE__*/React.createElement("div", {
+    style: { fontSize: ".72rem", color: iscrizioniChiuse ? "var(--red)" : "var(--muted)", marginBottom: ".4rem" }
+  }, iscrizioniChiuse ? "🔒 " + (iscr.motivo || "Iscrizioni chiuse.") : "📝 Iscrizioni entro il " + new Date(iscr.termine).toLocaleString("it", { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" })), !iscr.termine && iscrizioniChiuse && /*#__PURE__*/React.createElement("div", {
+    style: { fontSize: ".72rem", color: "var(--red)", marginBottom: ".4rem" }
+  }, "🔒 " + (iscr.motivo || "Iscrizioni chiuse.")), /*#__PURE__*/React.createElement("button", {
     onClick: versaCauzione,
+    disabled: iscrizioniChiuse,
     style: {
       fontSize: ".72rem",
-      background: "var(--green)",
+      background: iscrizioniChiuse ? "var(--muted)" : "var(--green)",
+      opacity: iscrizioniChiuse ? .55 : 1,
       color: "#fff",
       border: "none",
       padding: ".28rem .8rem",
@@ -2863,12 +2890,12 @@ function DetailModal({
       fontFamily: "'DM Sans',sans-serif",
       letterSpacing: ".05em"
     }
-  }, cauzioneOk ? "✓ Cauzione versata" : cauzioneStato === "attesa" ? "⏳ Cauzione in verifica" : "💳 Versa cauzione e partecipa"))), garaConsole && statoAsta !== "aggiudicata" && /*#__PURE__*/React.createElement(TastoEntraInGara, {
+  }, cauzioneOk ? "✓ Cauzione versata" : cauzioneStato === "attesa" ? "⏳ Cauzione in verifica" : iscrizioniChiuse ? "🔒 Iscrizioni chiuse" : "💳 Versa cauzione e partecipa"))), garaConsole && statoAsta !== "aggiudicata" && /*#__PURE__*/React.createElement(TastoEntraInGara, {
     stato: statoGara,
     cauzioneOk: puoConsole,
     onApri: () => setConsoleAperta(true)
   }), consoleAperta && puoConsole && /*#__PURE__*/React.createElement(ConsoleGaraOverlay, {
-    item: item,
+    item: sonoVenditore ? { ...item, sonoVenditore: true } : item,
     onChiudi: () => setConsoleAperta(false)
   }), !sonoVenditore && /*#__PURE__*/React.createElement("div", {
     className: "bform"
@@ -2878,6 +2905,7 @@ function DetailModal({
     placeholder: liveDB && !cauzioneOk ? "Versa prima la cauzione" : `Min. € ${bestBid + (Number(item.incrementoMin) || 10)}`,
     value: bv,
     disabled: liveDB && !cauzioneOk,
+    onKeyDown: e => { if (e.key === "Enter" && !busy) { e.preventDefault(); doBid(); } },
     onChange: e => setBv(e.target.value)
   }), /*#__PURE__*/React.createElement("button", {
     className: "bsub",
@@ -3899,6 +3927,7 @@ function SellModal({
     base: "",
     reserve: "",
     start: "",
+    termineIscr: "",
     end: "",
     step: "10",
     lot: false,
@@ -4011,6 +4040,7 @@ function SellModal({
         buy_now_prezzo: f.buyNow && f.buyNowPrice ? parseFloat(f.buyNowPrice) : null,
         royalty_pct: getRoyalty(f.cat, f.base),
         data_inizio: f.start ? new Date(f.start).toISOString() : null,
+        termine_iscrizioni: f.termineIscr ? new Date(f.termineIscr).toISOString() : null,
         data_fine: f.auctionType === "asincrona" && f.end ? new Date(f.end).toISOString() : null,
         regime_fiscale: f.regimeFiscale,
         prezzo_iva: f.cat === "Immobili" ? (f.impostaImmobile === "da_verificare" ? "da_verificare" : f.impostaImmobile === "iva" ? "iva_immobile" : "non_soggetto") : f.regimeFiscale === "azienda" ? f.prezzoIva : "non_soggetto",
@@ -4065,7 +4095,7 @@ function SellModal({
   const canNext = () => {
     if (step === 0) return f.title.trim() && f.desc.trim() && f.provenance;
     if (step === 1) return f.photos.length >= 1 || f.photoService !== "self";
-    if (step === 2) return f.base && f.reserve && parseFloat(f.reserve) >= parseFloat(f.base) && f.start && (f.auctionType !== "asincrona" || f.end) && f.terms && f.comm && (!f.buyNow || f.buyNowPrice) && (!f.buyNow || !f.buyNowPrice || parseFloat(f.buyNowPrice) >= parseFloat(f.reserve)) && (f.cat !== "Immobili" || parseInt(f.saldoGiorni, 10) >= 1) && (f.cat !== "Immobili" || !!f.classeEnergetica);
+    if (step === 2) return (!f.termineIscr || !f.start || f.termineIscr <= f.start) && f.base && f.reserve && parseFloat(f.reserve) >= parseFloat(f.base) && f.start && (f.auctionType !== "asincrona" || f.end) && f.terms && f.comm && (!f.buyNow || f.buyNowPrice) && (!f.buyNow || !f.buyNowPrice || parseFloat(f.buyNowPrice) >= parseFloat(f.reserve)) && (f.cat !== "Immobili" || parseInt(f.saldoGiorni, 10) >= 1) && (f.cat !== "Immobili" || !!f.classeEnergetica);
     return true;
   };
   if (step === 4) return /*#__PURE__*/React.createElement("div", {
@@ -5050,7 +5080,19 @@ function SellModal({
     type: "datetime-local",
     value: f.start,
     onChange: e => { const v = e.target.value; upd("start", v); if (f.auctionType === "mista" && v) { upd("mistaData", v.slice(0, 10)); upd("mistaOra", v.slice(11, 16)); } }
-  })), f.auctionType === "asincrona" ? /*#__PURE__*/React.createElement("div", {
+  })), /*#__PURE__*/React.createElement("div", {
+    className: "fg"
+  }, /*#__PURE__*/React.createElement("label", {
+    className: "fl"
+  }, "Termine iscrizioni (facoltativo)"), /*#__PURE__*/React.createElement("input", {
+    className: "fi",
+    type: "datetime-local",
+    value: f.termineIscr,
+    max: f.start || undefined,
+    onChange: e => upd("termineIscr", e.target.value)
+  }), /*#__PURE__*/React.createElement("span", {
+    style: { fontSize: ".7rem", color: f.termineIscr && f.start && f.termineIscr > f.start ? "#b3261e" : "var(--muted)", marginTop: ".3rem", display: "block", lineHeight: 1.6 }
+  }, f.termineIscr && f.start && f.termineIscr > f.start ? "Il termine delle iscrizioni non può essere dopo l'apertura della gara." : "Entro quando ci si iscrive versando la cauzione. Se lo lasci vuoto vale l'apertura della gara: a gara iniziata le iscrizioni sono sempre chiuse.")), f.auctionType === "asincrona" ? /*#__PURE__*/React.createElement("div", {
     className: "fg"
   }, /*#__PURE__*/React.createElement("label", {
     className: "fl"
@@ -7605,7 +7647,7 @@ function ChatUtente({
       textTransform: "uppercase",
       color: "rgba(253,250,246,.35)"
     }
-  }, "✉ Scrivi all'operatore"), /*#__PURE__*/React.createElement("div", {
+  }, "✉ Scrivi al banditore"), /*#__PURE__*/React.createElement("div", {
     ref: fondo,
     style: {
       padding: messaggi.length ? ".5rem 0" : 0,
@@ -7639,7 +7681,7 @@ function ChatUtente({
       color: "rgba(253,250,246,.28)",
       marginTop: ".15rem"
     }
-  }, m.ora, " · ", m.mio ? "tu" : (m.userName || "Operatore")))))), /*#__PURE__*/React.createElement("div", {
+  }, m.ora, " · ", m.mio ? "tu" : (m.userName || "Banditore")))))), /*#__PURE__*/React.createElement("div", {
     style: {
       display: "flex",
       gap: ".4rem",
@@ -7653,7 +7695,7 @@ function ChatUtente({
     onKeyDown: e => {
       if (e.key === "Enter") manda();
     },
-    placeholder: "Una domanda all'operatore di gara…",
+    placeholder: "Una domanda al banditore…",
     style: {
       flex: 1,
       background: "rgba(253,250,246,.04)",
@@ -8339,7 +8381,7 @@ function SchedaGara({
       border: `1px solid ${isOperatore ? "rgba(200,133,42,.35)" : "rgba(106,171,223,.25)"}`,
       color: isOperatore ? "#C8852A" : "#6aabdf"
     }
-  }, isOperatore ? "🔧 Scheda Operatore" : isRemoto ? "🎯 Console di gara" : "📺 Scheda Pubblica"), /*#__PURE__*/React.createElement("button", {
+  }, isOperatore ? "🔧 Consolle banditore" : isRemoto ? "🎯 Consolle di gara" : "📺 Consolle di gara"), /*#__PURE__*/React.createElement("button", {
     onClick: () => {
       const nuovo = !audioOn;
       setAudioOn(nuovo);
@@ -8536,7 +8578,7 @@ function SchedaGara({
       letterSpacing: ".03em",
       lineHeight: 1.5
     }
-  }, cd.inPausa ? "⏸ Gara sospesa dall'operatore." : "⏳ L'asta è in attesa di essere avviata dall'operatore."), isOperatore && !cd.running && !cd.chiusa && /*#__PURE__*/React.createElement("button", {
+  }, cd.inPausa ? "⏸ Gara sospesa dal banditore." : "⏳ L'asta è in attesa di essere avviata dal banditore."), isOperatore && !cd.running && !cd.chiusa && /*#__PURE__*/React.createElement("button", {
     onClick: avviaGara,
     style: {
       marginTop: "1rem",
@@ -8737,7 +8779,7 @@ function SchedaGara({
       color: "rgba(253,250,246,.25)",
       marginTop: ".15rem"
     }
-  }, m.ora, " · ", m.mio ? "tu" : (m.userName || "Operatore"))))))), !isOperatore && utenteId && /*#__PURE__*/React.createElement(ChatUtente, {
+  }, m.ora, " · ", m.mio ? "tu" : (m.userName || "Banditore"))))))), !isOperatore && utenteId && /*#__PURE__*/React.createElement(ChatUtente, {
     messaggi: chat.filter(m => m.tipo === "operatore-privato" || m.tipo === "utente"),
     onInvia: inviaDaUtente
   }), isOperatore && /*#__PURE__*/React.createElement("div", {
@@ -8774,19 +8816,19 @@ function SchedaGara({
       color: "#C8852A",
       marginBottom: ".5rem"
     }
-  }, "Accesso Operatore"), /*#__PURE__*/React.createElement("div", {
+  }, "Accesso banditore"), /*#__PURE__*/React.createElement("div", {
     style: {
       fontSize: ".76rem",
       color: "rgba(253,250,246,.4)",
       marginBottom: "1rem",
       textAlign: "center"
     }
-  }, "Inserisci il PIN operatore per accedere alla vista con nomi in chiaro"), /*#__PURE__*/React.createElement("input", {
+  }, "Inserisci il PIN banditore per accedere alla vista con nomi in chiaro"), /*#__PURE__*/React.createElement("input", {
     type: "password",
     value: pinInput,
     onChange: e => setPinInput(e.target.value),
     onKeyDown: e => e.key === "Enter" && checkPin(),
-    placeholder: "PIN operatore",
+    placeholder: "PIN banditore",
     style: {
       width: "100%",
       background: "rgba(253,250,246,.08)",
@@ -8846,7 +8888,7 @@ function SchedaGara({
       color: "#C8852A",
       marginBottom: ".2rem"
     }
-  }, "🔧 Vista Operatore"), /*#__PURE__*/React.createElement("div", {
+  }, "🔧 Vista banditore"), /*#__PURE__*/React.createElement("div", {
     style: {
       fontSize: ".72rem",
       color: "rgba(253,250,246,.5)"
@@ -9328,6 +9370,7 @@ const astaDaDB = a => ({
   prezzoRiserva: null,   // letto da riserva_gestore all'apertura della scheda
   incrementoMin: a.incremento_min ?? 10,
   dataInizio: a.data_inizio ? oraLocale(a.data_inizio) : "",
+  termineIscr: a.termine_iscrizioni ? oraLocale(a.termine_iscrizioni) : "",
   dataFine: a.data_fine ? oraLocale(a.data_fine) : "",
   sincDurata: a.sinc_durata_min ?? 2,
   sincTrigger: a.sinc_trigger_min ?? 2,
@@ -9411,6 +9454,7 @@ function ItemsTab() {
     const ris = editF.prezzoRiserva === "" || editF.prezzoRiserva == null ? null : parseFloat(editF.prezzoRiserva);
     if (!(base > 0)) { setErroreDB("Il prezzo base deve essere maggiore di zero."); return; }
     if (ris !== null && ris < base) { setErroreDB("La riserva non può essere inferiore al prezzo base."); return; }
+    if (editF.termineIscr && editF.dataInizio && editF.termineIscr > editF.dataInizio) { setErroreDB("Il termine delle iscrizioni non può essere dopo l'apertura della gara."); return; }
     const patch = {
       titolo: (editF.title || "").trim(),
       descrizione: (editF.descrizione || "").trim(),
@@ -9434,6 +9478,7 @@ function ItemsTab() {
       mista_ora: editF.auctionType === "mista" && editF.dataInizio ? editF.dataInizio.slice(11, 16) : null,
       // Solo l'asincrona ha una scadenza: sincrona e mista chiudono sui rilanci
       data_inizio: editF.dataInizio ? new Date(editF.dataInizio).toISOString() : null,
+      termine_iscrizioni: editF.termineIscr ? new Date(editF.termineIscr).toISOString() : null,
       data_fine: editF.auctionType === "asincrona" && editF.dataFine ? new Date(editF.dataFine).toISOString() : null
     };
     const { data, error } = await getSB().from("auctions")
@@ -9583,7 +9628,7 @@ function ItemsTab() {
       letterSpacing: ".04em",
       whiteSpace: "nowrap"
     }
-  }, "📺 Proiezione"), /*#__PURE__*/React.createElement("button", {
+  }, "📺 Consolle di gara"), /*#__PURE__*/React.createElement("button", {
     onClick: () => openGaraOperatore(a),
     style: {
       fontSize: ".68rem",
@@ -9598,7 +9643,7 @@ function ItemsTab() {
       fontWeight: a.auctionType === "mista" ? 600 : 400,
       whiteSpace: "nowrap"
     }
-  }, a.auctionType === "mista" ? "🔧 Operatore" : "🔧 Monitor")))))), editAsta && /*#__PURE__*/React.createElement("div", {
+  }, a.auctionType === "mista" ? "🔧 Consolle banditore" : "🔧 Monitor")))))), editAsta && /*#__PURE__*/React.createElement("div", {
     style: {
       position: "fixed",
       inset: 0,
@@ -10055,7 +10100,19 @@ function ItemsTab() {
     placeholder: "Es. Venditore ha richiesto modifica per problemi tecnici...",
     value: editF.adminNote || "",
     onChange: e => upd("adminNote", e.target.value)
-  })), erroreDB && /*#__PURE__*/React.createElement("div", {
+  })), /*#__PURE__*/React.createElement("div", {
+    className: "afg",
+    style: { marginBottom: "1rem" }
+  }, /*#__PURE__*/React.createElement("label", {
+    className: "afl"
+  }, "📝 Termine iscrizioni (facoltativo)"), /*#__PURE__*/React.createElement("input", {
+    className: "afi",
+    type: "datetime-local",
+    value: editF.termineIscr || "",
+    onChange: e => upd("termineIscr", e.target.value)
+  }), /*#__PURE__*/React.createElement("div", {
+    style: { fontSize: ".68rem", color: "rgba(253,250,246,.4)", marginTop: ".3rem" }
+  }, "Vuoto = vale l'apertura della gara. A gara iniziata le iscrizioni sono sempre chiuse.")), erroreDB && /*#__PURE__*/React.createElement("div", {
     role: "alert",
     style: { marginBottom: ".9rem", padding: ".7rem .9rem", background: "rgba(224,92,78,.12)", border: "1px solid rgba(224,92,78,.45)", borderRadius: "2px", color: "#f08a7e", fontSize: ".8rem", lineHeight: 1.5 }
   }, "⚠️ ", erroreDB), /*#__PURE__*/React.createElement("div", {
@@ -10087,9 +10144,9 @@ const PAGINE_SITO = {
    {
     "h": "Le tre forme di gara",
     "p": [
-     "Asta a tempo. Si apre a un'ora stabilita e dura pochi minuti, condotta da un operatore. Ogni rilancio fatto negli ultimi minuti fa ripartire il cronometro: nessuno vince appostandosi sull'ultimo secondo. Quando il tempo finisce, finisce davvero — dopo lo scadere le offerte vengono rifiutate.",
+     "Asta a tempo. Si apre a un'ora stabilita e dura pochi minuti, condotta da un banditore. Ogni rilancio fatto negli ultimi minuti fa ripartire il cronometro: nessuno vince appostandosi sull'ultimo secondo. Quando il tempo finisce, finisce davvero — dopo lo scadere le offerte vengono rifiutate.",
      "Asta a finestra. Resta aperta per giorni, con una data di apertura e una di chiusura. Un'offerta vicina alla scadenza sposta la chiusura in avanti, per lo stesso principio.",
-     "Asta mista. Si svolge contemporaneamente in sala e online. Chi è presente alza la mano e l'operatore registra l'offerta; chi è collegato rilancia dal proprio schermo. Il cronometro è uno solo, quello del server, uguale per tutti."
+     "Asta mista. Si svolge contemporaneamente in sala e online. Chi è presente alza la mano e il banditore registra l'offerta; chi è collegato rilancia dal proprio schermo. Il cronometro è uno solo, quello del server, uguale per tutti."
     ]
    },
    {
@@ -10147,7 +10204,7 @@ const PAGINE_SITO = {
    {
     "h": "4. Attendi l'abilitazione",
     "p": [
-     "Versare non basta. L'abilitazione a offrire la dà un operatore dopo aver verificato l'effettivo accredito. Finché non sei abilitato vedi la gara ma non puoi rilanciare.",
+     "Versare non basta. L'abilitazione a offrire la dà il banditore dopo aver verificato l'effettivo accredito. Finché non sei abilitato vedi la gara ma non puoi rilanciare.",
      "Quando l'abilitazione viene concessa ricevi una mail di conferma. Da quel momento sei dentro."
     ]
    },
@@ -10156,7 +10213,7 @@ const PAGINE_SITO = {
     "p": [
      "Durante la gara vedi l'offerta corrente, il minimo per rilanciare e il tempo che resta. Ogni offerta deve superare quella corrente di almeno il rilancio minimo.",
      "Un'offerta registrata non si ritira: è un impegno a comprare a quel prezzo.",
-     "Se sei in sala, alzi la mano e l'operatore registra l'offerta a tuo nome; il risultato è identico a un rilancio fatto dallo schermo."
+     "Se sei in sala, alzi la mano e il banditore registra l'offerta a tuo nome; il risultato è identico a un rilancio fatto dallo schermo."
     ]
    },
    {
@@ -10221,7 +10278,7 @@ const PAGINE_SITO = {
     "p": [
      "Aste a finestra, quelle che durano giorni: un avviso ogni volta che vieni superato, ma non più di uno ogni quindici minuti per lo stesso lotto. Nell'ultima ora l'attesa scende a due minuti, perché lì essere avvisato subito cambia davvero l'esito.",
      "Gare dal vivo: un solo avviso, il primo. Durante una gara i rilanci si susseguono troppo in fretta perché la posta stia dietro: da lì in poi si segue dallo schermo.",
-     "Se partecipi di persona al banco non ti mandiamo avvisi: sei già davanti all'operatore.",
+     "Se partecipi di persona al banco non ti mandiamo avvisi: sei già davanti al banditore.",
      "Togliendo un lotto dalla lista gli avvisi si fermano subito."
     ]
    }
@@ -10239,7 +10296,7 @@ const PAGINE_SITO = {
    {
     "h": "Le offerte sono anonime verso gli altri",
     "p": [
-     "Durante la gara i partecipanti si vedono tra loro solo con un codice. Nomi, recapiti e importi delle cauzioni restano riservati all'operatore di gara."
+     "Durante la gara i partecipanti si vedono tra loro solo con un codice. Nomi, recapiti e importi delle cauzioni restano riservati al banditore."
     ]
    },
    {
@@ -10257,7 +10314,7 @@ const PAGINE_SITO = {
    {
     "h": "Ogni offerta resta scritta",
     "p": [
-     "Tutte le offerte, con l'ora, l'autore e l'eventuale operatore che le ha registrate al banco, restano in archivio e non sono modificabili."
+     "Tutte le offerte, con l'ora, l'autore e l'eventuale banditore che le ha registrate al banco, restano in archivio e non sono modificabili."
     ]
    },
    {
@@ -10380,7 +10437,7 @@ const PAGINE_SITO = {
     "h": "Se la riserva non viene raggiunta",
     "p": [
      "L'asta non si aggiudica automaticamente. Serve il via libera del venditore: se acconsente, il lotto viene aggiudicato al miglior offerente anche sotto la riserva; se non acconsente, l'asta si chiude senza aggiudicazione.",
-     "L'operatore non procede mai sotto riserva di propria iniziativa."
+     "Il banditore non procede mai sotto riserva di propria iniziativa."
     ]
    }
   ]
@@ -12458,7 +12515,7 @@ function TastoEntraInGara({
         marginTop: ".3rem",
         textAlign: "center"
       }
-    }, "Versa la cauzione per accedere alla console di gara."));
+    }, "Versa la cauzione per accedere alla consolle di gara."));
   }
   const testo = live ? "🔴 Gara in corso — entra in gara" : stato === "pausa" ? "⏸ Gara sospesa — entra in gara" : "🏛 Entra in gara";
   return /*#__PURE__*/React.createElement("div", {
@@ -12487,7 +12544,7 @@ function TastoEntraInGara({
       marginTop: ".3rem",
       textAlign: "center"
     }
-  }, "La console si apre da sola quando l'operatore avvia la gara."));
+  }, "La consolle si apre da sola quando il banditore avvia la gara."));
 }
 function ConsoleGaraOverlay({
   item,
@@ -12556,13 +12613,14 @@ function PannelloRilancio({
   const cauzioneOk = !!pos && pos.cauzione === "versata";
   const chiusa = cd.chiusa;
   const inPausa = cd.inPausa;
-  const puoOffrire = !!utenteId && cauzioneOk && !(pos && pos.sono_venditore) && !chiusa && !inPausa && !busy;
+  const abilitato = !!pos && !!pos.abilitato;
+  const puoOffrire = !!utenteId && cauzioneOk && abilitato && !(pos && pos.sono_venditore) && !chiusa && !inPausa && !busy;
   const errore = e => {
     const t = e && e.message || String(e);
     if (t.includes("CAUZIONE_MANCANTE")) return "Per offrire devi prima versare la cauzione.";
     if (t.includes("GARA_CHIUSA")) return "La gara è chiusa.";
     if (t.includes("GARA_IN_PAUSA")) return "La gara è sospesa dall'operatore.";
-    if (t.includes("NON_ABILITATO")) return "Non sei ancora abilitato dall'operatore per questo lotto.";
+    if (t.includes("NON_ABILITATO")) return "Non sei ancora abilitato dal banditore per questo lotto.";
     return t.replace(/^.*?:\s*/, "");
   };
   const offri = async valore => {
@@ -12614,6 +12672,20 @@ function PannelloRilancio({
     background: attivo ? "rgba(200,133,42,.22)" : "rgba(253,250,246,.04)",
     color: attivo ? "#E8C97A" : "rgba(253,250,246,.3)"
   });
+
+  // Il venditore segue soltanto: niente riquadro offerta.
+  if (asta.sonoVenditore || pos && pos.sono_venditore) {
+    return /*#__PURE__*/React.createElement("div", {
+      style: {
+        padding: ".7rem 1rem",
+        borderRadius: "3px",
+        background: "rgba(106,171,223,.07)",
+        border: "1px solid rgba(106,171,223,.25)",
+        fontSize: ".82rem",
+        color: "#6aabdf"
+      }
+    }, "🏷 Stai seguendo la gara del tuo lotto.");
+  }
   if (!utenteId) {
     return /*#__PURE__*/React.createElement("div", {
       style: cornice
@@ -12648,7 +12720,7 @@ function PannelloRilancio({
       fontSize: ".78rem",
       color: cauzioneOk ? "#3aaa78" : "#E8C97A"
     }
-  }, !pos ? "…" : pos.sono_venditore ? "Sei il venditore di questo lotto" : cauzioneOk ? "✓ Cauzione versata" : pos.cauzione === "attesa" ? "⏳ Cauzione in verifica" : "Cauzione da versare")), pos && pos.mia_migliore != null && /*#__PURE__*/React.createElement("div", {
+  }, !pos ? "…" : pos.sono_venditore ? "Sei il venditore di questo lotto" : cauzioneOk && !abilitato ? "✓ Cauzione versata · ⏳ in attesa di abilitazione" : cauzioneOk ? "✓ Cauzione versata" : pos.cauzione === "attesa" ? "⏳ Cauzione in verifica" : "Cauzione da versare")), pos && pos.mia_migliore != null && /*#__PURE__*/React.createElement("div", {
     style: {
       marginBottom: ".8rem",
       padding: ".55rem .8rem",
@@ -12659,6 +12731,14 @@ function PannelloRilancio({
       color: pos.sono_primo ? "#3aaa78" : "#e05c4e"
     }
   }, pos.sono_primo ? "🏆 Sei il miglior offerente" : "⚠️ La tua offerta di " + eur(pos.mia_migliore) + " è stata superata"), /*#__PURE__*/React.createElement("div", {
+    style: {
+      fontSize: ".62rem",
+      letterSpacing: ".1em",
+      textTransform: "uppercase",
+      color: "rgba(253,250,246,.45)",
+      marginBottom: ".35rem"
+    }
+  }, "Rilancio rapido"), /*#__PURE__*/React.createElement("div", {
     style: {
       display: "flex",
       gap: ".5rem",
@@ -12671,35 +12751,76 @@ function PannelloRilancio({
     style: tasto(puoOffrire)
   }, busy ? "…" : eur(v)))), /*#__PURE__*/React.createElement("div", {
     style: {
+      marginTop: "1rem",
+      padding: ".85rem",
+      borderRadius: "3px",
+      background: puoOffrire ? "rgba(200,133,42,.1)" : "rgba(253,250,246,.03)",
+      border: "1px solid " + (puoOffrire ? "rgba(200,133,42,.5)" : "rgba(253,250,246,.1)")
+    }
+  }, /*#__PURE__*/React.createElement("label", {
+    style: {
+      display: "block",
+      fontSize: ".78rem",
+      fontWeight: 600,
+      color: puoOffrire ? "#E8C97A" : "rgba(253,250,246,.4)",
+      marginBottom: ".45rem"
+    }
+  }, "✍️ Oppure scrivi tu l'importo (minimo ", eur(minimo), ")"), /*#__PURE__*/React.createElement("div", {
+    style: {
       display: "flex",
-      gap: ".5rem",
-      marginTop: ".6rem"
+      gap: ".6rem",
+      flexWrap: "wrap"
     }
   }, /*#__PURE__*/React.createElement("input", {
     type: "number",
+    inputMode: "decimal",
     value: importo,
     disabled: !puoOffrire,
     onChange: e => setImporto(e.target.value),
-    placeholder: "Altro importo (min. " + eur(minimo) + ")",
+    onKeyDown: e => {
+      if (e.key === "Enter" && puoOffrire && importo) {
+        e.preventDefault();
+        offri(importo);
+      }
+    },
+    placeholder: "€ " + Number(minimo).toLocaleString("it"),
     style: {
-      flex: 1,
-      background: "rgba(253,250,246,.05)",
-      border: "1px solid rgba(253,250,246,.15)",
-      borderRadius: "2px",
-      color: "#FDFAF6",
-      padding: ".55rem .7rem",
-      fontSize: ".9rem",
-      outline: "none"
+      flex: "1 1 180px",
+      background: puoOffrire ? "#FDFAF6" : "rgba(253,250,246,.05)",
+      border: "2px solid " + (puoOffrire ? "#C8852A" : "rgba(253,250,246,.15)"),
+      borderRadius: "3px",
+      color: puoOffrire ? "#1C1A17" : "rgba(253,250,246,.4)",
+      padding: ".7rem .9rem",
+      fontSize: "1.25rem",
+      fontWeight: 600,
+      outline: "none",
+      fontFamily: "Georgia,serif"
     }
   }), /*#__PURE__*/React.createElement("button", {
     disabled: !puoOffrire || !importo,
     onClick: () => offri(importo),
     style: {
-      ...tasto(puoOffrire && !!importo),
       flex: "0 0 auto",
-      padding: ".55rem 1rem"
+      padding: ".7rem 1.6rem",
+      borderRadius: "3px",
+      border: "none",
+      fontFamily: "'DM Sans',sans-serif",
+      fontSize: "1rem",
+      fontWeight: 700,
+      letterSpacing: ".04em",
+      cursor: puoOffrire && importo ? "pointer" : "not-allowed",
+      background: ok ? "#2f8a60" : "#C8852A",
+      color: "#fff",
+      opacity: puoOffrire ? importo ? 1 : .6 : .3,
+      boxShadow: puoOffrire && importo ? "0 2px 10px rgba(200,133,42,.45)" : "none"
     }
-  }, ok ? "✓ Inviata" : "Fai offerta")), msg && /*#__PURE__*/React.createElement("div", {
+  }, ok ? "✓ Inviata" : busy ? "…" : "Fai offerta")), puoOffrire && /*#__PURE__*/React.createElement("div", {
+    style: {
+      fontSize: ".7rem",
+      color: "rgba(253,250,246,.45)",
+      marginTop: ".4rem"
+    }
+  }, "Premi Invio o il tasto per confermare.")), msg && /*#__PURE__*/React.createElement("div", {
     style: {
       marginTop: ".6rem",
       fontSize: ".8rem",
@@ -12711,13 +12832,19 @@ function PannelloRilancio({
       fontSize: ".76rem",
       color: "rgba(253,250,246,.55)"
     }
-  }, pos.cauzione === "attesa" ? "La cauzione è registrata ed è in verifica: appena confermata i tasti si attivano." : "Per rilanciare devi prima versare la cauzione: chiudi la console e usa il tasto nella scheda del lotto."), inPausa && /*#__PURE__*/React.createElement("div", {
+  }, pos.cauzione === "attesa" ? "La cauzione è registrata ed è in verifica: appena confermata i tasti si attivano." : "Per rilanciare devi prima versare la cauzione: chiudi la consolle e usa il tasto nella scheda del lotto."), pos && cauzioneOk && !abilitato && !pos.sono_venditore && /*#__PURE__*/React.createElement("div", {
     style: {
       marginTop: ".6rem",
       fontSize: ".76rem",
       color: "#E8C97A"
     }
-  }, "⏸ Gara sospesa: i rilanci riprendono quando l'operatore riavvia."), cauzioneOk && !chiusa && /*#__PURE__*/React.createElement("div", {
+  }, "⏳ La cauzione è confermata: manca l'abilitazione del banditore per questo lotto. Appena ti abilita i tasti si accendono da soli."), inPausa && /*#__PURE__*/React.createElement("div", {
+    style: {
+      marginTop: ".6rem",
+      fontSize: ".76rem",
+      color: "#E8C97A"
+    }
+  }, "⏸ Gara sospesa: i rilanci riprendono quando il banditore riavvia."), cauzioneOk && !chiusa && /*#__PURE__*/React.createElement("div", {
     style: {
       marginTop: ".9rem",
       background: "#FDFAF6",
@@ -16464,6 +16591,7 @@ function App() {
           img: a.foto_urls?.[0] || ITEMS[0].img,
           seller: a.venditore_nome || "—",
           sellerId: a.seller_id,
+          termineIscrizioni: a.termine_iscrizioni || a.data_inizio || null,
           buyNow: a.buy_now,
           buyNowPrice: a.buy_now_prezzo,
           mistaSede: a.mista_sede,
