@@ -8148,6 +8148,48 @@ function SchedaGara({
     await ricaricaGara();
   };
 
+  const azzeraGara = async () => {
+    setCaricaErr("");
+    if (!garaLive) return;
+    const d = await chiediDialogo({
+      titolo: "Azzerare la gara?",
+      testo: "Tutte le offerte vengono annullate con il motivo che scrivi e la gara torna in attesa, da riavviare.\n\nCauzioni, abilitazioni e limiti di autobid restano. Tutti leggono in chat: \"Gara azzerata dal banditore\" con il motivo.",
+      campi: [{ nome: "motivo", etichetta: "Motivo dell'azzeramento", obbligatorio: true }],
+      confermaTesto: "Azzera la gara", pericolo: true
+    });
+    if (!d) return;
+    if (!String(d.motivo || "").trim()) { setCaricaErr("Azzeramento: scrivi il motivo."); return; }
+    const { error } = await getSB().rpc("azzera_gara", { p_auction: asta.id, p_motivo: d.motivo });
+    if (error) { setCaricaErr("Azzeramento: " + String(error.message).replace(/^.*?:\s*/, "")); return; }
+    setChiusuraEsito(null);
+    cdServer.ricarica();
+    await ricaricaGara();
+  };
+
+  const aggiudicaAltro = async () => {
+    setCaricaErr("");
+    if (!garaLive) return;
+    const { data: lista, error: e1 } = await getSB().rpc("offerenti_gara", { p_auction: asta.id });
+    if (e1) { setCaricaErr("Offerenti: " + e1.message); return; }
+    const altri = (lista || []).slice(1);
+    if (!altri.length) { setCaricaErr("C'è un solo offerente: non ci sono altri a cui aggiudicare."); return; }
+    const eu = v => Number(v).toLocaleString("it", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    const d = await chiediDialogo({
+      titolo: "Aggiudicare a un altro offerente?",
+      testo: "Miglior offerente: " + lista[0].nominativo + " — € " + eu(lista[0].migliore) + "\n\nScegli a chi aggiudicare. Le offerte pari o superiori alla sua migliore vengono annullate con il motivo che scrivi; il prezzo è la sua offerta migliore. Le cauzioni si sistemano come in una normale aggiudicazione.",
+      scelte: altri.map(o => ({ campo: "offerente", valore: o.bidder_id, etichetta: o.nominativo + " — € " + eu(o.migliore) })),
+      campi: [{ nome: "motivo", etichetta: "Motivo (obbligatorio, resta agli atti)", obbligatorio: true }],
+      confermaTesto: "Aggiudica", pericolo: true
+    });
+    if (!d) return;
+    if (!d.offerente) { setCaricaErr("Scegli l'offerente a cui aggiudicare."); return; }
+    if (!String(d.motivo || "").trim()) { setCaricaErr("Scrivi il motivo."); return; }
+    const { data, error } = await getSB().rpc("aggiudica_ad_altro", { p_auction: asta.id, p_bidder: d.offerente, p_motivo: d.motivo, p_anche_sotto_riserva: false });
+    if (error) { setCaricaErr("Aggiudicazione: " + String(error.message).replace(/^.*?:\s*/, "")); return; }
+    setChiusuraEsito(Array.isArray(data) ? data[0] : data);
+    await ricaricaGara();
+  };
+
   const registraCauzioneBanco = async (userId, nome) => {
     setCaricaErr("");
     if (!garaLive) return;
@@ -8627,7 +8669,17 @@ function SchedaGara({
       fontSize: ".82rem",
       letterSpacing: ".06em"
     }
-  }, "🔨 Chiudi e aggiudica"), chiusuraEsito && /*#__PURE__*/React.createElement("div", {
+  }, "🔨 Chiudi e aggiudica"), isOperatore && !chiusuraEsito && /*#__PURE__*/React.createElement("div", {
+    style: { marginTop: ".6rem", display: "flex", gap: ".6rem", justifyContent: "center", flexWrap: "wrap" }
+  }, /*#__PURE__*/React.createElement("button", {
+    onClick: aggiudicaAltro,
+    title: "Aggiudica a un offerente diverso dal migliore, con motivo",
+    style: { background: "transparent", border: "1px solid rgba(58,170,120,.35)", color: "#3aaa78", padding: ".35rem .9rem", borderRadius: "2px", cursor: "pointer", fontFamily: "'DM Sans',sans-serif", fontSize: ".74rem" }
+  }, "👤 Aggiudica a un altro offerente"), /*#__PURE__*/React.createElement("button", {
+    onClick: azzeraGara,
+    title: "Annulla tutte le offerte e riporta la gara in attesa",
+    style: { background: "transparent", border: "1px solid rgba(224,92,78,.35)", color: "#e05c4e", padding: ".35rem .9rem", borderRadius: "2px", cursor: "pointer", fontFamily: "'DM Sans',sans-serif", fontSize: ".74rem" }
+  }, "↺ Azzera gara")), chiusuraEsito && /*#__PURE__*/React.createElement("div", {
     style: {
       marginTop: "1rem",
       padding: ".8rem 1rem",
