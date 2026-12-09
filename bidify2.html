@@ -7874,7 +7874,21 @@ function SchedaGara({
   const [pinInput, setPinInput] = React.useState("");
   const [pinOk, setPinOk] = React.useState(false);
   const [pinErr, setPinErr] = React.useState(false);
-  const PIN_OPERATORE = "1234";
+  // La parte riservata del banco si apre solo a chi e collegato come
+  // amministratore: lo decide il database, non un codice nella pagina.
+  const [adminVerifica, setAdminVerifica] = React.useState("in_corso"); // in_corso | si | no
+  React.useEffect(() => {
+    if (!isOperatore) return;
+    if (!window.supabase) { setPinOk(true); setAdminVerifica("si"); return; }
+    let vivo = true;
+    getSB().rpc("sono_admin").then(({ data, error }) => {
+      if (!vivo) return;
+      const ok = !error && data === true;
+      setPinOk(ok);
+      setAdminVerifica(ok ? "si" : "no");
+    });
+    return () => { vivo = false; };
+  }, [isOperatore]);
   const durataSec = (asta.sincDurata || 2) * 60;
   const liveTimer = !!window.supabase && !!asta.id && String(asta.id).length > 20;
   const cdLocale = useCountdownGara(durataSec);
@@ -8306,14 +8320,7 @@ function SchedaGara({
   };
   const urgentColor = cd.total < 60 ? "#C0392B" : cd.total < (asta.sincTrigger || 2) * 60 ? "#E6A817" : "#2D6A4F";
   const pad = cd.pad;
-  const checkPin = () => {
-    if (pinInput === PIN_OPERATORE) {
-      setPinOk(true);
-      setPinErr(false);
-    } else {
-      setPinErr(true);
-    }
-  };
+  const apriPannello = () => { window.location.href = window.location.href.split("?")[0] + "?admin"; };
   return /*#__PURE__*/React.createElement("div", {
     style: {
       minHeight: "100vh",
@@ -8823,32 +8830,8 @@ function SchedaGara({
       marginBottom: "1rem",
       textAlign: "center"
     }
-  }, "Inserisci il PIN banditore per accedere alla vista con nomi in chiaro"), /*#__PURE__*/React.createElement("input", {
-    type: "password",
-    value: pinInput,
-    onChange: e => setPinInput(e.target.value),
-    onKeyDown: e => e.key === "Enter" && checkPin(),
-    placeholder: "PIN banditore",
-    style: {
-      width: "100%",
-      background: "rgba(253,250,246,.08)",
-      border: `1px solid ${pinErr ? "#e05c4e" : "rgba(253,250,246,.2)"}`,
-      color: "#FDFAF6",
-      padding: ".65rem .9rem",
-      borderRadius: "2px",
-      fontFamily: "'DM Sans',sans-serif",
-      fontSize: "1rem",
-      textAlign: "center",
-      letterSpacing: ".2em",
-      outline: "none"
-    }
-  }), pinErr && /*#__PURE__*/React.createElement("div", {
-    style: {
-      fontSize: ".72rem",
-      color: "#e05c4e"
-    }
-  }, "PIN errato"), /*#__PURE__*/React.createElement("button", {
-    onClick: checkPin,
+  }, adminVerifica === "in_corso" ? "Controllo dell'accesso in corso…" : "La consolle banditore, con i nomi in chiaro, si apre solo a chi è collegato come amministratore. Accedi al pannello admin e riaprila da Oggetti & Aste."), adminVerifica === "no" && /*#__PURE__*/React.createElement("button", {
+    onClick: apriPannello,
     style: {
       width: "100%",
       background: "rgba(200,133,42,.2)",
@@ -8861,13 +8844,7 @@ function SchedaGara({
       fontSize: ".82rem",
       letterSpacing: ".06em"
     }
-  }, "Accedi →"), /*#__PURE__*/React.createElement("div", {
-    style: {
-      fontSize: ".65rem",
-      color: "rgba(253,250,246,.2)",
-      marginTop: ".5rem"
-    }
-  }, "PIN demo: 1234")) : /*#__PURE__*/React.createElement("div", {
+  }, "Vai al pannello admin →")) : /*#__PURE__*/React.createElement("div", {
     style: {
       flex: 1,
       display: "flex",
