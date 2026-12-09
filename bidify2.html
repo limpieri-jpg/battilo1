@@ -2552,7 +2552,14 @@ function DetailModal({
     style: {
       marginTop: "1rem"
     }
-  }, item.desc)), /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("div", {
+  }, item.desc), item.cat === "Immobili" && /*#__PURE__*/React.createElement("div", {
+    style: { marginTop: ".6rem" }
+  }, /*#__PURE__*/React.createElement(BadgeClasse, {
+    classe: item.classeEnergetica
+  })), item.cat === "Immobili" && /*#__PURE__*/React.createElement(ImmobileRiservato, {
+    item: item,
+    user: user
+  })), /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("div", {
     className: "mcat"
   }, item.cat), /*#__PURE__*/React.createElement("div", {
     className: "mtitle"
@@ -3852,6 +3859,7 @@ function SellModal({
     regimeFiscale: "privato",
     impostaImmobile: "registro",
     saldoGiorni: "",
+    classeEnergetica: "",
     photoService: "self",
     photoServiceNote: "",
     // Tipo e parametri asta
@@ -3946,6 +3954,7 @@ function SellModal({
         iva_esposta: !!f.ivaEsposta,
         imposta_immobile: f.cat === "Immobili" ? f.impostaImmobile : null,
         saldo_giorni: f.cat === "Immobili" && f.saldoGiorni ? parseInt(f.saldoGiorni, 10) : null,
+        classe_energetica: f.cat === "Immobili" ? f.classeEnergetica || null : null,
         foto_urls: foto,
         is_lotto: !!f.lot,
         lotto_nome: f.lot ? f.lotName : null,
@@ -3993,7 +4002,7 @@ function SellModal({
   const canNext = () => {
     if (step === 0) return f.title.trim() && f.desc.trim() && f.provenance;
     if (step === 1) return f.photos.length >= 1 || f.photoService !== "self";
-    if (step === 2) return f.base && f.reserve && parseFloat(f.reserve) >= parseFloat(f.base) && f.start && (f.auctionType !== "asincrona" || f.end) && f.terms && f.comm && (!f.buyNow || f.buyNowPrice) && (!f.buyNow || !f.buyNowPrice || parseFloat(f.buyNowPrice) >= parseFloat(f.reserve)) && (f.cat !== "Immobili" || parseInt(f.saldoGiorni, 10) >= 1);
+    if (step === 2) return f.base && f.reserve && parseFloat(f.reserve) >= parseFloat(f.base) && f.start && (f.auctionType !== "asincrona" || f.end) && f.terms && f.comm && (!f.buyNow || f.buyNowPrice) && (!f.buyNow || !f.buyNowPrice || parseFloat(f.buyNowPrice) >= parseFloat(f.reserve)) && (f.cat !== "Immobili" || parseInt(f.saldoGiorni, 10) >= 1) && (f.cat !== "Immobili" || !!f.classeEnergetica);
     return true;
   };
   if (step === 4) return /*#__PURE__*/React.createElement("div", {
@@ -4173,6 +4182,16 @@ function SellModal({
       lineHeight: 1.6
     }
   }, f.impostaImmobile === "registro" ? "Imposta di registro: 2% prima casa / 9% seconda casa (min. € 1.000) + imposte ipotecaria e catastale fisse." : "IVA al 4% (prima casa agevolata) o 10% / 22% per altre tipologie — secondo normativa DPR 633/72."))), f.cat === "Immobili" && /*#__PURE__*/React.createElement("div", {
+    className: "fg"
+  }, /*#__PURE__*/React.createElement("label", {
+    className: "fl"
+  }, "Classe energetica (APE) *"), /*#__PURE__*/React.createElement("select", {
+    className: "fi",
+    value: f.classeEnergetica,
+    onChange: e => upd("classeEnergetica", e.target.value)
+  }, /*#__PURE__*/React.createElement("option", { value: "" }, "Scegli…"), CLASSI_ENERGETICHE.map(c => /*#__PURE__*/React.createElement("option", { key: c, value: c }, c))), /*#__PURE__*/React.createElement("span", {
+    style: { fontSize: ".7rem", color: "var(--muted)", marginTop: ".3rem", display: "block", lineHeight: 1.6 }
+  }, "Quella dell'attestato di prestazione energetica: va indicata negli annunci di vendita. Compare sulla scheda del lotto.")), /*#__PURE__*/React.createElement("div", {
     className: "fg"
   }, /*#__PURE__*/React.createElement("label", {
     className: "fl"
@@ -10049,6 +10068,14 @@ const PAGINE_SITO = {
     ]
    },
    {
+    "h": "Se il lotto è un immobile",
+    "p": [
+     "Sulla scheda trovi la classe energetica e il termine per il saldo, che per gli immobili lo stabilisce il venditore tenendo conto dei tempi di un eventuale mutuo.",
+     "Visure, planimetrie, atto di provenienza e gli altri documenti sono riservati. Per consultarli, e per prenotare una visita, sottoscrivi dalla scheda del lotto un patto di riservatezza e di non elusione, con un codice che ti mandiamo per posta. La visita la fissiamo noi, d'accordo con il venditore.",
+     "Il patto ti impegna a non comprare l'immobile dal venditore fuori dalla piattaforma: chi lo fa deve a Procedure Gestite e Servizi S.r.l. una penale pari alla commissione che sarebbe stata dovuta."
+    ]
+   },
+   {
     "h": "3. Versa la cauzione — attenzione ai tempi",
     "p": [
      "Il versamento si fa con bonifico sul conto intestato a Procedure Gestite e Servizi S.r.l., con i riferimenti indicati sulla scheda del lotto, oppure con assegno circolare consegnato al banco in caso di asta mista.",
@@ -10210,6 +10237,14 @@ const PAGINE_SITO = {
     "p": [
      "Il bene resta tuo fino alla consegna, e tuo resta anche il rischio. Sei l'unico responsabile di quello che vendi: conformità alla descrizione, stato di conservazione, vizi, imballaggio, spedizione e danni durante il trasporto.",
      "Bidify conduce l'asta e verifica che le somme corrispondano. Non entra nel merito del bene e non risponde di contestazioni tra te e l'acquirente. La pagina Responsabilità lo spiega per esteso."
+    ]
+   },
+   {
+    "h": "Se vendi un immobile",
+    "p": [
+     "Indichi la classe energetica dell'attestato di prestazione energetica, che compare sulla scheda, e il termine per il saldo del prezzo.",
+     "Dalla tua area, sezione Le mie aste, alleghi al lotto i documenti riservati: visure, planimetrie, atto di provenienza, certificazioni. Li vede soltanto chi sottoscrive con un codice il patto di riservatezza e di non elusione, e ogni apertura resta registrata.",
+     "Le visite le organizziamo noi: chi le chiede ha già sottoscritto il patto, e ti avvisiamo per posta con data e ora."
     ]
    }
   ]
@@ -11317,6 +11352,754 @@ function VerificheTab() {
   }, tasto("IBAN verificato", () => decidi(r, "iban", true), "#2f8a60", busy !== r.user_id), tasto("Respingi", () => decidi(r, "iban", false), "#C0392B", busy !== r.user_id))))));
 }
 
+// Immobili: classe energetica, documenti riservati con patto sottoscritto
+// lotto per lotto, visite fissate dall'operatore.
+
+const CLASSI_ENERGETICHE = ["A4", "A3", "A2", "A1", "B", "C", "D", "E", "F", "G", "non soggetto", "in attesa di APE"];
+const COLORI_CLASSE = {
+  A4: "#1b8a3a",
+  A3: "#2f9a3e",
+  A2: "#47a845",
+  A1: "#6db54a",
+  B: "#9cc44c",
+  C: "#cfd14a",
+  D: "#f2c744",
+  E: "#f0a03a",
+  F: "#e66f2e",
+  G: "#d6392b"
+};
+function BadgeClasse({
+  classe
+}) {
+  if (!classe) return null;
+  const c = COLORI_CLASSE[classe];
+  return /*#__PURE__*/React.createElement("span", {
+    title: "Classe energetica dall'attestato di prestazione energetica",
+    style: {
+      fontSize: ".68rem",
+      padding: ".15rem .55rem",
+      borderRadius: "1px",
+      background: c || "rgba(0,0,0,.06)",
+      color: c ? "#fff" : "var(--muted)",
+      letterSpacing: ".05em",
+      fontWeight: 600
+    }
+  }, "⚡ Classe ", classe);
+}
+function bottoncino(t, f, c, on = true) {
+  return /*#__PURE__*/React.createElement("button", {
+    onClick: f,
+    disabled: !on,
+    style: {
+      fontSize: ".74rem",
+      padding: ".35rem .75rem",
+      borderRadius: "2px",
+      cursor: on ? "pointer" : "default",
+      border: "1px solid " + c,
+      background: "transparent",
+      color: c,
+      opacity: on ? 1 : .45
+    }
+  }, t);
+}
+
+// Il patto si sottoscrive con un codice mandato per posta: un codice per ogni immobile.
+function PattoImmobile({
+  auctionId,
+  titolo,
+  onChiudi,
+  onFatto
+}) {
+  const [doc, setDoc] = React.useState(null);
+  const [letto, setLetto] = React.useState(false);
+  const [approvo, setApprovo] = React.useState(false);
+  const [idCodice, setIdCodice] = React.useState(null);
+  const [codice, setCodice] = React.useState("");
+  const [err, setErr] = React.useState("");
+  const [busy, setBusy] = React.useState(false);
+  React.useEffect(() => {
+    getSB().rpc("documento_in_vigore", {
+      p_codice: "patto_immobili"
+    }).then(({
+      data
+    }) => setDoc(data && data.id ? data : {
+      errore: true
+    }));
+  }, []);
+  const chiedi = async () => {
+    if (!letto || !approvo) {
+      setErr("Servono entrambe le conferme.");
+      return;
+    }
+    setBusy(true);
+    setErr("");
+    const {
+      data,
+      error
+    } = await getSB().rpc("richiedi_codice", {
+      p_scopo: "accettazione",
+      p_riferimento: doc.id
+    });
+    setBusy(false);
+    if (error) {
+      setErr(error.message);
+      return;
+    }
+    setIdCodice(data && data[0] && data[0].id_codice);
+    setCodice("");
+  };
+  const conferma = async () => {
+    setBusy(true);
+    setErr("");
+    const sb = getSB();
+    const c = await sb.rpc("conferma_codice", {
+      p_codice_id: idCodice,
+      p_codice: codice.trim()
+    });
+    const esito = c.data && c.data[0] && c.data[0].esito;
+    if (c.error || esito !== "confermato") {
+      setBusy(false);
+      setErr(c.error ? c.error.message : esito === "troppi_tentativi" ? "Troppi tentativi: chiedi un codice nuovo." : "Codice non valido o scaduto.");
+      return;
+    }
+    const a = await sb.rpc("accetta_documento", {
+      p_codice_doc: "patto_immobili",
+      p_metodo: "codice_email",
+      p_codice_id: idCodice
+    });
+    const b = a.error ? a : await sb.rpc("richiedi_accesso_immobile", {
+      p_auction: auctionId,
+      p_codice_id: idCodice
+    });
+    setBusy(false);
+    if (b.error) {
+      setErr(b.error.message);
+      return;
+    }
+    onFatto();
+  };
+  return /*#__PURE__*/React.createElement("div", {
+    onClick: e => {
+      if (e.target === e.currentTarget) onChiudi();
+    },
+    style: OVERLAY_STILE
+  }, /*#__PURE__*/React.createElement("div", {
+    style: PANNELLO_STILE
+  }, /*#__PURE__*/React.createElement("div", {
+    style: {
+      fontFamily: "Georgia,serif",
+      fontSize: "1.05rem",
+      marginBottom: ".3rem"
+    }
+  }, "Documenti e visite"), /*#__PURE__*/React.createElement("div", {
+    style: {
+      fontSize: ".75rem",
+      color: "rgba(0,0,0,.55)",
+      marginBottom: ".6rem"
+    }
+  }, titolo), !doc && /*#__PURE__*/React.createElement("div", {
+    style: {
+      fontSize: ".8rem"
+    }
+  }, "Carico il testo…"), doc && doc.errore && /*#__PURE__*/React.createElement("div", {
+    style: {
+      fontSize: ".8rem"
+    }
+  }, "Il patto non è ancora pubblicato: scrivi a ", EMAIL_ASSISTENZA, "."), doc && !doc.errore && !idCodice && /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement("div", {
+    style: TESTO_LEGALE_STILE
+  }, doc.testo), /*#__PURE__*/React.createElement("label", {
+    style: {
+      display: "flex",
+      gap: ".5rem",
+      fontSize: ".78rem",
+      marginBottom: ".45rem",
+      cursor: "pointer"
+    }
+  }, /*#__PURE__*/React.createElement("input", {
+    type: "checkbox",
+    checked: letto,
+    onChange: e => setLetto(e.target.checked)
+  }), /*#__PURE__*/React.createElement("span", null, "Ho letto il patto e lo sottoscrivo per questo immobile.")), /*#__PURE__*/React.createElement("label", {
+    style: {
+      display: "flex",
+      gap: ".5rem",
+      fontSize: ".78rem",
+      marginBottom: ".45rem",
+      cursor: "pointer"
+    }
+  }, /*#__PURE__*/React.createElement("input", {
+    type: "checkbox",
+    checked: approvo,
+    onChange: e => setApprovo(e.target.checked)
+  }), /*#__PURE__*/React.createElement("span", null, "Ai sensi degli artt. 1341 e 1342 c.c. approvo specificamente gli articoli 3 e 4."))), idCodice && /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement("div", {
+    style: {
+      fontSize: ".8rem",
+      lineHeight: 1.55,
+      marginBottom: ".6rem"
+    }
+  }, "Ti abbiamo mandato per posta il codice di sottoscrizione. Vale dieci minuti."), /*#__PURE__*/React.createElement("input", {
+    style: {
+      ...CAMPO_STILE,
+      fontSize: "1.1rem",
+      letterSpacing: ".3em",
+      textAlign: "center"
+    },
+    value: codice,
+    maxLength: 6,
+    inputMode: "numeric",
+    placeholder: "000000",
+    onChange: e => setCodice(e.target.value.replace(/\D/g, ""))
+  }), /*#__PURE__*/React.createElement("span", {
+    style: {
+      fontSize: ".72rem",
+      color: "#9a6414",
+      cursor: "pointer"
+    },
+    onClick: chiedi
+  }, "Non è arrivato? Mandane un altro")), err && /*#__PURE__*/React.createElement("div", {
+    style: {
+      fontSize: ".76rem",
+      color: "#C0392B",
+      margin: ".4rem 0"
+    }
+  }, err), /*#__PURE__*/React.createElement("div", {
+    style: {
+      display: "flex",
+      justifyContent: "flex-end",
+      gap: ".5rem",
+      marginTop: ".6rem"
+    }
+  }, /*#__PURE__*/React.createElement("button", {
+    onClick: onChiudi,
+    style: {
+      padding: ".45rem .9rem",
+      border: "1px solid rgba(0,0,0,.2)",
+      background: "transparent",
+      borderRadius: "2px",
+      cursor: "pointer",
+      fontSize: ".8rem"
+    }
+  }, "Annulla"), doc && !doc.errore && !idCodice && /*#__PURE__*/React.createElement("button", {
+    disabled: busy,
+    onClick: chiedi,
+    style: {
+      padding: ".45rem .9rem",
+      border: "none",
+      background: "#C8852A",
+      color: "#fff",
+      borderRadius: "2px",
+      cursor: "pointer",
+      fontSize: ".8rem",
+      fontWeight: 600,
+      opacity: busy ? .5 : 1
+    }
+  }, "Ricevi il codice"), idCodice && /*#__PURE__*/React.createElement("button", {
+    disabled: busy || codice.length !== 6,
+    onClick: conferma,
+    style: {
+      padding: ".45rem .9rem",
+      border: "none",
+      background: "#C8852A",
+      color: "#fff",
+      borderRadius: "2px",
+      cursor: "pointer",
+      fontSize: ".8rem",
+      fontWeight: 600,
+      opacity: busy || codice.length !== 6 ? .5 : 1
+    }
+  }, "Sottoscrivi"))));
+}
+
+// Nella scheda del lotto: documenti riservati e visita.
+function ImmobileRiservato({
+  item,
+  user
+}) {
+  const [st, setSt] = React.useState(null);
+  const [docs, setDocs] = React.useState([]);
+  const [patto, setPatto] = React.useState(false);
+  const [pref, setPref] = React.useState("");
+  const [msg, setMsg] = React.useState({
+    t: "",
+    ok: true
+  });
+  const [busy, setBusy] = React.useState(false);
+  const uid = user && user.id;
+  const carica = React.useCallback(async () => {
+    if (!window.supabase || !uid) return;
+    const sb = getSB();
+    const r = await sb.rpc("stato_immobile", {
+      p_auction: item.id
+    });
+    const s = r.data && r.data[0] || null;
+    setSt(s);
+    if (s && (s.ha_accesso || s.venditore)) {
+      const d = await sb.rpc("documenti_del_lotto", {
+        p_auction: item.id
+      });
+      setDocs(d.data || []);
+    }
+  }, [uid, item.id]);
+  React.useEffect(() => {
+    carica();
+  }, [carica]);
+  const apri = async d => {
+    const sb = getSB();
+    const r = await sb.rpc("apri_documento_immobile", {
+      p_id: d.id
+    });
+    if (r.error) {
+      setMsg({
+        t: r.error.message,
+        ok: false
+      });
+      return;
+    }
+    const u = await sb.storage.from("documents").createSignedUrl(r.data, 120);
+    if (u.error) {
+      setMsg({
+        t: "Non riesco ad aprire il documento: " + u.error.message,
+        ok: false
+      });
+      return;
+    }
+    window.open(u.data.signedUrl, "_blank", "noopener");
+  };
+  const prenota = async () => {
+    if (!pref.trim()) {
+      setMsg({
+        t: "Indica giorni e orari in cui sei disponibile.",
+        ok: false
+      });
+      return;
+    }
+    setBusy(true);
+    const r = await getSB().rpc("prenota_visita", {
+      p_auction: item.id,
+      p_preferenza: pref
+    });
+    setBusy(false);
+    if (r.error) {
+      setMsg({
+        t: r.error.message,
+        ok: false
+      });
+      return;
+    }
+    setPref("");
+    setMsg({
+      t: "Richiesta inviata: ti scriviamo con data e ora della visita.",
+      ok: true
+    });
+    carica();
+  };
+  const box = children => /*#__PURE__*/React.createElement("div", {
+    style: {
+      border: "1px solid var(--border)",
+      borderRadius: "2px",
+      padding: ".75rem .85rem",
+      margin: ".9rem 0",
+      fontSize: ".8rem",
+      lineHeight: 1.55
+    }
+  }, /*#__PURE__*/React.createElement("div", {
+    style: {
+      fontWeight: 600,
+      marginBottom: ".35rem"
+    }
+  }, "📁 Documenti e visite"), children);
+  if (!uid) return box(/*#__PURE__*/React.createElement("span", {
+    style: {
+      color: "var(--muted)"
+    }
+  }, "Accedi per chiedere i documenti dell'immobile e prenotare una visita."));
+  if (!st) return null;
+  if (st.venditore) return box(/*#__PURE__*/React.createElement("span", {
+    style: {
+      color: "var(--muted)"
+    }
+  }, "È un tuo immobile: i documenti riservati li gestisci dalla tua area, sezione Le mie aste (", st.n_documenti, " caricati)."));
+  if (!st.ha_accesso) return box(/*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement("div", {
+    style: {
+      color: "var(--muted)",
+      marginBottom: ".5rem"
+    }
+  }, st.n_documenti > 0 ? "Il venditore ha messo a disposizione " + st.n_documenti + (st.n_documenti === 1 ? " documento riservato" : " documenti riservati") + " (visure, planimetrie, provenienza). " : "", "Per consultarli e per prenotare una visita sottoscrivi con un codice il patto di riservatezza e di non elusione per questo immobile."), bottoncino("Leggi e sottoscrivi il patto", () => setPatto(true), "#C8852A"), patto && /*#__PURE__*/React.createElement(PattoImmobile, {
+    auctionId: item.id,
+    titolo: item.title,
+    onChiudi: () => setPatto(false),
+    onFatto: () => {
+      setPatto(false);
+      carica();
+    }
+  })));
+  const visitaAperta = st.visita_stato === "richiesta" || st.visita_stato === "fissata";
+  return box(/*#__PURE__*/React.createElement(React.Fragment, null, docs.length === 0 && /*#__PURE__*/React.createElement("div", {
+    style: {
+      color: "var(--muted)"
+    }
+  }, "Il venditore non ha ancora caricato documenti."), docs.map(d => /*#__PURE__*/React.createElement("div", {
+    key: d.id,
+    style: {
+      display: "flex",
+      justifyContent: "space-between",
+      gap: ".5rem",
+      alignItems: "center",
+      padding: ".25rem 0"
+    }
+  }, /*#__PURE__*/React.createElement("span", null, "📄 ", d.titolo), bottoncino("Apri", () => apri(d), "#9a6414"))), /*#__PURE__*/React.createElement("div", {
+    style: {
+      fontSize: ".7rem",
+      color: "var(--muted)",
+      margin: ".4rem 0 .7rem"
+    }
+  }, "Ogni apertura viene registrata. I documenti sono riservati: vedi il patto che hai sottoscritto."), st.visita_stato === "richiesta" && /*#__PURE__*/React.createElement("div", null, "🗓 Visita richiesta: ti scriviamo con data e ora."), st.visita_stato === "fissata" && /*#__PURE__*/React.createElement("div", null, "🗓 Visita fissata per il ", /*#__PURE__*/React.createElement("strong", null, new Date(st.visita_data).toLocaleString("it-IT", {
+    dateStyle: "long",
+    timeStyle: "short"
+  })), st.visita_nota ? ". " + st.visita_nota : ""), st.visita_stato === "annullata" && /*#__PURE__*/React.createElement("div", {
+    style: {
+      color: "#C0392B",
+      marginBottom: ".4rem"
+    }
+  }, "Ultima visita annullata", st.visita_nota ? ": " + st.visita_nota : "", "."), !visitaAperta && /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement("input", {
+    style: {
+      ...CAMPO_STILE,
+      marginTop: ".3rem"
+    },
+    value: pref,
+    onChange: e => setPref(e.target.value),
+    placeholder: "Quando sei disponibile? Es. sabato mattina, giorni feriali dopo le 17"
+  }), bottoncino(busy ? "Invio…" : "Chiedi una visita", prenota, "#C8852A", !busy)), msg.t && /*#__PURE__*/React.createElement("div", {
+    style: {
+      fontSize: ".75rem",
+      color: msg.ok ? "#2f8a60" : "#C0392B",
+      marginTop: ".4rem"
+    }
+  }, msg.t)));
+}
+
+// Nella tua area, sotto ogni immobile messo in vendita.
+function DocumentiImmobileVenditore({
+  auctionId,
+  sellerId
+}) {
+  const [docs, setDocs] = React.useState([]);
+  const [titolo, setTitolo] = React.useState("");
+  const [file, setFile] = React.useState(null);
+  const [aperto, setAperto] = React.useState(false);
+  const [msg, setMsg] = React.useState({
+    t: "",
+    ok: true
+  });
+  const [busy, setBusy] = React.useState(false);
+  const [chiave, setChiave] = React.useState(0);
+  const carica = React.useCallback(async () => {
+    if (!window.supabase) return;
+    const r = await getSB().rpc("documenti_del_lotto", {
+      p_auction: auctionId
+    });
+    setDocs(r.data || []);
+  }, [auctionId]);
+  React.useEffect(() => {
+    if (aperto) carica();
+  }, [aperto, carica]);
+  const aggiungi = async () => {
+    if (!titolo.trim() || !file) {
+      setMsg({
+        t: "Scrivi che documento è e scegli il file.",
+        ok: false
+      });
+      return;
+    }
+    if (file.size > 15 * 1024 * 1024) {
+      setMsg({
+        t: "Il file supera 15 MB.",
+        ok: false
+      });
+      return;
+    }
+    setBusy(true);
+    setMsg({
+      t: "",
+      ok: true
+    });
+    const sb = getSB();
+    const ext = (file.name.split(".").pop() || "pdf").toLowerCase().replace(/[^a-z0-9]/g, "");
+    const percorso = sellerId + "/immobili/" + auctionId + "/" + Date.now() + "." + ext;
+    const up = await sb.storage.from("documents").upload(percorso, file, {
+      upsert: false
+    });
+    if (up.error) {
+      setBusy(false);
+      setMsg({
+        t: "Caricamento non riuscito: " + up.error.message,
+        ok: false
+      });
+      return;
+    }
+    const r = await sb.rpc("aggiungi_documento_immobile", {
+      p_auction: auctionId,
+      p_titolo: titolo,
+      p_percorso: percorso
+    });
+    setBusy(false);
+    if (r.error) {
+      setMsg({
+        t: r.error.message,
+        ok: false
+      });
+      return;
+    }
+    setTitolo("");
+    setFile(null);
+    setChiave(k => k + 1);
+    setMsg({
+      t: "Documento aggiunto.",
+      ok: true
+    });
+    carica();
+  };
+  const togli = async d => {
+    const ok = await chiediDialogo({
+      titolo: "Togliere il documento?",
+      testo: d.titolo + "\n\nChi ha sottoscritto il patto non lo vedrà più.",
+      confermaTesto: "Togli",
+      pericolo: true
+    });
+    if (!ok) return;
+    const r = await getSB().rpc("rimuovi_documento_immobile", {
+      p_id: d.id
+    });
+    if (r.error) {
+      setMsg({
+        t: r.error.message,
+        ok: false
+      });
+      return;
+    }
+    carica();
+  };
+  return /*#__PURE__*/React.createElement("div", {
+    style: {
+      marginTop: ".6rem"
+    }
+  }, /*#__PURE__*/React.createElement("span", {
+    onClick: () => setAperto(!aperto),
+    style: {
+      fontSize: ".74rem",
+      color: "var(--amber)",
+      cursor: "pointer"
+    }
+  }, "📁 Documenti riservati ", aperto ? "−" : "+"), aperto && /*#__PURE__*/React.createElement("div", {
+    style: {
+      fontSize: ".76rem",
+      lineHeight: 1.55,
+      marginTop: ".45rem"
+    }
+  }, /*#__PURE__*/React.createElement("div", {
+    style: {
+      color: "var(--muted)",
+      marginBottom: ".45rem"
+    }
+  }, "Visure, planimetrie, atto di provenienza, APE: li vede solo chi sottoscrive con un codice il patto di riservatezza e di non elusione per questo immobile, e ogni apertura viene registrata."), docs.map(d => /*#__PURE__*/React.createElement("div", {
+    key: d.id,
+    style: {
+      display: "flex",
+      justifyContent: "space-between",
+      alignItems: "center",
+      gap: ".5rem",
+      padding: ".2rem 0"
+    }
+  }, /*#__PURE__*/React.createElement("span", null, "📄 ", d.titolo), bottoncino("Togli", () => togli(d), "#C0392B"))), /*#__PURE__*/React.createElement("input", {
+    style: {
+      ...CAMPO_STILE,
+      marginTop: ".4rem"
+    },
+    value: titolo,
+    onChange: e => setTitolo(e.target.value),
+    placeholder: "Che documento è? Es. Visura catastale"
+  }), /*#__PURE__*/React.createElement("input", {
+    key: chiave,
+    style: {
+      ...CAMPO_STILE,
+      border: "none",
+      padding: 0
+    },
+    type: "file",
+    accept: "application/pdf,image/*",
+    onChange: e => setFile(e.target.files && e.target.files[0])
+  }), bottoncino(busy ? "Carico…" : "Aggiungi il documento", aggiungi, "#C8852A", !busy), msg.t && /*#__PURE__*/React.createElement("div", {
+    style: {
+      color: msg.ok ? "#2f8a60" : "#C0392B",
+      marginTop: ".35rem"
+    }
+  }, msg.t)));
+}
+
+// Pannello: accessi e visite.
+function ImmobiliTab() {
+  const [righe, setRighe] = React.useState(null);
+  const [err, setErr] = React.useState("");
+  const [busy, setBusy] = React.useState(null);
+  const carica = React.useCallback(async () => {
+    if (!window.supabase) return;
+    const r = await getSB().rpc("registro_immobili");
+    if (r.error) {
+      setErr(r.error.message);
+      setRighe([]);
+      return;
+    }
+    setErr("");
+    setRighe(r.data || []);
+  }, []);
+  React.useEffect(() => {
+    carica();
+  }, [carica]);
+  const agisci = async (r, azione) => {
+    let data = null,
+      nota = null;
+    if (azione === "fissa") {
+      const d = await chiediDialogo({
+        titolo: "Fissare la visita",
+        testo: r.lotto + " — " + r.utente + "\nDisponibilità: " + r.preferenza,
+        campi: [{
+          nome: "quando",
+          etichetta: "Data e ora (es. 14/12/2026 10:30)",
+          obbligatorio: true
+        }, {
+          nome: "nota",
+          etichetta: "Indicazioni per le parti (facoltative)",
+          multilinea: true
+        }],
+        confermaTesto: "Fissa e avvisa"
+      });
+      if (!d) return;
+      const m = String(d.quando).trim().match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})\s+(\d{1,2})[:.](\d{2})$/);
+      if (!m) {
+        alert("Scrivi la data così: 14/12/2026 10:30");
+        return;
+      }
+      data = new Date(+m[3], +m[2] - 1, +m[1], +m[4], +m[5]).toISOString();
+      nota = d.nota || null;
+    } else if (azione === "annulla") {
+      const d = await chiediDialogo({
+        titolo: "Annullare la visita",
+        testo: r.lotto + " — " + r.utente,
+        campi: [{
+          nome: "nota",
+          etichetta: "Motivo (lo legge chi l'ha chiesta)",
+          obbligatorio: true,
+          multilinea: true
+        }],
+        confermaTesto: "Annulla la visita",
+        pericolo: true
+      });
+      if (!d) return;
+      nota = d.nota;
+    }
+    setBusy(r.id);
+    const res = await getSB().rpc("gestisci_visita", {
+      p_id: r.id,
+      p_azione: azione,
+      p_data: data,
+      p_nota: nota
+    });
+    setBusy(null);
+    if (res.error) {
+      alert(res.error.message);
+      return;
+    }
+    carica();
+  };
+  const quando = t => t ? new Date(t).toLocaleString("it-IT", {
+    dateStyle: "short",
+    timeStyle: "short"
+  }) : "";
+  const visite = (righe || []).filter(r => r.tipo === "visita");
+  const accessi = (righe || []).filter(r => r.tipo === "accesso");
+  return /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement("div", {
+    className: "admtitle"
+  }, "🏠 Immobili"), err && /*#__PURE__*/React.createElement("div", {
+    style: {
+      fontSize: ".8rem",
+      color: "#C0392B"
+    }
+  }, err), righe === null && /*#__PURE__*/React.createElement("div", {
+    style: {
+      fontSize: ".82rem",
+      color: "var(--muted)"
+    }
+  }, "Carico…"), /*#__PURE__*/React.createElement("div", {
+    style: {
+      fontSize: ".66rem",
+      letterSpacing: ".1em",
+      textTransform: "uppercase",
+      color: "var(--muted)",
+      margin: ".4rem 0 .6rem"
+    }
+  }, "Visite"), righe && visite.length === 0 && /*#__PURE__*/React.createElement("div", {
+    style: {
+      fontSize: ".8rem",
+      color: "var(--muted)",
+      marginBottom: ".8rem"
+    }
+  }, "Nessuna richiesta di visita."), visite.map(r => /*#__PURE__*/React.createElement("div", {
+    key: r.id,
+    style: {
+      border: "1px solid var(--border)",
+      borderRadius: "2px",
+      padding: ".7rem .85rem",
+      marginBottom: ".5rem",
+      fontSize: ".78rem",
+      opacity: busy === r.id ? .5 : 1
+    }
+  }, /*#__PURE__*/React.createElement("div", {
+    style: {
+      fontWeight: 600
+    }
+  }, r.lotto, " ", /*#__PURE__*/React.createElement("span", {
+    style: {
+      fontWeight: 400,
+      color: "var(--muted)"
+    }
+  }, "— ", r.stato)), /*#__PURE__*/React.createElement("div", {
+    style: {
+      color: "var(--muted)"
+    }
+  }, r.utente, " ", r.codice, " · ", r.email, r.telefono ? " · " + r.telefono : "", " · chiesta il ", quando(r.quando)), /*#__PURE__*/React.createElement("div", null, "Disponibilità: ", r.preferenza), r.data_visita && /*#__PURE__*/React.createElement("div", null, "Fissata per il ", quando(r.data_visita)), r.nota && /*#__PURE__*/React.createElement("div", {
+    style: {
+      color: "var(--muted)"
+    }
+  }, "Nota: ", r.nota), /*#__PURE__*/React.createElement("div", {
+    style: {
+      display: "flex",
+      gap: ".4rem",
+      flexWrap: "wrap",
+      marginTop: ".4rem"
+    }
+  }, (r.stato === "richiesta" || r.stato === "fissata") && bottoncino(r.stato === "fissata" ? "Sposta" : "Fissa la visita", () => agisci(r, "fissa"), "#2f8a60", busy !== r.id), r.stato === "fissata" && bottoncino("Svolta", () => agisci(r, "svolta"), "var(--muted)", busy !== r.id), (r.stato === "richiesta" || r.stato === "fissata") && bottoncino("Annulla", () => agisci(r, "annulla"), "#C0392B", busy !== r.id)))), /*#__PURE__*/React.createElement("div", {
+    style: {
+      fontSize: ".66rem",
+      letterSpacing: ".1em",
+      textTransform: "uppercase",
+      color: "var(--muted)",
+      margin: "1.2rem 0 .6rem"
+    }
+  }, "Patti sottoscritti e documenti consultati"), righe && accessi.length === 0 && /*#__PURE__*/React.createElement("div", {
+    style: {
+      fontSize: ".8rem",
+      color: "var(--muted)"
+    }
+  }, "Nessun patto sottoscritto."), accessi.map(r => /*#__PURE__*/React.createElement("div", {
+    key: r.id,
+    style: {
+      fontSize: ".76rem",
+      padding: ".35rem 0",
+      borderBottom: "1px solid var(--border)"
+    }
+  }, /*#__PURE__*/React.createElement("strong", null, r.lotto), " — ", r.utente, " ", r.codice, " · ", r.email, " · patto del ", quando(r.quando), " · documenti aperti: ", r.documenti_visti)));
+}
+
 // Il pezzo che mancava per chiudere un'asta vera: chi deve pagare, entro
 // quando, quanto, e i tre gesti dell'operatore — incassato, girato, decaduto.
 function SaldiTab() {
@@ -12061,7 +12844,7 @@ function AdminPanel({
     className: "ascn"
   }, n)))), /*#__PURE__*/React.createElement("div", {
     className: "tabs"
-  }, [["items", "Oggetti & Aste"], ["users", "Anagrafica Iscritti"], ["sellers", "Venditori"], ["royalties", "Royalties"], ["cauzione", "Cauzione"], ["richieste", "✉ Richieste"], ["saldi", "💶 Saldi"], ["verifiche", "🪪 Verifiche"], ["contabilita", "📋 Contabilità"], ["settings", "Impostazioni"]].map(([k, v]) => /*#__PURE__*/React.createElement("div", {
+  }, [["items", "Oggetti & Aste"], ["users", "Anagrafica Iscritti"], ["sellers", "Venditori"], ["royalties", "Royalties"], ["cauzione", "Cauzione"], ["richieste", "✉ Richieste"], ["saldi", "💶 Saldi"], ["verifiche", "🪪 Verifiche"], ["immobili", "🏠 Immobili"], ["contabilita", "📋 Contabilità"], ["settings", "Impostazioni"]].map(([k, v]) => /*#__PURE__*/React.createElement("div", {
     key: k,
     className: `tab ${tab === k ? "on" : ""}`,
     onClick: () => setTab(k)
@@ -12721,7 +13504,7 @@ function AdminPanel({
       fontSize: ".72rem"
     },
     onClick: () => setResetEmailSent(false)
-  }, "Invia di nuovo")))))), tab === "sellers" && /*#__PURE__*/React.createElement(VenditoriTab, null), tab === "royalties" && /*#__PURE__*/React.createElement(RoyaltiesTab, null), tab === "cauzione" && /*#__PURE__*/React.createElement(CauzioneTab, null), tab === "richieste" && /*#__PURE__*/React.createElement(RichiesteTab, null), tab === "saldi" && /*#__PURE__*/React.createElement(SaldiTab, null), tab === "verifiche" && /*#__PURE__*/React.createElement(VerificheTab, null), tab === "contabilita" && /*#__PURE__*/React.createElement(ContabilitaTab, null), tab === "settings" && /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement("div", {
+  }, "Invia di nuovo")))))), tab === "sellers" && /*#__PURE__*/React.createElement(VenditoriTab, null), tab === "royalties" && /*#__PURE__*/React.createElement(RoyaltiesTab, null), tab === "cauzione" && /*#__PURE__*/React.createElement(CauzioneTab, null), tab === "richieste" && /*#__PURE__*/React.createElement(RichiesteTab, null), tab === "saldi" && /*#__PURE__*/React.createElement(SaldiTab, null), tab === "verifiche" && /*#__PURE__*/React.createElement(VerificheTab, null), tab === "immobili" && /*#__PURE__*/React.createElement(ImmobiliTab, null), tab === "contabilita" && /*#__PURE__*/React.createElement(ContabilitaTab, null), tab === "settings" && /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement("div", {
     className: "admtitle"
   }, "Impostazioni piattaforma"), /*#__PURE__*/React.createElement("p", {
     style: {
@@ -13686,7 +14469,10 @@ function MieAste({
       color: "var(--muted)",
       marginTop: ".3rem"
     }
-  }, "Le aste vengono modificate dall'amministrazione: scrivi cosa va corretto e ci pensiamo noi."), correzioneSu && correzioneSu.id === a.id && /*#__PURE__*/React.createElement("div", {
+  }, "Le aste vengono modificate dall'amministrazione: scrivi cosa va corretto e ci pensiamo noi."), a.categoria === "Immobili" && /*#__PURE__*/React.createElement(DocumentiImmobileVenditore, {
+    auctionId: a.id,
+    sellerId: userId
+  }), correzioneSu && correzioneSu.id === a.id && /*#__PURE__*/React.createElement("div", {
     style: { marginTop: ".6rem" }
   }, /*#__PURE__*/React.createElement(FormCorrezione, {
     tipo: "asta",
@@ -14943,6 +15729,8 @@ function App() {
           mistaData: a.mista_data,
           mistaOra: a.mista_ora,
           lot: a.is_lotto,
+          classeEnergetica: a.classe_energetica,
+          impostaImmobile: a.imposta_immobile || "registro",
           ts: "green",
           left: "—"
         }));
