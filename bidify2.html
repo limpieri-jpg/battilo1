@@ -3965,8 +3965,8 @@ function SellModal({
         data_inizio: f.start ? new Date(f.start).toISOString() : null,
         data_fine: f.auctionType === "asincrona" && f.end ? new Date(f.end).toISOString() : null,
         regime_fiscale: f.regimeFiscale,
-        prezzo_iva: f.cat === "Immobili" && f.impostaImmobile === "da_verificare" ? "da_verificare" : (f.cat === "Immobili" ? f.impostaImmobile === "iva" : f.regimeFiscale === "azienda") ? f.prezzoIva : "non_soggetto",
-        aliquota_iva: (f.cat === "Immobili" ? f.impostaImmobile === "iva" : f.regimeFiscale === "azienda") && ["inclusa", "esclusa"].includes(f.prezzoIva) ? parseFloat(f.aliquotaIva) : null,
+        prezzo_iva: f.cat === "Immobili" ? (f.impostaImmobile === "da_verificare" ? "da_verificare" : f.impostaImmobile === "iva" ? "iva_immobile" : "non_soggetto") : f.regimeFiscale === "azienda" ? f.prezzoIva : "non_soggetto",
+        aliquota_iva: f.cat !== "Immobili" && f.regimeFiscale === "azienda" && ["inclusa", "esclusa"].includes(f.prezzoIva) ? parseFloat(f.aliquotaIva) : null,
         imposta_immobile: f.cat === "Immobili" ? f.impostaImmobile : null,
         saldo_giorni: f.cat === "Immobili" && f.saldoGiorni ? parseInt(f.saldoGiorni, 10) : null,
         classe_energetica: f.cat === "Immobili" ? f.classeEnergetica || null : null,
@@ -4178,11 +4178,7 @@ function SellModal({
       display: "block",
       lineHeight: 1.6
     }
-  }, f.impostaImmobile === "da_verificare" ? "Sulla scheda comparirà «tassazione da verificare»: registro o IVA è spesso una questione tecnica, si chiarisce con un professionista prima del saldo." : f.impostaImmobile === "registro" ? "Imposta di registro: 2% prima casa / 9% seconda casa (min. € 1.000) + imposte ipotecaria e catastale fisse, a carico dell'acquirente e versate al notaio. Il prezzo non ha IVA." : "IVA al 4% (prima casa agevolata) o 10% / 22% per altre tipologie — secondo normativa DPR 633/72."))), f.cat === "Immobili" && f.impostaImmobile === "iva" && /*#__PURE__*/React.createElement(SceltaIvaPrezzo, {
-    f: f,
-    upd: upd,
-    aliquote: [4, 10, 22]
-  }), f.cat === "Immobili" && /*#__PURE__*/React.createElement("div", {
+  }, f.impostaImmobile === "da_verificare" ? "Sulla scheda comparirà «tassazione da verificare»: registro o IVA è spesso una questione tecnica, si chiarisce con un professionista prima del saldo." : f.impostaImmobile === "registro" ? "Imposta di registro: 2% prima casa / 9% seconda casa (min. € 1.000) + imposte ipotecaria e catastale fisse, a carico dell'acquirente e versate al notaio. Il prezzo non ha IVA." : "Vendita soggetta a IVA: non serve indicare l'aliquota, che dipende da molte variabili. L'importo dell'IVA si definisce con un professionista e viene comunicato all'aggiudicatario prima del saldo."))), f.cat === "Immobili" && /*#__PURE__*/React.createElement("div", {
     className: "fg"
   }, /*#__PURE__*/React.createElement("label", {
     className: "fl"
@@ -10066,7 +10062,7 @@ const PAGINE_SITO = {
     "p": [
      "Sulla scheda di ogni lotto trovi prezzo base, rilancio minimo, cauzione richiesta, tipo di asta e data di apertura. Per le aste miste trovi anche sede e orario della sala.",
      "La cauzione è normalmente il 10% del prezzo base, salvo diversa indicazione sul lotto.",
-     "Sulla scheda trovi anche come va letto il prezzo. Chi vende da privato vende senza IVA. Un'azienda può indicare il prezzo IVA inclusa oppure oltre IVA: in questo caso le offerte sono al netto dell'IVA, e al saldo si aggiunge l'IVA sul prezzo con l'aliquota indicata. Per gli immobili la scheda dice se la vendita è soggetta a imposta di registro, che paghi al notaio, o a IVA. Se trovi scritto «tassazione da verificare», il venditore non ha ancora potuto indicarlo: le eventuali imposte ti vengono comunicate prima della scadenza del saldo."
+     "Sulla scheda trovi anche come va letto il prezzo. Chi vende da privato vende senza IVA. Un'azienda può indicare il prezzo IVA inclusa oppure oltre IVA: in questo caso le offerte sono al netto dell'IVA, e al saldo si aggiunge l'IVA sul prezzo con l'aliquota indicata. Per gli immobili la scheda dice se la vendita è soggetta a imposta di registro, che paghi al notaio, o a IVA: in questo caso l'aliquota dipende da molti fattori, e l'importo dell'IVA ti viene comunicato prima della scadenza del saldo. Se trovi scritto «tassazione da verificare», il venditore non ha ancora potuto indicarlo: le eventuali imposte ti vengono comunicate prima della scadenza del saldo."
     ]
    },
    {
@@ -10232,7 +10228,7 @@ const PAGINE_SITO = {
     "h": "Se vendi come azienda",
     "p": [
      "Indichi se il prezzo è IVA inclusa o oltre IVA, e l'aliquota. Se è oltre IVA, all'aggiudicatario chiediamo anche l'IVA sul prezzo e te la giriamo insieme al prezzo. In entrambi i casi la fattura all'aggiudicatario la emetti tu.",
-     "Per un immobile indichi se la vendita è soggetta a imposta di registro o a IVA. Con l'imposta di registro il prezzo non ha IVA e le imposte le paga l'acquirente al notaio. Se non lo sai con certezza, e per gli immobili capita spesso, scegli «da verificare»: sulla scheda comparirà «tassazione da verificare» e il punto si chiarisce con un professionista prima del saldo."
+     "Per un immobile indichi soltanto se la vendita è soggetta a imposta di registro o a IVA, senza aliquota: dipende da troppe variabili, e l'importo si definisce prima del saldo. Con l'imposta di registro il prezzo non ha IVA e le imposte le paga l'acquirente al notaio. Se non lo sai con certezza, e per gli immobili capita spesso, scegli «da verificare»: sulla scheda comparirà «tassazione da verificare» e il punto si chiarisce con un professionista prima del saldo."
     ]
    },
    {
@@ -12258,13 +12254,14 @@ function etichettaIva(item) {
   if (item && item.prezzoIva === "esclusa") return " · oltre IVA " + a;
   if (item && item.prezzoIva === "inclusa") return " · IVA " + a + " inclusa";
   if (item && item.prezzoIva === "da_verificare") return " · tassazione da verificare";
+  if (item && item.prezzoIva === "iva_immobile") return " · soggetta a IVA";
   return "";
 }
 function testoBadgeIva(item) {
   if (item.prezzoIva === "da_verificare" || item.impostaImmobile === "da_verificare") return "⚠️ Tassazione da verificare";
   if (item.cat === "Immobili") {
     if (item.impostaImmobile !== "iva") return "📋 Imposta di registro";
-    return "🏢 Vendita con IVA" + etichettaIva(item).replace(" · ", " — ");
+    return "🏢 Vendita soggetta a IVA";
   }
   if (item.prezzoIva === "esclusa") return "💶 Prezzo oltre IVA " + String(item.aliquotaIva || "").replace(".", ",") + "%";
   if (item.prezzoIva === "inclusa") return "💶 IVA " + String(item.aliquotaIva || "").replace(".", ",") + "% inclusa";
