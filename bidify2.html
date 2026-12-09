@@ -7681,7 +7681,7 @@ function ChatUtente({
       color: "rgba(253,250,246,.28)",
       marginTop: ".15rem"
     }
-  }, m.ora, " · ", m.mio ? "tu" : (m.userName || "Banditore")))))), /*#__PURE__*/React.createElement("div", {
+  }, m.ora, " · ", m.mio ? "tu" : "Banditore"))))), /*#__PURE__*/React.createElement("div", {
     style: {
       display: "flex",
       gap: ".4rem",
@@ -8255,6 +8255,12 @@ function SchedaGara({
     setMsgOp("");
     ricaricaChat();
   };
+  const inviaPrivatoA = async (userId, testo) => {
+    const { error } = await getSB().rpc("invia_messaggio", { p_auction: asta.id, p_testo: testo, p_destinatario: userId });
+    if (error) return error.message;
+    ricaricaChat();
+    return null;
+  };
   const inviaPrivato = async userId => {
     if (!msgPriv.trim()) return;
     const { error } = await getSB().rpc("invia_messaggio", {
@@ -8786,7 +8792,7 @@ function SchedaGara({
       color: "rgba(253,250,246,.25)",
       marginTop: ".15rem"
     }
-  }, m.ora, " · ", m.mio ? "tu" : (m.userName || "Banditore"))))))), !isOperatore && utenteId && /*#__PURE__*/React.createElement(ChatUtente, {
+  }, m.ora, " · ", m.mio ? "tu" : "Banditore")))))), !isOperatore && utenteId && /*#__PURE__*/React.createElement(ChatUtente, {
     messaggi: chat.filter(m => m.tipo === "operatore-privato" || m.tipo === "utente"),
     onInvia: inviaDaUtente
   }), isOperatore && /*#__PURE__*/React.createElement("div", {
@@ -9116,98 +9122,11 @@ function SchedaGara({
       color: "rgba(253,250,246,.4)",
       marginBottom: ".75rem"
     }
-  }, "💬 Chat"), chat.filter(m => m.tipo === "utente").length > 0 && /*#__PURE__*/React.createElement("div", {
-    style: {
-      marginBottom: ".75rem"
-    }
-  }, /*#__PURE__*/React.createElement("div", {
-    style: {
-      fontSize: ".63rem",
-      color: "#e05c4e",
-      letterSpacing: ".07em",
-      textTransform: "uppercase",
-      marginBottom: ".4rem"
-    }
-  }, "📩 Messaggi privati ricevuti"), chat.filter(m => m.tipo === "utente").map(m => /*#__PURE__*/React.createElement("div", {
-    key: m.id,
-    style: {
-      background: "rgba(224,92,78,.07)",
-      border: "1px solid rgba(224,92,78,.2)",
-      borderRadius: "2px",
-      padding: ".5rem .7rem",
-      marginBottom: ".35rem"
-    }
-  }, /*#__PURE__*/React.createElement("div", {
-    style: {
-      fontSize: ".7rem",
-      color: "#e05c4e",
-      fontWeight: 500,
-      marginBottom: ".2rem"
-    }
-  }, m.userName, " (", m.userId, ")"), /*#__PURE__*/React.createElement("div", {
-    style: {
-      fontSize: ".74rem",
-      color: "rgba(253,250,246,.7)"
-    }
-  }, m.testo), /*#__PURE__*/React.createElement("div", {
-    style: {
-      display: "flex",
-      justifyContent: "space-between",
-      alignItems: "center",
-      marginTop: ".35rem"
-    }
-  }, /*#__PURE__*/React.createElement("span", {
-    style: {
-      fontSize: ".62rem",
-      color: "rgba(253,250,246,.25)"
-    }
-  }, m.ora), /*#__PURE__*/React.createElement("button", {
-    onClick: () => {
-      setChatPriv(m.userId);
-    },
-    style: {
-      fontSize: ".65rem",
-      background: "rgba(224,92,78,.15)",
-      border: "1px solid rgba(224,92,78,.3)",
-      color: "#e05c4e",
-      padding: ".15rem .5rem",
-      borderRadius: "1px",
-      cursor: "pointer"
-    }
-  }, "↩ Rispondi")), chatPriv === m.userId && /*#__PURE__*/React.createElement("div", {
-    style: {
-      marginTop: ".5rem",
-      display: "flex",
-      gap: ".4rem"
-    }
-  }, /*#__PURE__*/React.createElement("input", {
-    value: msgPriv,
-    onChange: e => setMsgPriv(e.target.value),
-    onKeyDown: e => e.key === "Enter" && inviaPrivato(m.userId),
-    placeholder: "Risposta privata...",
-    style: {
-      flex: 1,
-      background: "rgba(253,250,246,.08)",
-      border: "1px solid rgba(253,250,246,.15)",
-      color: "#FDFAF6",
-      padding: ".4rem .6rem",
-      borderRadius: "2px",
-      fontFamily: "'DM Sans',sans-serif",
-      fontSize: ".74rem",
-      outline: "none"
-    }
-  }), /*#__PURE__*/React.createElement("button", {
-    onClick: () => inviaPrivato(m.userId),
-    style: {
-      background: "rgba(200,133,42,.2)",
-      border: "1px solid rgba(200,133,42,.35)",
-      color: "#C8852A",
-      padding: ".4rem .7rem",
-      borderRadius: "2px",
-      cursor: "pointer",
-      fontSize: ".74rem"
-    }
-  }, "→"))))), /*#__PURE__*/React.createElement("div", {
+  }, "💬 Chat"), /*#__PURE__*/React.createElement(ConversazioniBanditore, {
+    chat: chat,
+    partecipanti: partecipanti,
+    invia: inviaPrivatoA
+  }), /*#__PURE__*/React.createElement("div", {
     style: {
       marginTop: "auto"
     }
@@ -9236,7 +9155,13 @@ function SchedaGara({
       background: chatDest === v ? "rgba(200,133,42,.15)" : "transparent",
       color: chatDest === v ? "#C8852A" : "rgba(253,250,246,.5)"
     }
-  }, l))), /*#__PURE__*/React.createElement("div", {
+  }, l))), chatDest === "privato" && /*#__PURE__*/React.createElement("select", {
+    value: chatPriv || "",
+    onChange: e => setChatPriv(e.target.value || null),
+    style: { width: "100%", marginBottom: ".4rem", background: "#1C1A17", border: "1px solid rgba(253,250,246,.15)", color: "#FDFAF6",
+             padding: ".45rem .6rem", borderRadius: "2px", fontFamily: "'DM Sans',sans-serif", fontSize: ".74rem" }
+  }, /*#__PURE__*/React.createElement("option", { value: "" }, "A chi scrivi? Scegli il partecipante…"),
+     partecipanti.map(p => /*#__PURE__*/React.createElement("option", { key: p.id, value: p.id }, (p.nome || "Partecipante") + (p.codice ? " · " + p.codice : "") + (p.canale === "presenza" ? " (in sala)" : " (online)")))), /*#__PURE__*/React.createElement("div", {
     style: {
       display: "flex",
       gap: ".4rem"
@@ -13379,6 +13304,176 @@ function CategorieTab() {
       marginLeft: ".5rem"
     }
   }, c.lotti, " ", c.lotti === 1 ? "lotto" : "lotti", c.fissa ? " · fissa" : "", c.solo_admin ? " · solo amministrazione" : "", !c.attiva ? " · nascosta" : "")), tasto("Rinomina", () => rinomina(c), "#6aabdf", !c.fissa), tasto(c.attiva ? "Nascondi" : "Mostra", () => mostra(c), "#E8C97A", !c.fissa), tasto("Elimina", () => elimina(c), "#e05c4e", !c.fissa && Number(c.lotti) === 0))));
+}
+
+
+// Chat del banditore: una conversazione per partecipante, con le domande
+// ricevute e le risposte date, in ordine. Prima si vedevano solo le domande.
+function ConversazioniBanditore({
+  chat,
+  partecipanti,
+  invia
+}) {
+  const [chiuse, setChiuse] = React.useState([]);
+  const [testo, setTesto] = React.useState({});
+  const [err, setErr] = React.useState("");
+  const fondo = React.useRef({});
+  const ids = [];
+  chat.forEach(m => {
+    const u = m.tipo === "utente" ? m.userId : m.tipo === "operatore-privato" ? m.dest : null;
+    if (u && !ids.includes(u)) ids.push(u);
+  });
+  if (!ids.length) return null;
+  const nome = u => {
+    const p = (partecipanti || []).find(x => x.id === u);
+    if (p) return (p.nome || "Partecipante") + (p.codice ? " · " + p.codice : "");
+    const m = chat.find(x => x.tipo === "utente" && x.userId === u);
+    return m && m.userName || "Partecipante";
+  };
+  const manda = async u => {
+    const t = (testo[u] || "").trim();
+    if (!t) return;
+    setErr("");
+    const e = await invia(u, t);
+    if (e) {
+      setErr(e);
+      return;
+    }
+    setTesto(x => ({
+      ...x,
+      [u]: ""
+    }));
+  };
+  return /*#__PURE__*/React.createElement("div", {
+    style: {
+      marginBottom: ".75rem"
+    }
+  }, /*#__PURE__*/React.createElement("div", {
+    style: {
+      fontSize: ".63rem",
+      color: "#e05c4e",
+      letterSpacing: ".07em",
+      textTransform: "uppercase",
+      marginBottom: ".4rem"
+    }
+  }, "🔒 Conversazioni private"), err && /*#__PURE__*/React.createElement("div", {
+    style: {
+      fontSize: ".7rem",
+      color: "#e05c4e",
+      marginBottom: ".4rem"
+    }
+  }, err), ids.map(u => {
+    const msgs = chat.filter(m => m.tipo === "utente" && m.userId === u || m.tipo === "operatore-privato" && m.dest === u);
+    const ultima = msgs[msgs.length - 1];
+    const daRispondere = ultima && ultima.tipo === "utente";
+    const open = !chiuse.includes(u);
+    return /*#__PURE__*/React.createElement("div", {
+      key: u,
+      style: {
+        border: "1px solid " + (daRispondere ? "rgba(224,92,78,.35)" : "rgba(253,250,246,.1)"),
+        borderRadius: "3px",
+        marginBottom: ".4rem",
+        background: "rgba(253,250,246,.02)"
+      }
+    }, /*#__PURE__*/React.createElement("div", {
+      onClick: () => setChiuse(c => open ? [...c, u] : c.filter(x => x !== u)),
+      style: {
+        display: "flex",
+        justifyContent: "space-between",
+        alignItems: "center",
+        padding: ".45rem .6rem",
+        cursor: "pointer"
+      }
+    }, /*#__PURE__*/React.createElement("span", {
+      style: {
+        fontSize: ".72rem",
+        color: daRispondere ? "#e05c4e" : "rgba(253,250,246,.75)",
+        fontWeight: 500
+      }
+    }, daRispondere ? "● " : "", nome(u)), /*#__PURE__*/React.createElement("span", {
+      style: {
+        fontSize: ".62rem",
+        color: "rgba(253,250,246,.3)"
+      }
+    }, msgs.length, " msg ", open ? "▲" : "▼")), open && /*#__PURE__*/React.createElement("div", {
+      style: {
+        padding: "0 .6rem .55rem"
+      }
+    }, /*#__PURE__*/React.createElement("div", {
+      style: {
+        maxHeight: "180px",
+        overflowY: "auto"
+      }
+    }, msgs.map(m => {
+      const mio = m.tipo === "operatore-privato";
+      return /*#__PURE__*/React.createElement("div", {
+        key: m.id,
+        style: {
+          display: "flex",
+          justifyContent: mio ? "flex-end" : "flex-start",
+          margin: ".25rem 0"
+        }
+      }, /*#__PURE__*/React.createElement("div", {
+        style: {
+          maxWidth: "85%",
+          padding: ".35rem .55rem",
+          borderRadius: "4px",
+          background: mio ? "rgba(200,133,42,.14)" : "rgba(224,92,78,.08)",
+          border: "1px solid " + (mio ? "rgba(200,133,42,.25)" : "rgba(224,92,78,.2)")
+        }
+      }, /*#__PURE__*/React.createElement("div", {
+        style: {
+          fontSize: ".73rem",
+          color: "rgba(253,250,246,.8)",
+          lineHeight: 1.45
+        }
+      }, m.testo), /*#__PURE__*/React.createElement("div", {
+        style: {
+          fontSize: ".58rem",
+          color: "rgba(253,250,246,.3)",
+          marginTop: ".1rem"
+        }
+      }, m.ora, " · ", mio ? "tu" : "partecipante")));
+    })), /*#__PURE__*/React.createElement("div", {
+      style: {
+        display: "flex",
+        gap: ".4rem",
+        marginTop: ".4rem"
+      }
+    }, /*#__PURE__*/React.createElement("input", {
+      value: testo[u] || "",
+      onChange: e => setTesto(x => ({
+        ...x,
+        [u]: e.target.value
+      })),
+      onKeyDown: e => {
+        if (e.key === "Enter") manda(u);
+      },
+      placeholder: "Risposta privata…",
+      style: {
+        flex: 1,
+        background: "rgba(253,250,246,.08)",
+        border: "1px solid rgba(253,250,246,.15)",
+        color: "#FDFAF6",
+        padding: ".4rem .6rem",
+        borderRadius: "2px",
+        fontFamily: "'DM Sans',sans-serif",
+        fontSize: ".74rem",
+        outline: "none"
+      }
+    }), /*#__PURE__*/React.createElement("button", {
+      onClick: () => manda(u),
+      style: {
+        background: "rgba(200,133,42,.2)",
+        border: "1px solid rgba(200,133,42,.35)",
+        color: "#C8852A",
+        padding: ".4rem .7rem",
+        borderRadius: "2px",
+        cursor: "pointer",
+        fontSize: ".74rem"
+      }
+    }, "→"))));
+  }));
 }
 
 
