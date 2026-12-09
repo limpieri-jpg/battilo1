@@ -2253,11 +2253,11 @@ function DetailModal({
   const [consoleAperta, setConsoleAperta] = useState(false);
   const consoleAutoRef = React.useRef(false);
   useEffect(() => {
-    if (statoGara === "in_corso" && !consoleAutoRef.current) {
+    if (statoGara === "in_corso" && cauzioneOk && !consoleAutoRef.current) {
       consoleAutoRef.current = true;
       setConsoleAperta(true);
     }
-  }, [statoGara]);
+  }, [statoGara, cauzioneOk]);
 
   const ricaricaOfferte = React.useCallback(async () => {
     if (!liveDB) return;
@@ -2840,8 +2840,9 @@ function DetailModal({
     }
   }, cauzioneOk ? "✓ Cauzione versata" : cauzioneStato === "attesa" ? "⏳ Cauzione in verifica" : "💳 Versa cauzione e partecipa"))), garaConsole && statoAsta !== "aggiudicata" && /*#__PURE__*/React.createElement(TastoEntraInGara, {
     stato: statoGara,
+    cauzioneOk: cauzioneOk,
     onApri: () => setConsoleAperta(true)
-  }), consoleAperta && /*#__PURE__*/React.createElement(ConsoleGaraOverlay, {
+  }), consoleAperta && cauzioneOk && /*#__PURE__*/React.createElement(ConsoleGaraOverlay, {
     item: item,
     onChiudi: () => setConsoleAperta(false)
   }), /*#__PURE__*/React.createElement("div", {
@@ -4013,8 +4014,8 @@ function SellModal({
       } else {
         riga.mista_sede = f.mistaSede;
         // La gara mista apre quando apre la sala: si allinea all'inizio.
-        riga.mista_data = f.mistaData || (f.start ? f.start.slice(0, 10) : null);
-        riga.mista_ora = f.mistaOra || (f.start ? f.start.slice(11, 16) : null);
+        riga.mista_data = f.start ? f.start.slice(0, 10) : (f.mistaData || null);
+        riga.mista_ora = f.start ? f.start.slice(11, 16) : (f.mistaOra || null);
         riga.sinc_durata_min = parseInt(f.sincDurata) || 2;
       }
       const { data: creata, error } = await sbDB.createAuction(riga);
@@ -4172,9 +4173,9 @@ function SellModal({
     onChange: e => upd("regimeFiscale", e.target.value)
   }, /*#__PURE__*/React.createElement("option", {
     value: "privato"
-  }, "👤 Privato — vendita senza IVA"), /*#__PURE__*/React.createElement("option", {
+  }, "👤 Privato"), /*#__PURE__*/React.createElement("option", {
     value: "azienda"
-  }, "🏢 Azienda / professionista con P.IVA"))))), f.cat === "Immobili" && /*#__PURE__*/React.createElement("div", {
+  }, "🏢 Azienda / professionista"))))), f.cat === "Immobili" && /*#__PURE__*/React.createElement("div", {
     className: "fg"
   }, /*#__PURE__*/React.createElement("label", {
     className: "fl"
@@ -4713,7 +4714,7 @@ function SellModal({
     className: "fi",
     type: "date",
     value: f.mistaData,
-    onChange: e => upd("mistaData", e.target.value)
+    onChange: e => { const v = e.target.value; upd("mistaData", v); if (v) upd("start", v + "T" + (f.mistaOra || "09:00")); }
   })), /*#__PURE__*/React.createElement("div", {
     className: "fg"
   }, /*#__PURE__*/React.createElement("label", {
@@ -4722,7 +4723,7 @@ function SellModal({
     className: "fi",
     type: "time",
     value: f.mistaOra,
-    onChange: e => upd("mistaOra", e.target.value)
+    onChange: e => { const v = e.target.value; upd("mistaOra", v); if (v && f.mistaData) upd("start", f.mistaData + "T" + v); }
   }))), /*#__PURE__*/React.createElement("div", {
     className: "fg",
     style: {
@@ -5023,7 +5024,7 @@ function SellModal({
     className: "fi",
     type: "datetime-local",
     value: f.start,
-    onChange: e => upd("start", e.target.value)
+    onChange: e => { const v = e.target.value; upd("start", v); if (f.auctionType === "mista" && v) { upd("mistaData", v.slice(0, 10)); upd("mistaOra", v.slice(11, 16)); } }
   })), f.auctionType === "asincrona" ? /*#__PURE__*/React.createElement("div", {
     className: "fg"
   }, /*#__PURE__*/React.createElement("label", {
@@ -5313,7 +5314,7 @@ function SellModal({
       color: "var(--green)",
       fontWeight: 600
     }
-  }, "€ ", f.buyNowPrice)), /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("strong", null, "Regime fiscale:"), " ", f.regimeFiscale === "azienda" ? "🏢 Azienda/professionista" : "👤 Privato", f.regimeFiscale === "azienda" && f.cat !== "Immobili" ? f.ivaEsposta ? " · 💶 IVA esposta inclusa" : " · IVA non esposta" : "", f.cat === "Immobili" ? ` · ${f.impostaImmobile === "iva" ? "🏢 Soggetto IVA" : "📋 Imposta di registro"}` : ""), /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("strong", null, "Pagamenti:"), " ", [f.payBonificoEnabled && "Bonifico", f.payCardEnabled && "Carta", f.payPaypalEnabled && "PayPal"].filter(Boolean).join(" · ") || "Nessuno selezionato"), f.lot && /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("strong", null, "Lotto:"), " ", f.lotName || f.lotEx || "—"), /*#__PURE__*/React.createElement("div", {
+  }, "€ ", f.buyNowPrice)), /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("strong", null, "Regime fiscale:"), " ", f.regimeFiscale === "azienda" ? "🏢 Azienda/professionista" : "👤 Privato"), /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("strong", null, "Prezzo:"), " ", f.cat === "Immobili" ? (f.impostaImmobile === "iva" ? "soggetto a IVA" : f.impostaImmobile === "da_verificare" ? "tassazione da verificare" : "imposta di registro") : f.regimeFiscale !== "azienda" ? "senza IVA" : f.prezzoIva === "esclusa" ? "oltre IVA " + (f.aliquotaIva || "") + "%" : f.prezzoIva === "inclusa" ? "IVA " + (f.aliquotaIva || "") + "% inclusa" : f.prezzoIva === "da_verificare" ? "tassazione da verificare" : "—"), /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("strong", null, "Pagamenti:"), " ", [f.payBonificoEnabled && "Bonifico", f.payCardEnabled && "Carta", f.payPaypalEnabled && "PayPal"].filter(Boolean).join(" · ") || "Nessuno selezionato"), f.lot && /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("strong", null, "Lotto:"), " ", f.lotName || f.lotEx || "—"), /*#__PURE__*/React.createElement("div", {
     style: {
       marginTop: ".5rem",
       color: "var(--muted)",
@@ -9284,6 +9285,9 @@ const STATI_ASTA = ["bozza", "in_revisione", "approvata", "attiva", "conclusa", 
 const statoDaDB = s => s === "bozza" || s === "in_revisione" ? "pending" : s === "rifiutata" || s === "annullata" ? "rejected" : "approved";
 const statoVersoDB = s => s === "approved" ? "attiva" : s === "rejected" ? "rifiutata" : "bozza";
 
+// datetime-local vuole l'ora locale: toISOString darebbe quella UTC,
+// un'ora indietro d'inverno, e ogni salvataggio la sposterebbe ancora.
+const oraLocale = d => { const x = new Date(d); x.setMinutes(x.getMinutes() - x.getTimezoneOffset()); return x.toISOString().slice(0, 16); };
 const astaDaDB = a => ({
   id: a.id,
   title: a.titolo,
@@ -9298,8 +9302,8 @@ const astaDaDB = a => ({
   prezzoBase: a.prezzo_base,
   prezzoRiserva: null,   // letto da riserva_gestore all'apertura della scheda
   incrementoMin: a.incremento_min ?? 10,
-  dataInizio: a.data_inizio ? new Date(a.data_inizio).toISOString().slice(0, 16) : "",
-  dataFine: a.data_fine ? new Date(a.data_fine).toISOString().slice(0, 16) : "",
+  dataInizio: a.data_inizio ? oraLocale(a.data_inizio) : "",
+  dataFine: a.data_fine ? oraLocale(a.data_fine) : "",
   sincDurata: a.sinc_durata_min ?? 2,
   sincTrigger: a.sinc_trigger_min ?? 2,
   sincRestart: a.sinc_restart_min ?? 2,
@@ -9345,6 +9349,7 @@ function ItemsTab() {
   const [editAsta, setEditAsta] = React.useState(null); // asta in modifica
   const [editF, setEditF] = React.useState({});
   const openEdit = async a => {
+    setErroreDB("");
     setEditAsta(a);
     setEditF({ ...a });
     // L'importo della riserva non sta nella lista: e protetto e
@@ -10025,7 +10030,10 @@ function ItemsTab() {
     placeholder: "Es. Venditore ha richiesto modifica per problemi tecnici...",
     value: editF.adminNote || "",
     onChange: e => upd("adminNote", e.target.value)
-  })), /*#__PURE__*/React.createElement("div", {
+  })), erroreDB && /*#__PURE__*/React.createElement("div", {
+    role: "alert",
+    style: { marginBottom: ".9rem", padding: ".7rem .9rem", background: "rgba(224,92,78,.12)", border: "1px solid rgba(224,92,78,.45)", borderRadius: "2px", color: "#f08a7e", fontSize: ".8rem", lineHeight: 1.5 }
+  }, "⚠️ ", erroreDB), /*#__PURE__*/React.createElement("div", {
     style: {
       display: "flex",
       gap: ".7rem",
@@ -12389,10 +12397,44 @@ function useStatoGara(auctionId, attivo) {
 }
 function TastoEntraInGara({
   stato,
+  cauzioneOk,
   onApri
 }) {
   if (stato === "chiusa") return null;
   const live = stato === "in_corso";
+  // Alla console si entra solo con la cauzione versata: prima il tasto
+  // resta visibile ma spento, e dice cosa manca.
+  if (!cauzioneOk) {
+    return /*#__PURE__*/React.createElement("div", {
+      style: {
+        marginBottom: ".85rem"
+      }
+    }, /*#__PURE__*/React.createElement("button", {
+      disabled: true,
+      title: "Per entrare in gara devi prima versare la cauzione",
+      style: {
+        width: "100%",
+        padding: ".7rem 1rem",
+        borderRadius: "2px",
+        cursor: "not-allowed",
+        border: "none",
+        fontFamily: "'DM Sans',sans-serif",
+        fontSize: ".86rem",
+        letterSpacing: ".05em",
+        fontWeight: 600,
+        color: "#fff",
+        background: "var(--amber)",
+        opacity: .4
+      }
+    }, "🔒 Entra in gara"), /*#__PURE__*/React.createElement("div", {
+      style: {
+        fontSize: ".7rem",
+        color: "var(--muted)",
+        marginTop: ".3rem",
+        textAlign: "center"
+      }
+    }, "Versa la cauzione per accedere alla console di gara."));
+  }
   const testo = live ? "🔴 Gara in corso — entra in gara" : stato === "pausa" ? "⏸ Gara sospesa — entra in gara" : "🏛 Entra in gara";
   return /*#__PURE__*/React.createElement("div", {
     style: {
@@ -12411,7 +12453,7 @@ function TastoEntraInGara({
       letterSpacing: ".05em",
       fontWeight: 600,
       color: "#fff",
-      background: live ? "#C0392B" : "var(--char, #1C1A17)"
+      background: "var(--amber)"
     }
   }, testo), !live && stato !== "pausa" && /*#__PURE__*/React.createElement("div", {
     style: {
