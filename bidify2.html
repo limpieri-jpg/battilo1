@@ -1357,9 +1357,9 @@ function ItemCard({
     className: "plbl"
   }, item.aggiudicato ? "Asta conclusa" : "Offerta attuale"), /*#__PURE__*/React.createElement("div", {
     className: "pval"
-  }, item.aggiudicato ? /*#__PURE__*/React.createElement("span", { style: { color: "#1e7a3c", fontSize: "1.05rem" } }, "Aggiudicato") : /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement("span", null, "€ "), item.price.toLocaleString("it")))), /*#__PURE__*/React.createElement("div", {
+  }, item.aggiudicato ? /*#__PURE__*/React.createElement("span", { style: { color: "#1e7a3c", fontSize: "1.05rem" } }, "Aggiudicato") : /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement("span", null, "€ "), item.price.toLocaleString("it")))), !item.aggiudicato && /*#__PURE__*/React.createElement("div", {
     className: "cbids"
-  }, /*#__PURE__*/React.createElement("strong", null, item.bids), /*#__PURE__*/React.createElement("br", null), "offerte")), /*#__PURE__*/React.createElement("div", {
+  }, /*#__PURE__*/React.createElement("strong", null, item.bids), /*#__PURE__*/React.createElement("br", null), "offerte")), !item.aggiudicato && /*#__PURE__*/React.createElement("div", {
     className: "cfoot"
   }, /*#__PURE__*/React.createElement("div", {
     className: "ctimer"
@@ -17727,7 +17727,7 @@ function App() {
     style: { cursor: "pointer" }
   }, "Vedi tutte →")), loadingAuctions ? /*#__PURE__*/React.createElement("div", {
     className: "empty"
-  }, "Carico le aste…") : items.length === 0 ? /*#__PURE__*/React.createElement("div", {
+  }, "Carico le aste…") : items.filter(it => !it.aggiudicato).length === 0 ? /*#__PURE__*/React.createElement("div", {
     className: "empty"
   }, q ? "Nessun risultato per la ricerca \"" + q + "\"." : "Nessuna asta in corso al momento.") : /*#__PURE__*/React.createElement("div", {
     className: "grid"
@@ -17735,7 +17735,7 @@ function App() {
     key: it.id,
     item: it,
     onClick: () => setSelItem(it)
-  })))), !loadingAuctions && items.some(it => it.aggiudicato) && /*#__PURE__*/React.createElement("div", {
+  }))), !loadingAuctions && items.some(it => it.aggiudicato) && /*#__PURE__*/React.createElement("div", {
     className: "sh",
     style: { marginTop: "2.5rem" }
   }, /*#__PURE__*/React.createElement("h2", {
@@ -17746,7 +17746,7 @@ function App() {
     key: it.id,
     item: it,
     onClick: () => setSelItem(it)
-  }))), /*#__PURE__*/React.createElement("footer", {
+  })))), /*#__PURE__*/React.createElement("footer", {
     className: "footer"
   }, /*#__PURE__*/React.createElement("div", {
     className: "fin"
