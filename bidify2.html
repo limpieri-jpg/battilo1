@@ -11075,6 +11075,14 @@ function VerificaAccount({
     t: "",
     ok: true
   });
+  const [visura, setVisura] = React.useState({
+    data: "",
+    file: null
+  });
+  const [rifai, setRifai] = React.useState({
+    doc: false,
+    visura: false
+  });
   const uid = user && user.id;
   const carica = React.useCallback(async () => {
     if (!window.supabase || !uid) return;
@@ -11157,9 +11165,192 @@ function VerificaAccount({
       scadenza: "",
       file: null
     }));
+    setRifai(r => ({
+      ...r,
+      doc: false
+    }));
     carica();
   };
-  const livelli = ["Da completare", "Puoi partecipare alle aste", "Puoi mettere in vendita", "Verifica completa"];
+  const caricaVisura = async () => {
+    if (!visura.data || !visura.file) {
+      setMsg({
+        t: "Indica la data di rilascio e allega la visura.",
+        ok: false
+      });
+      return;
+    }
+    if (visura.file.size > 8 * 1024 * 1024) {
+      setMsg({
+        t: "Il file supera 8 MB.",
+        ok: false
+      });
+      return;
+    }
+    setBusy(true);
+    setMsg({
+      t: "",
+      ok: true
+    });
+    const sb = getSB();
+    const ext = (visura.file.name.split(".").pop() || "pdf").toLowerCase().replace(/[^a-z0-9]/g, "");
+    const percorso = uid + "/visura-" + Date.now() + "." + ext;
+    const up = await sb.storage.from("documents").upload(percorso, visura.file, {
+      upsert: false
+    });
+    if (up.error) {
+      setBusy(false);
+      setMsg({
+        t: "Caricamento non riuscito: " + up.error.message,
+        ok: false
+      });
+      return;
+    }
+    const r = await sb.rpc("carica_visura", {
+      p_data: visura.data,
+      p_percorso: percorso
+    });
+    setBusy(false);
+    if (r.error) {
+      setMsg({
+        t: r.error.message,
+        ok: false
+      });
+      return;
+    }
+    setMsg({
+      t: "Visura caricata: la verifichiamo e ti avvisiamo per posta.",
+      ok: true
+    });
+    setVisura({
+      data: "",
+      file: null
+    });
+    setRifai(r2 => ({
+      ...r2,
+      visura: false
+    }));
+    carica();
+  };
+
+  // Scadenze: solo avvisi, nessun blocco.
+  const giorni = d => d ? Math.ceil((new Date(d + "T00:00:00") - new Date(new Date().toDateString())) / 86400000) : null;
+  const dataIt = d => d ? new Date(d + "T00:00:00").toLocaleDateString("it") : "—";
+  const avvisoScadenza = (d, cosa) => {
+    const g = giorni(d);
+    if (g == null || g > 30) return null;
+    return /*#__PURE__*/React.createElement("div", {
+      style: {
+        fontSize: ".74rem",
+        color: g <= 0 ? "#C0392B" : "#9a6414",
+        margin: ".3rem 0"
+      }
+    }, g <= 0 ? "⚠️ " + cosa + ": scadenza superata il " + dataIt(d) + ". Carica la versione aggiornata." : "⏳ " + cosa + ": scade il " + dataIt(d) + " (tra " + g + " giorni). Quando puoi carica la versione aggiornata.");
+  };
+  const formDocumento = /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("div", {
+    style: {
+      marginBottom: ".45rem"
+    }
+  }, "Obbligatorio per partecipare alle aste e per vendere. Allega una foto leggibile o un PDF, fronte e retro, e indica la scadenza: ti avvisiamo noi quando va rinnovato."), /*#__PURE__*/React.createElement("select", {
+    style: CAMPO_STILE,
+    value: form.tipo,
+    onChange: e => setForm(f => ({
+      ...f,
+      tipo: e.target.value
+    }))
+  }, /*#__PURE__*/React.createElement("option", null, "Carta d'identità"), /*#__PURE__*/React.createElement("option", null, "Patente di guida"), /*#__PURE__*/React.createElement("option", null, "Passaporto")), /*#__PURE__*/React.createElement("input", {
+    style: CAMPO_STILE,
+    placeholder: "Numero del documento",
+    value: form.numero,
+    onChange: e => setForm(f => ({
+      ...f,
+      numero: e.target.value
+    }))
+  }), /*#__PURE__*/React.createElement("label", {
+    style: {
+      fontSize: ".72rem",
+      color: "var(--muted)"
+    }
+  }, "Scadenza"), /*#__PURE__*/React.createElement("input", {
+    style: CAMPO_STILE,
+    type: "date",
+    value: form.scadenza,
+    onChange: e => setForm(f => ({
+      ...f,
+      scadenza: e.target.value
+    }))
+  }), /*#__PURE__*/React.createElement("input", {
+    style: {
+      ...CAMPO_STILE,
+      border: "none",
+      padding: 0
+    },
+    type: "file",
+    accept: "image/*,application/pdf",
+    onChange: e => setForm(f => ({
+      ...f,
+      file: e.target.files && e.target.files[0]
+    }))
+  }), /*#__PURE__*/React.createElement("button", {
+    disabled: busy,
+    onClick: caricaDocumento,
+    style: {
+      fontSize: ".76rem",
+      padding: ".4rem .8rem",
+      border: "none",
+      background: "#C8852A",
+      color: "#fff",
+      borderRadius: "2px",
+      cursor: "pointer",
+      opacity: busy ? .5 : 1
+    }
+  }, busy ? "Carico…" : "Carica il documento"));
+  const formVisura = /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("div", {
+    style: {
+      marginBottom: ".45rem"
+    }
+  }, "Obbligatoria per le aziende: la visura camerale ordinaria, non più vecchia di 6 mesi. Ti avvisiamo noi quando va aggiornata."), /*#__PURE__*/React.createElement("label", {
+    style: {
+      fontSize: ".72rem",
+      color: "var(--muted)"
+    }
+  }, "Data di rilascio"), /*#__PURE__*/React.createElement("input", {
+    style: CAMPO_STILE,
+    type: "date",
+    value: visura.data,
+    max: new Date().toISOString().slice(0, 10),
+    onChange: e => setVisura(v => ({
+      ...v,
+      data: e.target.value
+    }))
+  }), /*#__PURE__*/React.createElement("input", {
+    style: {
+      ...CAMPO_STILE,
+      border: "none",
+      padding: 0
+    },
+    type: "file",
+    accept: "application/pdf,image/*",
+    onChange: e => setVisura(v => ({
+      ...v,
+      file: e.target.files && e.target.files[0]
+    }))
+  }), /*#__PURE__*/React.createElement("button", {
+    disabled: busy,
+    onClick: caricaVisura,
+    style: {
+      fontSize: ".76rem",
+      padding: ".4rem .8rem",
+      border: "none",
+      background: "#C8852A",
+      color: "#fff",
+      borderRadius: "2px",
+      cursor: "pointer",
+      opacity: busy ? .5 : 1
+    }
+  }, busy ? "Carico…" : "Carica la visura"));
+  const docInScadenza = st.documento_caricato && giorni(st.doc_scadenza) != null && giorni(st.doc_scadenza) <= 30;
+  const visInScadenza = st.visura_caricata && giorni(st.visura_scadenza) != null && giorni(st.visura_scadenza) <= 30;
+  const livelli = ["Da completare: servono i documenti per partecipare", "Puoi partecipare alle aste", "Puoi mettere in vendita", "Verifica completa"];
   const passo = (n, titolo, fatto, inCorso, corpo) => /*#__PURE__*/React.createElement("div", {
     style: {
       border: "1px solid var(--border)",
@@ -11224,64 +11415,13 @@ function VerificaAccount({
       color: msg.ok ? "#2f8a60" : "#C0392B",
       marginBottom: ".5rem"
     }
-  }, msg.t), passo(1, "Posta e condizioni d'uso", st.email_confermata && st.condizioni, false, !st.email_confermata ? "Conferma l'indirizzo di posta con il collegamento che ti abbiamo mandato alla registrazione." : st.condizioni ? null : testiPronti ? /*#__PURE__*/React.createElement("span", null, "Servono per offrire. ", link("Leggi e accetta le condizioni", () => setAperto("condizioni"))) : "Le condizioni d'uso non sono ancora pubblicate."), passo(2, "Documento d'identità", st.documento_verificato, st.documento_caricato && !st.documento_verificato, st.documento_verificato ? st.doc_tipo + " n. " + st.doc_numero : st.documento_caricato ? "Lo stiamo verificando: ti avvisiamo per posta." : /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("div", {
-    style: {
-      marginBottom: ".45rem"
-    }
-  }, "Serve per mettere in vendita. Allega una foto leggibile o un PDF, fronte e retro."), /*#__PURE__*/React.createElement("select", {
-    style: CAMPO_STILE,
-    value: form.tipo,
-    onChange: e => setForm(f => ({
-      ...f,
-      tipo: e.target.value
-    }))
-  }, /*#__PURE__*/React.createElement("option", null, "Carta d'identità"), /*#__PURE__*/React.createElement("option", null, "Patente di guida"), /*#__PURE__*/React.createElement("option", null, "Passaporto")), /*#__PURE__*/React.createElement("input", {
-    style: CAMPO_STILE,
-    placeholder: "Numero del documento",
-    value: form.numero,
-    onChange: e => setForm(f => ({
-      ...f,
-      numero: e.target.value
-    }))
-  }), /*#__PURE__*/React.createElement("label", {
-    style: {
-      fontSize: ".72rem",
-      color: "var(--muted)"
-    }
-  }, "Scadenza"), /*#__PURE__*/React.createElement("input", {
-    style: CAMPO_STILE,
-    type: "date",
-    value: form.scadenza,
-    onChange: e => setForm(f => ({
-      ...f,
-      scadenza: e.target.value
-    }))
-  }), /*#__PURE__*/React.createElement("input", {
-    style: {
-      ...CAMPO_STILE,
-      border: "none",
-      padding: 0
-    },
-    type: "file",
-    accept: "image/*,application/pdf",
-    onChange: e => setForm(f => ({
-      ...f,
-      file: e.target.files && e.target.files[0]
-    }))
-  }), /*#__PURE__*/React.createElement("button", {
-    disabled: busy,
-    onClick: caricaDocumento,
-    style: {
-      fontSize: ".76rem",
-      padding: ".4rem .8rem",
-      border: "none",
-      background: "#C8852A",
-      color: "#fff",
-      borderRadius: "2px",
-      cursor: "pointer",
-      opacity: busy ? .5 : 1
-    }
-  }, busy ? "Carico…" : "Carica il documento"))), passo(3, "Mandato a vendere", st.mandato, false, st.mandato ? null : mandatoPronto ? /*#__PURE__*/React.createElement("span", null, "Serve per mettere in vendita: lo sottoscrivi con due codici che ti mandiamo per posta. ", link("Leggi e sottoscrivi", () => setAperto("mandato"))) : "Il mandato non è ancora pubblicato."), passo(4, "Conto per ricevere gli incassi", st.iban_verificato, false, st.iban_verificato ? "IBAN " + st.iban : !st.iban ? "Indica il tuo IBAN nei recapiti di questa pagina: è il conto su cui ti giriamo il prezzo." : /*#__PURE__*/React.createElement("span", null, "Per verificare che il conto ", /*#__PURE__*/React.createElement("strong", null, st.iban), " sia tuo, fai da quel conto un bonifico di ", /*#__PURE__*/React.createElement("strong", null, "0,01 €"), " a", " ", banca && banca.intestatario ? banca.intestatario : "Procedure Gestite e Servizi S.r.l.", banca && banca.iban ? /*#__PURE__*/React.createElement("span", null, ", IBAN ", /*#__PURE__*/React.createElement("strong", null, banca.iban)) : null, ", con causale ", /*#__PURE__*/React.createElement("strong", null, st.causale_iban), ". Quando arriva lo verifichiamo e ti avvisiamo.")), aperto === "condizioni" && testiPronti && /*#__PURE__*/React.createElement(TestoDaAccettare, {
+  }, msg.t), passo(1, "Posta e condizioni d'uso", st.email_confermata && st.condizioni, false, !st.email_confermata ? "Conferma l'indirizzo di posta con il collegamento che ti abbiamo mandato alla registrazione." : st.condizioni ? null : testiPronti ? /*#__PURE__*/React.createElement("span", null, "Servono per offrire. ", link("Leggi e accetta le condizioni", () => setAperto("condizioni"))) : "Le condizioni d'uso non sono ancora pubblicate."), passo(2, st.azienda ? "Documento d'identità del legale rappresentante" : "Documento d'identità", st.documento_verificato, st.documento_caricato && !st.documento_verificato, !st.documento_caricato ? formDocumento : /*#__PURE__*/React.createElement("div", null, st.documento_verificato ? st.doc_tipo + " n. " + st.doc_numero + ", scade il " + dataIt(st.doc_scadenza) : "Lo stiamo verificando: ti avvisiamo per posta.", avvisoScadenza(st.doc_scadenza, "Il documento"), docInScadenza || rifai.doc ? formDocumento : /*#__PURE__*/React.createElement("div", null, link("Carica un documento aggiornato", () => setRifai(r => ({
+    ...r,
+    doc: true
+  })))))), st.azienda && passo("2b", "Visura camerale", st.visura_verificata, st.visura_caricata && !st.visura_verificata, !st.visura_caricata ? formVisura : /*#__PURE__*/React.createElement("div", null, st.visura_verificata ? "Rilasciata il " + dataIt(st.visura_data) + ", da aggiornare entro il " + dataIt(st.visura_scadenza) : "La stiamo verificando: ti avvisiamo per posta.", avvisoScadenza(st.visura_scadenza, "La visura"), visInScadenza || rifai.visura ? formVisura : /*#__PURE__*/React.createElement("div", null, link("Carica una visura aggiornata", () => setRifai(r => ({
+    ...r,
+    visura: true
+  })))))), passo(3, "Mandato a vendere", st.mandato, false, st.mandato ? null : mandatoPronto ? /*#__PURE__*/React.createElement("span", null, "Serve per mettere in vendita: lo sottoscrivi con due codici che ti mandiamo per posta. ", link("Leggi e sottoscrivi", () => setAperto("mandato"))) : "Il mandato non è ancora pubblicato."), passo(4, "Conto per ricevere gli incassi", st.iban_verificato, false, st.iban_verificato ? "IBAN " + st.iban : !st.iban ? "Indica il tuo IBAN nei recapiti di questa pagina: è il conto su cui ti giriamo il prezzo." : /*#__PURE__*/React.createElement("span", null, "Per verificare che il conto ", /*#__PURE__*/React.createElement("strong", null, st.iban), " sia tuo, fai da quel conto un bonifico di ", /*#__PURE__*/React.createElement("strong", null, "0,01 €"), " a", " ", banca && banca.intestatario ? banca.intestatario : "Procedure Gestite e Servizi S.r.l.", banca && banca.iban ? /*#__PURE__*/React.createElement("span", null, ", IBAN ", /*#__PURE__*/React.createElement("strong", null, banca.iban)) : null, ", con causale ", /*#__PURE__*/React.createElement("strong", null, st.causale_iban), ". Quando arriva lo verifichiamo e ti avvisiamo.")), aperto === "condizioni" && testiPronti && /*#__PURE__*/React.createElement(TestoDaAccettare, {
     titolo: "Condizioni d'uso",
     testo: docs.condizioni,
     clausole: docs.condizioni_clausole,
@@ -11324,7 +11464,7 @@ function VerificheTab() {
     const nuovo = !obbl;
     const d = await chiediDialogo({
       titolo: nuovo ? "Accendere la verifica obbligatoria?" : "Spegnere la verifica obbligatoria?",
-      testo: nuovo ? "Da subito: per iscriversi a un'asta o versare una cauzione servono posta confermata e condizioni accettate; per mettere in vendita anche documento verificato e mandato sottoscritto; per ricevere il prezzo l'IBAN verificato.\n\nVa accesa quando i testi definitivi, rivisti dal legale, sono in vigore." : "Iscrizioni, vendite e bonifici torneranno possibili senza verifica.",
+      testo: nuovo ? "Da subito: per iscriversi a un'asta o versare una cauzione servono posta confermata, condizioni accettate e documenti caricati (documento d'identità con scadenza; per le aziende anche la visura camerale di non più di 6 mesi); per mettere in vendita anche documenti verificati e mandato sottoscritto; per ricevere il prezzo l'IBAN verificato.\n\nVa accesa quando i testi definitivi, rivisti dal legale, sono in vigore." : "Iscrizioni, vendite e bonifici torneranno possibili senza verifica.",
       confermaTesto: nuovo ? "Accendi" : "Spegni",
       pericolo: !nuovo
     });
@@ -11350,7 +11490,7 @@ function VerificheTab() {
     let nota = null;
     if (!ok) {
       const d = await chiediDialogo({
-        titolo: cosa === "documento" ? "Respingere il documento" : "Respingere la verifica dell'IBAN",
+        titolo: cosa === "documento" ? "Respingere il documento" : cosa === "visura" ? "Respingere la visura camerale" : "Respingere la verifica dell'IBAN",
         testo: r.nome + "\n\nScrivi il motivo: lo vede l'utente nella sua area personale.",
         campi: [{
           nome: "nota",
@@ -11365,7 +11505,11 @@ function VerificheTab() {
       nota = d.nota;
     }
     setBusy(r.user_id);
-    const res = await getSB().rpc("verifica_venditore", {
+    const res = cosa === "visura" ? await getSB().rpc("verifica_visura", {
+      p_user: r.user_id,
+      p_ok: ok,
+      p_nota: nota
+    }) : await getSB().rpc("verifica_venditore", {
       p_user: r.user_id,
       p_cosa: cosa,
       p_ok: ok,
@@ -11467,7 +11611,19 @@ function VerificheTab() {
       flexWrap: "wrap",
       marginTop: ".35rem"
     }
-  }, tasto("Apri il documento", () => apriDocumento(r.doc_url), "var(--muted)", true), tasto("Documento valido", () => decidi(r, "documento", true), "#2f8a60", busy !== r.user_id), tasto("Respingi", () => decidi(r, "documento", false), "#C0392B", busy !== r.user_id))), r.doc_ok && r.iban && !r.iban_ok && /*#__PURE__*/React.createElement("div", {
+  }, tasto("Apri il documento", () => apriDocumento(r.doc_url), "var(--muted)", true), tasto("Documento valido", () => decidi(r, "documento", true), "#2f8a60", busy !== r.user_id), tasto("Respingi", () => decidi(r, "documento", false), "#C0392B", busy !== r.user_id))), r.azienda && r.visura_url && !r.visura_ok && /*#__PURE__*/React.createElement("div", {
+    style: {
+      fontSize: ".78rem",
+      marginBottom: ".5rem"
+    }
+  }, /*#__PURE__*/React.createElement("div", null, "Visura camerale rilasciata il ", r.visura_data ? new Date(r.visura_data).toLocaleDateString("it") : "—"), /*#__PURE__*/React.createElement("div", {
+    style: {
+      display: "flex",
+      gap: ".4rem",
+      flexWrap: "wrap",
+      marginTop: ".35rem"
+    }
+  }, tasto("Apri la visura", () => apriDocumento(r.visura_url), "var(--muted)", true), tasto("Visura valida", () => decidi(r, "visura", true), "#2f8a60", busy !== r.user_id), tasto("Respingi", () => decidi(r, "visura", false), "#C0392B", busy !== r.user_id))), r.doc_ok && r.iban && !r.iban_ok && /*#__PURE__*/React.createElement("div", {
     style: {
       fontSize: ".78rem"
     }
@@ -11483,6 +11639,91 @@ function VerificheTab() {
       marginTop: ".35rem"
     }
   }, tasto("IBAN verificato", () => decidi(r, "iban", true), "#2f8a60", busy !== r.user_id), tasto("Respingi", () => decidi(r, "iban", false), "#C0392B", busy !== r.user_id))))));
+}
+
+// Promemoria in fondo alla pagina: documenti mancanti (a verifica obbligatoria
+// accesa) o in scadenza. Solo un avviso: non blocca nulla.
+function BannerDocumenti({
+  user,
+  onApri
+}) {
+  const [st, setSt] = React.useState(null);
+  const [chiuso, setChiuso] = React.useState(false);
+  const uid = user && user.id;
+  React.useEffect(() => {
+    if (!window.supabase || !uid) {
+      setSt(null);
+      return;
+    }
+    let vivo = true;
+    const leggi = () => getSB().rpc("stato_verifica").then(({
+      data
+    }) => {
+      if (vivo) setSt(data && data[0] || null);
+    });
+    leggi();
+    const id = setInterval(leggi, 300000);
+    return () => {
+      vivo = false;
+      clearInterval(id);
+    };
+  }, [uid]);
+  if (!st || chiuso) return null;
+  const g = d => d ? Math.ceil((new Date(d + "T00:00:00") - new Date(new Date().toDateString())) / 86400000) : null;
+  const mancaDoc = !st.documento_caricato;
+  const mancaVis = st.azienda && !st.visura_caricata;
+  let testo = null,
+    tasto = "Aggiorna";
+  if (st.obbligatoria && (mancaDoc || mancaVis)) {
+    testo = "Completa la registrazione: per partecipare alle aste carica " + (mancaDoc && mancaVis ? "il documento d'identità e la visura camerale." : mancaDoc ? "il documento d'identità." : "la visura camerale.");
+    tasto = "Carica ora";
+  } else {
+    const gd = st.documento_caricato ? g(st.doc_scadenza) : null;
+    const gv = st.visura_caricata ? g(st.visura_scadenza) : null;
+    if (gd != null && gd <= 30) testo = gd <= 0 ? "Il tuo documento d'identità è scaduto: carica quello nuovo." : "Il tuo documento d'identità scade tra " + gd + " giorni: quando lo rinnovi caricalo.";else if (gv != null && gv <= 30) testo = gv <= 0 ? "La visura camerale ha più di 6 mesi: carica quella aggiornata." : "La visura camerale va aggiornata entro " + gv + " giorni.";
+  }
+  if (!testo) return null;
+  return /*#__PURE__*/React.createElement("div", {
+    style: {
+      position: "fixed",
+      left: 0,
+      right: 0,
+      bottom: 0,
+      zIndex: 900,
+      background: "#1C1A17",
+      color: "#FDFAF6",
+      padding: ".7rem 1rem",
+      display: "flex",
+      gap: ".8rem",
+      alignItems: "center",
+      justifyContent: "center",
+      flexWrap: "wrap",
+      borderTop: "2px solid #C8852A",
+      fontFamily: "'DM Sans',sans-serif",
+      fontSize: ".84rem"
+    }
+  }, /*#__PURE__*/React.createElement("span", null, "📄 ", testo), /*#__PURE__*/React.createElement("button", {
+    onClick: onApri,
+    style: {
+      background: "#C8852A",
+      color: "#fff",
+      border: "none",
+      borderRadius: "2px",
+      padding: ".4rem .9rem",
+      cursor: "pointer",
+      fontWeight: 600
+    }
+  }, tasto), /*#__PURE__*/React.createElement("button", {
+    onClick: () => setChiuso(true),
+    title: "Nascondi",
+    style: {
+      background: "none",
+      border: "none",
+      color: "rgba(253,250,246,.5)",
+      cursor: "pointer",
+      fontSize: ".9rem"
+    }
+  }, "✕"));
 }
 
 // Immobili: classe energetica, documenti riservati con patto sottoscritto
@@ -17147,6 +17388,9 @@ function App() {
   }), showSell && user?.isSeller && /*#__PURE__*/React.createElement(SellModal, {
     user: user,
     onClose: () => setShowSell(false)
+  }), user && !showProfile && /*#__PURE__*/React.createElement(BannerDocumenti, {
+    user: user,
+    onApri: () => setShowProfile(true)
   }), showProfile && user && /*#__PURE__*/React.createElement(ProfileModal, {
     user: user,
     sbProfile: sbProfile,
