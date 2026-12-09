@@ -14223,7 +14223,11 @@ function AdminPanel({
     bic: "BPMOIT22XXX",
     banca: "Banco BPM",
     causaleAsta: "BIDIFY-{ID}-CAUZIONE",
-    causaleComm: "BIDIFY-{ID}-COMMISSIONE"
+    causaleComm: "BIDIFY-{ID}-COMMISSIONE",
+    intestatario_comm: "",
+    iban_comm: "",
+    bic_comm: "",
+    banca_comm: ""
   });
   const updBanca = (k, v) => setBanca(p => ({
     ...p,
@@ -14236,14 +14240,18 @@ function AdminPanel({
   React.useEffect(() => {
     if (!window.supabase) return;
     getSB().from("impostazioni")
-      .select("intestatario, iban, bic, banca, prefisso_causale").limit(1).maybeSingle()
+      .select("intestatario, iban, bic, banca, prefisso_causale, intestatario_comm, iban_comm, bic_comm, banca_comm").limit(1).maybeSingle()
       .then(({ data }) => {
         if (data) setBanca(p => ({
           ...p,
           intestatario: data.intestatario || p.intestatario,
           iban: data.iban || p.iban,
           bic: data.bic || p.bic,
-          banca: data.banca || p.banca
+          banca: data.banca || p.banca,
+          intestatario_comm: data.intestatario_comm || "",
+          iban_comm: data.iban_comm || "",
+          bic_comm: data.bic_comm || "",
+          banca_comm: data.banca_comm || ""
         }));
       });
   }, []);
@@ -14257,6 +14265,10 @@ function AdminPanel({
       iban: banca.iban,
       bic: banca.bic,
       banca: banca.banca,
+      intestatario_comm: banca.intestatario_comm.trim() || null,
+      iban_comm: banca.iban_comm.trim() || null,
+      bic_comm: banca.bic_comm.trim() || null,
+      banca_comm: banca.banca_comm.trim() || null,
       updated_at: new Date().toISOString()
     }, { onConflict: "id" });
     setBancaStato(error ? "Salvataggio non riuscito: " + error.message : "Coordinate salvate.");
@@ -15421,8 +15433,8 @@ function AdminPanel({
   }, {
     key: "banca",
     icon: "🏦",
-    label: "Coordinate bancarie — Cauzioni & Commissioni",
-    summary: `IBAN: ${banca.iban.slice(0, 18)}… · BIC: ${banca.bic}`,
+    label: "Coordinate bancarie — due conti",
+    summary: `Cauzioni e saldi: ${banca.iban.slice(0, 18)}… · Commissioni: ${banca.iban_comm ? banca.iban_comm.slice(0, 18) + "…" : "da impostare"}`,
     content: /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement("p", {
       style: {
         fontSize: ".78rem",
@@ -15430,7 +15442,9 @@ function AdminPanel({
         lineHeight: 1.75,
         marginBottom: "1rem"
       }
-    }, "Cauzioni e commissioni accreditate su questo conto. Il saldo prezzo va direttamente al venditore."), /*#__PURE__*/React.createElement("div", {
+    }, "Due conti separati. Il primo è il conto dedicato: riceve le cauzioni e i saldi del prezzo, che poi giriamo ai venditori. Il secondo è il conto ordinario della società: riceve le commissioni d'asta con la loro IVA. Le mail all'aggiudicatario indicano il conto giusto per ciascun bonifico."), /*#__PURE__*/React.createElement("div", {
+      style: { fontSize: ".7rem", letterSpacing: ".1em", textTransform: "uppercase", color: "#C8852A", margin: ".2rem 0 .6rem" }
+    }, "1 · Conto cauzioni e saldi venditori"), /*#__PURE__*/React.createElement("div", {
       className: "afrow",
       style: {
         marginBottom: ".8rem"
@@ -15482,6 +15496,53 @@ function AdminPanel({
       style: {
         fontFamily: "monospace"
       }
+    }))), /*#__PURE__*/React.createElement("div", {
+      style: { fontSize: ".7rem", letterSpacing: ".1em", textTransform: "uppercase", color: "#C8852A", margin: "1.2rem 0 .6rem" }
+    }, "2 · Conto ordinario — commissioni d'asta"), /*#__PURE__*/React.createElement("div", {
+      className: "afrow",
+      style: { marginBottom: ".8rem" }
+    }, /*#__PURE__*/React.createElement("div", {
+      className: "afg"
+    }, /*#__PURE__*/React.createElement("label", {
+      className: "afl"
+    }, "Intestatario conto"), /*#__PURE__*/React.createElement("input", {
+      className: "afi",
+      value: banca.intestatario_comm,
+      placeholder: "Procedure Gestite e Servizi S.r.l.",
+      onChange: e => updBanca("intestatario_comm", e.target.value)
+    })), /*#__PURE__*/React.createElement("div", {
+      className: "afg"
+    }, /*#__PURE__*/React.createElement("label", {
+      className: "afl"
+    }, "Banca"), /*#__PURE__*/React.createElement("input", {
+      className: "afi",
+      value: banca.banca_comm,
+      placeholder: "",
+      onChange: e => updBanca("banca_comm", e.target.value)
+    }))), /*#__PURE__*/React.createElement("div", {
+      className: "afrow",
+      style: { marginBottom: ".8rem" }
+    }, /*#__PURE__*/React.createElement("div", {
+      className: "afg",
+      style: { flex: 2 }
+    }, /*#__PURE__*/React.createElement("label", {
+      className: "afl"
+    }, "IBAN"), /*#__PURE__*/React.createElement("input", {
+      className: "afi",
+      value: banca.iban_comm,
+      placeholder: "IT…",
+      onChange: e => updBanca("iban_comm", e.target.value),
+      style: { fontFamily: "monospace", letterSpacing: ".05em" }
+    })), /*#__PURE__*/React.createElement("div", {
+      className: "afg"
+    }, /*#__PURE__*/React.createElement("label", {
+      className: "afl"
+    }, "BIC / SWIFT"), /*#__PURE__*/React.createElement("input", {
+      className: "afi",
+      value: banca.bic_comm,
+      placeholder: "",
+      onChange: e => updBanca("bic_comm", e.target.value),
+      style: { fontFamily: "monospace", letterSpacing: ".05em" }
     }))), /*#__PURE__*/React.createElement("div", {
       className: "afrow"
     }, /*#__PURE__*/React.createElement("div", {
