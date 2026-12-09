@@ -14225,14 +14225,38 @@ function AdminPanel({
   }, l), /*#__PURE__*/React.createElement("div", {
     className: "ascn"
   }, n)))), /*#__PURE__*/React.createElement("div", {
-    className: "tabs"
-  }, [["items", "Oggetti & Aste"], ["users", "Anagrafica Iscritti"], ["sellers", "Venditori"], ["royalties", "Royalties"], ["cauzione", "Cauzione"], ["richieste", "✉ Richieste"], ["saldi", "💶 Saldi"], ["verifiche", "🪪 Verifiche"], ["categorie", "🏷 Categorie"], ["immobili", "🏠 Immobili"], ["contabilita", "📋 Contabilità"], ["settings", "Impostazioni"]].map(([k, v]) => /*#__PURE__*/React.createElement("div", {
+    style: { display: "flex", flexWrap: "wrap", gap: ".8rem 1.4rem", borderBottom: "1px solid rgba(253,250,246,.08)", paddingBottom: ".9rem", marginBottom: "2rem" }
+  }, [["Aste", [["items", "🔨 Oggetti & Aste"], ["immobili", "🏠 Immobili"], ["categorie", "🏷 Categorie"]]],
+      ["Persone", [["users", "👥 Iscritti"], ["verifiche", "🪪 Verifiche"], ["richieste", "✉ Richieste"]]],
+      ["Pagamenti", [["cauzione", "🔐 Cauzioni"], ["saldi", "💶 Saldi"], ["royalties", "📈 Royalties"], ["contabilita", "📋 Contabilità"]]],
+      ["Sistema", [["settings", "⚙️ Impostazioni"]]]].map(([gruppo, voci]) => /*#__PURE__*/React.createElement("div", {
+    key: gruppo
+  }, /*#__PURE__*/React.createElement("div", {
+    style: { fontSize: ".58rem", letterSpacing: ".14em", textTransform: "uppercase", color: "rgba(253,250,246,.3)", marginBottom: ".35rem" }
+  }, gruppo), /*#__PURE__*/React.createElement("div", {
+    style: { display: "flex", gap: ".3rem", flexWrap: "wrap" }
+  }, voci.map(([k, v]) => /*#__PURE__*/React.createElement("button", {
     key: k,
-    className: `tab ${tab === k ? "on" : ""}`,
-    onClick: () => setTab(k)
-  }, v))), tab === "items" && /*#__PURE__*/React.createElement(ItemsTab, null), tab === "users" && /*#__PURE__*/React.createElement(React.Fragment, null, !selectedUser ? /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement("div", {
+    onClick: () => setTab(k),
+    style: {
+      padding: ".42rem .8rem", fontSize: ".72rem", letterSpacing: ".04em", borderRadius: "3px", cursor: "pointer",
+      fontFamily: "'DM Sans',sans-serif", whiteSpace: "nowrap",
+      border: "1px solid " + (tab === k ? "var(--amber)" : "rgba(253,250,246,.12)"),
+      background: tab === k ? "rgba(200,133,42,.18)" : "rgba(253,250,246,.03)",
+      color: tab === k ? "var(--amber-l)" : "rgba(253,250,246,.6)"
+    }
+  }, v)))))), tab === "items" && /*#__PURE__*/React.createElement(ItemsTab, null), tab === "users" && userFilter === "venditori" && !selectedUser && /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement("div", {
     className: "admtitle"
-  }, "📋 Anagrafica Iscritti"), /*#__PURE__*/React.createElement("div", {
+  }, "👥 Iscritti — venditori"), /*#__PURE__*/React.createElement("div", {
+    style: { display: "flex", gap: ".4rem", marginBottom: "1.2rem" }
+  }, [["tutti", "Tutti"], ["acquirenti", "👤 Acquirenti"], ["venditori", "🏪 Venditori"]].map(([v, l]) => /*#__PURE__*/React.createElement("button", {
+    key: v,
+    style: { padding: ".35rem .85rem", fontSize: ".72rem", border: `1px solid ${userFilter === v ? "var(--amber)" : "rgba(253,250,246,.15)"}`,
+      background: userFilter === v ? "rgba(200,133,42,.15)" : "transparent", color: "var(--warm)", borderRadius: "2px", cursor: "pointer", letterSpacing: ".05em" },
+    onClick: () => setUserFilter(v)
+  }, l))), /*#__PURE__*/React.createElement(VenditoriTab, null)), tab === "users" && !(userFilter === "venditori" && !selectedUser) && /*#__PURE__*/React.createElement(React.Fragment, null, !selectedUser ? /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement("div", {
+    className: "admtitle"
+  }, "👥 Iscritti"), /*#__PURE__*/React.createElement("div", {
     style: {
       display: "flex",
       gap: ".8rem",
@@ -14886,7 +14910,7 @@ function AdminPanel({
       fontSize: ".72rem"
     },
     onClick: () => setResetEmailSent(false)
-  }, "Invia di nuovo")))))), tab === "sellers" && /*#__PURE__*/React.createElement(VenditoriTab, null), tab === "royalties" && /*#__PURE__*/React.createElement(RoyaltiesTab, null), tab === "cauzione" && /*#__PURE__*/React.createElement(CauzioneTab, null), tab === "richieste" && /*#__PURE__*/React.createElement(RichiesteTab, null), tab === "saldi" && /*#__PURE__*/React.createElement(SaldiTab, null), tab === "verifiche" && /*#__PURE__*/React.createElement(VerificheTab, null), tab === "categorie" && /*#__PURE__*/React.createElement(CategorieTab, null), tab === "immobili" && /*#__PURE__*/React.createElement(ImmobiliTab, null), tab === "contabilita" && /*#__PURE__*/React.createElement(ContabilitaTab, null), tab === "settings" && /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement("div", {
+  }, "Invia di nuovo")))))), tab === "royalties" && /*#__PURE__*/React.createElement(RoyaltiesTab, null), tab === "cauzione" && /*#__PURE__*/React.createElement(CauzioneTab, null), tab === "richieste" && /*#__PURE__*/React.createElement(RichiesteTab, null), tab === "saldi" && /*#__PURE__*/React.createElement(SaldiTab, null), tab === "verifiche" && /*#__PURE__*/React.createElement(VerificheTab, null), tab === "categorie" && /*#__PURE__*/React.createElement(CategorieTab, null), tab === "immobili" && /*#__PURE__*/React.createElement(ImmobiliTab, null), tab === "contabilita" && /*#__PURE__*/React.createElement(ContabilitaTab, null), tab === "settings" && /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement("div", {
     className: "admtitle"
   }, "Impostazioni piattaforma"), /*#__PURE__*/React.createElement("p", {
     style: {
