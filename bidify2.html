@@ -2246,6 +2246,18 @@ function DetailModal({
   const [fineAsta, setFineAsta] = useState(item.dataFine || null);
 
   const liveDB = !!window.supabase && !!item.id && String(item.id).length > 20;
+  // Console di gara: per sincrone e miste si apre da sola quando
+  // l'operatore avvia la gara, una volta sola per apertura della scheda.
+  const garaConsole = liveDB && (item.auctionType || "sincrona") !== "asincrona";
+  const statoGara = useStatoGara(item.id, garaConsole);
+  const [consoleAperta, setConsoleAperta] = useState(false);
+  const consoleAutoRef = React.useRef(false);
+  useEffect(() => {
+    if (statoGara === "in_corso" && !consoleAutoRef.current) {
+      consoleAutoRef.current = true;
+      setConsoleAperta(true);
+    }
+  }, [statoGara]);
 
   const ricaricaOfferte = React.useCallback(async () => {
     if (!liveDB) return;
@@ -2826,19 +2838,29 @@ function DetailModal({
       fontFamily: "'DM Sans',sans-serif",
       letterSpacing: ".05em"
     }
-  }, cauzioneOk ? "✓ Cauzione confermata" : cauzioneStato === "attesa" ? "⏳ Cauzione in verifica" : "💳 Versa cauzione e partecipa"))), /*#__PURE__*/React.createElement("div", {
+  }, cauzioneOk ? "✓ Cauzione versata" : cauzioneStato === "attesa" ? "⏳ Cauzione in verifica" : "💳 Versa cauzione e partecipa"))), garaConsole && statoAsta !== "aggiudicata" && /*#__PURE__*/React.createElement(TastoEntraInGara, {
+    stato: statoGara,
+    onApri: () => setConsoleAperta(true)
+  }), consoleAperta && /*#__PURE__*/React.createElement(ConsoleGaraOverlay, {
+    item: item,
+    onChiudi: () => setConsoleAperta(false)
+  }), /*#__PURE__*/React.createElement("div", {
     className: "bform"
   }, /*#__PURE__*/React.createElement("input", {
     className: "bin",
     type: "number",
-    placeholder: `Min. € ${bestBid + 10}`,
+    placeholder: liveDB && !cauzioneOk ? "Versa prima la cauzione" : `Min. € ${bestBid + (Number(item.incrementoMin) || 10)}`,
     value: bv,
+    disabled: liveDB && !cauzioneOk,
     onChange: e => setBv(e.target.value)
   }), /*#__PURE__*/React.createElement("button", {
     className: "bsub",
     onClick: doBid,
+    disabled: liveDB && !cauzioneOk,
+    title: liveDB && !cauzioneOk ? "Per offrire devi prima versare la cauzione" : undefined,
     style: {
-      background: bidOk ? "var(--green)" : "var(--amber)"
+      background: bidOk ? "var(--green)" : "var(--amber)",
+      ...(liveDB && !cauzioneOk ? { opacity: .4, cursor: "not-allowed" } : {})
     }
   }, busy ? "…" : bidOk ? "✓ Inviata!" : "Fai offerta")), msg && /*#__PURE__*/React.createElement("div", {
     style: { marginTop: ".6rem", padding: ".6rem .75rem", background: "rgba(200,133,42,.08)", border: "1px solid rgba(200,133,42,.3)", borderRadius: "2px", fontSize: ".76rem", lineHeight: 1.4, color: "var(--amber)" }
@@ -4135,7 +4157,7 @@ function SellModal({
       color: "var(--muted)",
       marginBottom: ".75rem"
     }
-  }, "🧾 Regime fiscale e IVA"), /*#__PURE__*/React.createElement("div", {
+  }, "🧾 Regime fiscale"), /*#__PURE__*/React.createElement("div", {
     className: "frow",
     style: {
       marginBottom: ".7rem"
@@ -4152,33 +4174,7 @@ function SellModal({
     value: "privato"
   }, "👤 Privato — vendita senza IVA"), /*#__PURE__*/React.createElement("option", {
     value: "azienda"
-  }, "🏢 Azienda / professionista con P.IVA"))), f.regimeFiscale === "azienda" && f.cat !== "Immobili" && /*#__PURE__*/React.createElement(SceltaIvaPrezzo, {
-    f: f,
-    upd: upd,
-    aliquote: [22, 10, 4]
-  })), f.cat === "Immobili" && /*#__PURE__*/React.createElement("div", {
-    className: "fg"
-  }, /*#__PURE__*/React.createElement("label", {
-    className: "fl"
-  }, "Regime fiscale per la vendita immobiliare"), /*#__PURE__*/React.createElement("select", {
-    className: "fi",
-    value: f.impostaImmobile,
-    onChange: e => upd("impostaImmobile", e.target.value)
-  }, /*#__PURE__*/React.createElement("option", {
-    value: "registro"
-  }, "📋 Imposta di registro (privato o esenzione IVA)"), /*#__PURE__*/React.createElement("option", {
-    value: "iva"
-  }, "🏢 Vendita soggetta a IVA (impresa costruttrice / ristrutturatrice)"), /*#__PURE__*/React.createElement("option", {
-    value: "da_verificare"
-  }, "⚠️ Non lo so: da verificare con un professionista")), /*#__PURE__*/React.createElement("span", {
-    style: {
-      fontSize: ".7rem",
-      color: "var(--muted)",
-      marginTop: ".3rem",
-      display: "block",
-      lineHeight: 1.6
-    }
-  }, f.impostaImmobile === "da_verificare" ? "Sulla scheda comparirà «tassazione da verificare»: registro o IVA è spesso una questione tecnica, si chiarisce con un professionista prima del saldo." : f.impostaImmobile === "registro" ? "Imposta di registro: 2% prima casa / 9% seconda casa (min. € 1.000) + imposte ipotecaria e catastale fisse, a carico dell'acquirente e versate al notaio. Il prezzo non ha IVA." : "Vendita soggetta a IVA: non serve indicare l'aliquota, che dipende da molte variabili. L'importo dell'IVA si definisce con un professionista e viene comunicato all'aggiudicatario prima del saldo."))), f.cat === "Immobili" && /*#__PURE__*/React.createElement("div", {
+  }, "🏢 Azienda / professionista con P.IVA"))))), f.cat === "Immobili" && /*#__PURE__*/React.createElement("div", {
     className: "fg"
   }, /*#__PURE__*/React.createElement("label", {
     className: "fl"
@@ -4969,7 +4965,33 @@ function SellModal({
     placeholder: "10",
     value: f.step,
     onChange: e => upd("step", e.target.value)
-  }))), /*#__PURE__*/React.createElement("div", {
+  }))), f.regimeFiscale === "azienda" && f.cat !== "Immobili" && /*#__PURE__*/React.createElement(SceltaIvaPrezzo, {
+    f: f,
+    upd: upd,
+    aliquote: [22, 10, 4]
+  }), f.cat === "Immobili" && /*#__PURE__*/React.createElement("div", {
+    className: "fg"
+  }, /*#__PURE__*/React.createElement("label", {
+    className: "fl"
+  }, "Regime fiscale per la vendita immobiliare"), /*#__PURE__*/React.createElement("select", {
+    className: "fi",
+    value: f.impostaImmobile,
+    onChange: e => upd("impostaImmobile", e.target.value)
+  }, /*#__PURE__*/React.createElement("option", {
+    value: "registro"
+  }, "📋 Imposta di registro (privato o esenzione IVA)"), /*#__PURE__*/React.createElement("option", {
+    value: "iva"
+  }, "🏢 Vendita soggetta a IVA (impresa costruttrice / ristrutturatrice)"), /*#__PURE__*/React.createElement("option", {
+    value: "da_verificare"
+  }, "⚠️ Non lo so: da verificare con un professionista")), /*#__PURE__*/React.createElement("span", {
+    style: {
+      fontSize: ".7rem",
+      color: "var(--muted)",
+      marginTop: ".3rem",
+      display: "block",
+      lineHeight: 1.6
+    }
+  }, f.impostaImmobile === "da_verificare" ? "Sulla scheda comparirà «tassazione da verificare»: registro o IVA è spesso una questione tecnica, si chiarisce con un professionista prima del saldo." : f.impostaImmobile === "registro" ? "Imposta di registro: 2% prima casa / 9% seconda casa (min. € 1.000) + imposte ipotecaria e catastale fisse, a carico dell'acquirente e versate al notaio. Il prezzo non ha IVA." : "Vendita soggetta a IVA: non serve indicare l'aliquota, che dipende da molte variabili. L'importo dell'IVA si definisce con un professionista e viene comunicato all'aggiudicatario prima del saldo.")), /*#__PURE__*/React.createElement("div", {
     className: "resnote"
   }, "🔒 ", /*#__PURE__*/React.createElement("strong", null, "Prezzo di riserva"), " — Soglia minima accettabile. Se non raggiunta, ", /*#__PURE__*/React.createElement("strong", null, "l'asta non si conclude"), ". Visibile solo a te."), /*#__PURE__*/React.createElement("div", {
     className: "fg"
@@ -7774,10 +7796,13 @@ function MotivoOfferta({
 
 
 function SchedaGara({
-  asta
+  asta,
+  onChiudi
 }) {
-  const mode = asta.mode || "pubblica"; // "pubblica" | "operatore"
+  const mode = asta.mode || "pubblica"; // "pubblica" | "operatore" | "remoto"
   const isOperatore = mode === "operatore";
+  const isRemoto = mode === "remoto";
+  const incrGara = Number(asta.incrementoMin) || 10;
   const [pinInput, setPinInput] = React.useState("");
   const [pinOk, setPinOk] = React.useState(false);
   const [pinErr, setPinErr] = React.useState(false);
@@ -7792,7 +7817,7 @@ function SchedaGara({
   }, [cdServer.errore]);
 
   const [offertaCorrente, setOffertaCorrente] = React.useState(Number(asta.bestBid ?? asta.prezzoBase ?? asta.basePrice ?? 0));
-  const [offerte, setOfferte] = React.useState([{
+  const [offerte, setOfferte] = React.useState(window.supabase ? [] : [{
     id: "#U004",
     label: "#U004",
     importo: 340,
@@ -8288,7 +8313,7 @@ function SchedaGara({
       border: `1px solid ${isOperatore ? "rgba(200,133,42,.35)" : "rgba(106,171,223,.25)"}`,
       color: isOperatore ? "#C8852A" : "#6aabdf"
     }
-  }, isOperatore ? "🔧 Scheda Operatore" : "📺 Scheda Pubblica"), /*#__PURE__*/React.createElement("button", {
+  }, isOperatore ? "🔧 Scheda Operatore" : isRemoto ? "🎯 Console di gara" : "📺 Scheda Pubblica"), /*#__PURE__*/React.createElement("button", {
     onClick: () => {
       const nuovo = !audioOn;
       setAudioOn(nuovo);
@@ -8306,7 +8331,10 @@ function SchedaGara({
       color: audioOn ? "#3aaa78" : "rgba(253,250,246,.45)",
       fontFamily: "'DM Sans',sans-serif"
     }
-  }, audioOn ? "🔊 Audio attivo" : "🔇 Audio spento"))), /*#__PURE__*/React.createElement("div", {
+  }, audioOn ? "🔊 Audio attivo" : "🔇 Audio spento"), onChiudi && /*#__PURE__*/React.createElement("button", {
+    onClick: onChiudi,
+    style: { marginLeft: ".5rem", fontSize: ".72rem", padding: ".25rem .7rem", borderRadius: "2px", cursor: "pointer", background: "rgba(253,250,246,.08)", border: "1px solid rgba(253,250,246,.25)", color: "#FDFAF6", fontFamily: "'DM Sans',sans-serif" }
+  }, "✕ Torna alla scheda"))), /*#__PURE__*/React.createElement("div", {
     style: {
       flex: 1,
       display: "flex",
@@ -8373,7 +8401,7 @@ function SchedaGara({
       color: "rgba(253,250,246,.4)",
       marginTop: ".5rem"
     }
-  }, offerte.length, " offerte · Offerta min: € ", (offertaCorrente + 10).toLocaleString("it"),
+  }, offerte.length, " offerte · Offerta min: € ", (offerte.length ? offertaCorrente + incrGara : offertaCorrente).toLocaleString("it"),
      !isOperatore && numPartecipanti > 0 ? " · " + numPartecipanti + " abilitati" : "")), /*#__PURE__*/React.createElement("div", {
     style: {
       background: "rgba(28,26,23,.8)",
@@ -8569,7 +8597,9 @@ function SchedaGara({
     }
   }, "GARA CHIUSA"), caricaErr && /*#__PURE__*/React.createElement("div", {
     style: { marginTop: ".8rem", padding: ".6rem .8rem", background: "rgba(224,92,78,.12)", border: "1px solid rgba(224,92,78,.35)", borderRadius: "2px", color: "#e05c4e", fontSize: ".74rem", lineHeight: 1.4, maxWidth: "480px", margin: ".8rem auto 0" }
-  }, caricaErr)), /*#__PURE__*/React.createElement("div", {
+  }, caricaErr)), isRemoto && /*#__PURE__*/React.createElement(PannelloRilancio, {
+    asta: asta, offertaCorrente: offertaCorrente, nOfferte: offerte.length, cd: cd, utenteId: utenteId, onFatto: ricaricaGara
+  }), /*#__PURE__*/React.createElement("div", {
     style: {
       background: "rgba(253,250,246,.03)",
       border: "1px solid rgba(253,250,246,.08)",
@@ -12313,6 +12343,331 @@ function SceltaIvaPrezzo({
   }, a, "%")))));
 }
 
+// Console di gara da remoto: la stessa schermata che si proietta in
+// sala, con in piu il pannello per rilanciare. Si apre da sola sulla
+// scheda del lotto quando l'operatore avvia la gara; il tasto "Entra
+// in gara" resta per riaprirla se non parte o se l'utente l'ha chiusa.
+
+function useStatoGara(auctionId, attivo) {
+  const [stato, setStato] = React.useState(null);
+  const leggi = React.useCallback(async () => {
+    if (!attivo || !auctionId || String(auctionId).length < 20 || !window.supabase) return;
+    const {
+      data,
+      error
+    } = await getSB().rpc("stato_gara", {
+      p_auction: auctionId
+    });
+    if (error || !data || !data[0]) return;
+    setStato(data[0].status || "attesa");
+  }, [auctionId, attivo]);
+  React.useEffect(() => {
+    leggi();
+  }, [leggi]);
+  React.useEffect(() => {
+    if (!attivo || !auctionId || String(auctionId).length < 20 || !window.supabase) return;
+    let vivo = true,
+      canale = null;
+    getSB().auth.getSession().then(() => {
+      if (!vivo) return;
+      canale = getSB().channel("console-stato-" + auctionId).on("postgres_changes", {
+        event: "*",
+        schema: "public",
+        table: "gara_sessions",
+        filter: "auction_id=eq." + auctionId
+      }, () => leggi()).subscribe();
+    });
+    // rete di sicurezza se il canale perde un evento
+    const ripasso = setInterval(leggi, 10000);
+    return () => {
+      vivo = false;
+      clearInterval(ripasso);
+      if (canale) getSB().removeChannel(canale);
+    };
+  }, [auctionId, attivo, leggi]);
+  return stato;
+}
+function TastoEntraInGara({
+  stato,
+  onApri
+}) {
+  if (stato === "chiusa") return null;
+  const live = stato === "in_corso";
+  const testo = live ? "🔴 Gara in corso — entra in gara" : stato === "pausa" ? "⏸ Gara sospesa — entra in gara" : "🏛 Entra in gara";
+  return /*#__PURE__*/React.createElement("div", {
+    style: {
+      marginBottom: ".85rem"
+    }
+  }, /*#__PURE__*/React.createElement("button", {
+    onClick: onApri,
+    style: {
+      width: "100%",
+      padding: ".7rem 1rem",
+      borderRadius: "2px",
+      cursor: "pointer",
+      border: "none",
+      fontFamily: "'DM Sans',sans-serif",
+      fontSize: ".86rem",
+      letterSpacing: ".05em",
+      fontWeight: 600,
+      color: "#fff",
+      background: live ? "#C0392B" : "var(--char, #1C1A17)"
+    }
+  }, testo), !live && stato !== "pausa" && /*#__PURE__*/React.createElement("div", {
+    style: {
+      fontSize: ".7rem",
+      color: "var(--muted)",
+      marginTop: ".3rem",
+      textAlign: "center"
+    }
+  }, "La console si apre da sola quando l'operatore avvia la gara."));
+}
+function ConsoleGaraOverlay({
+  item,
+  onChiudi
+}) {
+  React.useEffect(() => {
+    const prima = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => {
+      document.body.style.overflow = prima;
+    };
+  }, []);
+  return ReactDOM.createPortal(/*#__PURE__*/React.createElement("div", {
+    style: {
+      position: "fixed",
+      inset: 0,
+      zIndex: 10000,
+      overflowY: "auto",
+      background: "#0D0C0A"
+    }
+  }, /*#__PURE__*/React.createElement(SchedaGara, {
+    asta: {
+      ...item,
+      mode: "remoto"
+    },
+    onChiudi: onChiudi
+  })), document.body);
+}
+function PannelloRilancio({
+  asta,
+  offertaCorrente,
+  nOfferte,
+  cd,
+  utenteId,
+  onFatto
+}) {
+  const [pos, setPos] = React.useState(null);
+  const [importo, setImporto] = React.useState("");
+  const [busy, setBusy] = React.useState(false);
+  const [msg, setMsg] = React.useState("");
+  const [ok, setOk] = React.useState(false);
+  const live = !!window.supabase && !!asta.id && String(asta.id).length > 20;
+  const incr = Number(asta.incrementoMin) || 10;
+  const base = Number(asta.basePrice ?? asta.prezzoBase ?? 0);
+  const minimo = nOfferte > 0 ? offertaCorrente + incr : Math.max(base, offertaCorrente);
+  const eur = n => "€ " + Number(n || 0).toLocaleString("it");
+  const leggiPos = React.useCallback(async () => {
+    if (!live || !utenteId) return;
+    const {
+      data,
+      error
+    } = await getSB().rpc("mia_posizione_gara", {
+      p_auction: asta.id
+    });
+    if (error) return;
+    setPos(Array.isArray(data) ? data[0] || null : data);
+  }, [asta.id, live, utenteId]);
+  React.useEffect(() => {
+    leggiPos();
+  }, [leggiPos, offertaCorrente, nOfferte]);
+  React.useEffect(() => {
+    if (!live || !utenteId) return;
+    const id = setInterval(leggiPos, 5000);
+    return () => clearInterval(id);
+  }, [leggiPos, live, utenteId]);
+  const cauzioneOk = !!pos && pos.cauzione === "versata";
+  const chiusa = cd.chiusa;
+  const inPausa = cd.inPausa;
+  const puoOffrire = !!utenteId && cauzioneOk && !(pos && pos.sono_venditore) && !chiusa && !inPausa && !busy;
+  const errore = e => {
+    const t = e && e.message || String(e);
+    if (t.includes("CAUZIONE_MANCANTE")) return "Per offrire devi prima versare la cauzione.";
+    if (t.includes("GARA_CHIUSA")) return "La gara è chiusa.";
+    if (t.includes("GARA_IN_PAUSA")) return "La gara è sospesa dall'operatore.";
+    if (t.includes("NON_ABILITATO")) return "Non sei ancora abilitato dall'operatore per questo lotto.";
+    return t.replace(/^.*?:\s*/, "");
+  };
+  const offri = async valore => {
+    setMsg("");
+    const v = Number(valore);
+    if (!v || v < minimo) {
+      setMsg("L'offerta minima è " + eur(minimo) + ".");
+      return;
+    }
+    if (!live) {
+      setOk(true);
+      setTimeout(() => setOk(false), 1800);
+      return;
+    }
+    setBusy(true);
+    const {
+      error
+    } = await getSB().rpc("place_bid", {
+      p_auction: asta.id,
+      p_importo: v,
+      p_tipo: "remoto"
+    });
+    setBusy(false);
+    if (error) {
+      setMsg(errore(error));
+      return;
+    }
+    setImporto("");
+    setOk(true);
+    setTimeout(() => setOk(false), 1800);
+    onFatto && onFatto();
+    leggiPos();
+  };
+  const cornice = {
+    background: "rgba(106,171,223,.07)",
+    border: "1px solid rgba(106,171,223,.3)",
+    borderRadius: "4px",
+    padding: "1.1rem 1.2rem"
+  };
+  const tasto = attivo => ({
+    flex: "1 1 30%",
+    padding: ".75rem .5rem",
+    borderRadius: "2px",
+    cursor: attivo ? "pointer" : "not-allowed",
+    fontFamily: "'DM Sans',sans-serif",
+    fontSize: ".95rem",
+    fontWeight: 600,
+    border: "1px solid " + (attivo ? "#C8852A" : "rgba(253,250,246,.12)"),
+    background: attivo ? "rgba(200,133,42,.22)" : "rgba(253,250,246,.04)",
+    color: attivo ? "#E8C97A" : "rgba(253,250,246,.3)"
+  });
+  if (!utenteId) {
+    return /*#__PURE__*/React.createElement("div", {
+      style: cornice
+    }, /*#__PURE__*/React.createElement("div", {
+      style: {
+        fontSize: ".85rem",
+        color: "rgba(253,250,246,.75)"
+      }
+    }, "Stai guardando la gara. Per rilanciare accedi al tuo account e versa la cauzione dalla scheda del lotto."));
+  }
+  const proposte = [minimo, minimo + incr, minimo + incr * 4];
+  return /*#__PURE__*/React.createElement("div", {
+    style: cornice
+  }, /*#__PURE__*/React.createElement("div", {
+    style: {
+      display: "flex",
+      justifyContent: "space-between",
+      alignItems: "center",
+      flexWrap: "wrap",
+      gap: ".5rem",
+      marginBottom: ".8rem"
+    }
+  }, /*#__PURE__*/React.createElement("div", {
+    style: {
+      fontSize: ".65rem",
+      letterSpacing: ".12em",
+      textTransform: "uppercase",
+      color: "#6aabdf"
+    }
+  }, "🎯 La tua offerta"), /*#__PURE__*/React.createElement("div", {
+    style: {
+      fontSize: ".78rem",
+      color: cauzioneOk ? "#3aaa78" : "#E8C97A"
+    }
+  }, !pos ? "…" : pos.sono_venditore ? "Sei il venditore di questo lotto" : cauzioneOk ? "✓ Cauzione versata" : pos.cauzione === "attesa" ? "⏳ Cauzione in verifica" : "Cauzione da versare")), pos && pos.mia_migliore != null && /*#__PURE__*/React.createElement("div", {
+    style: {
+      marginBottom: ".8rem",
+      padding: ".55rem .8rem",
+      borderRadius: "2px",
+      fontSize: ".86rem",
+      background: pos.sono_primo ? "rgba(58,170,120,.14)" : "rgba(192,57,43,.14)",
+      border: "1px solid " + (pos.sono_primo ? "rgba(58,170,120,.45)" : "rgba(192,57,43,.45)"),
+      color: pos.sono_primo ? "#3aaa78" : "#e05c4e"
+    }
+  }, pos.sono_primo ? "🏆 Sei il miglior offerente" : "⚠️ La tua offerta di " + eur(pos.mia_migliore) + " è stata superata"), /*#__PURE__*/React.createElement("div", {
+    style: {
+      display: "flex",
+      gap: ".5rem",
+      flexWrap: "wrap"
+    }
+  }, proposte.map((v, i) => /*#__PURE__*/React.createElement("button", {
+    key: i,
+    disabled: !puoOffrire,
+    onClick: () => offri(v),
+    style: tasto(puoOffrire)
+  }, busy ? "…" : eur(v)))), /*#__PURE__*/React.createElement("div", {
+    style: {
+      display: "flex",
+      gap: ".5rem",
+      marginTop: ".6rem"
+    }
+  }, /*#__PURE__*/React.createElement("input", {
+    type: "number",
+    value: importo,
+    disabled: !puoOffrire,
+    onChange: e => setImporto(e.target.value),
+    placeholder: "Altro importo (min. " + eur(minimo) + ")",
+    style: {
+      flex: 1,
+      background: "rgba(253,250,246,.05)",
+      border: "1px solid rgba(253,250,246,.15)",
+      borderRadius: "2px",
+      color: "#FDFAF6",
+      padding: ".55rem .7rem",
+      fontSize: ".9rem",
+      outline: "none"
+    }
+  }), /*#__PURE__*/React.createElement("button", {
+    disabled: !puoOffrire || !importo,
+    onClick: () => offri(importo),
+    style: {
+      ...tasto(puoOffrire && !!importo),
+      flex: "0 0 auto",
+      padding: ".55rem 1rem"
+    }
+  }, ok ? "✓ Inviata" : "Fai offerta")), msg && /*#__PURE__*/React.createElement("div", {
+    style: {
+      marginTop: ".6rem",
+      fontSize: ".8rem",
+      color: "#e05c4e"
+    }
+  }, msg), pos && !cauzioneOk && !pos.sono_venditore && /*#__PURE__*/React.createElement("div", {
+    style: {
+      marginTop: ".6rem",
+      fontSize: ".76rem",
+      color: "rgba(253,250,246,.55)"
+    }
+  }, pos.cauzione === "attesa" ? "La cauzione è registrata ed è in verifica: appena confermata i tasti si attivano." : "Per rilanciare devi prima versare la cauzione: chiudi la console e usa il tasto nella scheda del lotto."), inPausa && /*#__PURE__*/React.createElement("div", {
+    style: {
+      marginTop: ".6rem",
+      fontSize: ".76rem",
+      color: "#E8C97A"
+    }
+  }, "⏸ Gara sospesa: i rilanci riprendono quando l'operatore riavvia."), cauzioneOk && !chiusa && /*#__PURE__*/React.createElement("div", {
+    style: {
+      marginTop: ".9rem",
+      background: "#FDFAF6",
+      color: "#1C1A17",
+      borderRadius: "3px",
+      padding: ".2rem .6rem"
+    }
+  }, /*#__PURE__*/React.createElement(AutobidBox, {
+    item: asta,
+    user: {
+      id: utenteId
+    },
+    migliore: offertaCorrente
+  })));
+}
+
+
 // Il pezzo che mancava per chiudere un'asta vera: chi deve pagare, entro
 // quando, quanto, e i tre gesti dell'operatore — incassato, girato, decaduto.
 function SaldiTab() {
@@ -16033,6 +16388,11 @@ function App() {
           statusDB: a.status,
           dataFine: a.data_fine,
           secondsLeft: a.sinc_durata_min * 60,
+          prezzoBase: a.prezzo_base,
+          incrementoMin: a.incremento_min ?? 10,
+          sincDurata: a.sinc_durata_min ?? 2,
+          sincTrigger: a.sinc_trigger_min ?? 2,
+          sincRestart: a.sinc_restart_min ?? 2,
           imgs: a.foto_urls?.length ? a.foto_urls : [ITEMS[0].img],
           img: a.foto_urls?.[0] || ITEMS[0].img,
           seller: a.venditore_nome || "—",
