@@ -12435,7 +12435,50 @@ function SaldiTab() {
       alert("Non chiusa: " + error.message);
       return;
     }
+    if (d.esito === "rimborsa_acquirente") await decidiCommissione(r);
     ricarica();
+  };
+
+  // Con il rimborso all'acquirente, la commissione si decide caso per caso.
+  const decidiCommissione = async r => {
+    const tot = (Number(r.commissione) || 0) + (Number(r.iva) || 0);
+    const d = await chiediDialogo({
+      titolo: "E la commissione?",
+      testo: "Lotto: " + r.lotto + "\nCommissione pagata dall'acquirente: € " + tot.toFixed(2).replace(".", ",") + " (IVA compresa)" + "\n\nPrezzo rimborsato. Decidi se restituire anche la commissione e, se la restituisci, se chiederla al venditore " + "(art. 12.2 del mandato). Partono le mail.",
+      scelte: [{
+        campo: "esito",
+        valore: "trattenuta",
+        etichetta: "La tratteniamo"
+      }, {
+        campo: "esito",
+        valore: "restituita",
+        etichetta: "La restituiamo noi"
+      }, {
+        campo: "esito",
+        valore: "restituita_a_carico_venditore",
+        etichetta: "La restituiamo e la chiediamo al venditore"
+      }],
+      campi: [{
+        nome: "nota",
+        etichetta: "Motivo (lo leggono le parti, facoltativo)",
+        multilinea: true
+      }],
+      confermaTesto: "Conferma"
+    });
+    if (!d || !d.esito) {
+      alert("Commissione non decisa: puoi farlo dopo con il tasto Commissione sulla pratica (filtro Tutti).");
+      return;
+    }
+    setOccupato(r.auction_id);
+    const {
+      error
+    } = await getSB().rpc("esito_commissione", {
+      p_auction: r.auction_id,
+      p_esito: d.esito,
+      p_nota: d.nota || null
+    });
+    setOccupato(null);
+    if (error) alert("Commissione non registrata: " + error.message);
   };
   const decadenza = async r => {
     const d = await chiediDialogo({
@@ -12589,7 +12632,7 @@ function SaldiTab() {
         gap: ".4rem",
         flexWrap: "wrap"
       }
-    }, (r.stato === "atteso" || r.stato === "scaduto") && bottone("Saldo incassato", () => incassa(r), "#2f8a60", !inCorso), (r.stato === "atteso" || r.stato === "scaduto") && r.giorni > 0 && bottone("Dichiara decadenza", () => decadenza(r), "#C0392B", !inCorso), r.stato === "saldato" && !r.girato && r.girabile && bottone("Girato al venditore", () => gira(r), "#C8852A", !inCorso), r.stato === "saldato" && !r.girato && !r.immobile && ["da_consegnare", "spedito", "contestato"].includes(r.consegna) && bottone("Chiudi la pratica", () => chiudiPratica(r), r.consegna === "contestato" ? "#C0392B" : "var(--muted)", !inCorso), r.stato === "saldato" && r.girato && /*#__PURE__*/React.createElement("span", {
+    }, (r.stato === "atteso" || r.stato === "scaduto") && bottone("Saldo incassato", () => incassa(r), "#2f8a60", !inCorso), (r.stato === "atteso" || r.stato === "scaduto") && r.giorni > 0 && bottone("Dichiara decadenza", () => decadenza(r), "#C0392B", !inCorso), r.stato === "saldato" && !r.girato && r.girabile && bottone("Girato al venditore", () => gira(r), "#C8852A", !inCorso), r.stato === "saldato" && !r.girato && !r.immobile && ["da_consegnare", "spedito", "contestato"].includes(r.consegna) && bottone("Chiudi la pratica", () => chiudiPratica(r), r.consegna === "contestato" ? "#C0392B" : "var(--muted)", !inCorso), r.consegna === "chiuso" && r.esito === "rimborsa_acquirente" && bottone("Commissione", () => decidiCommissione(r).then(ricarica), "var(--muted)", !inCorso), r.stato === "saldato" && r.girato && /*#__PURE__*/React.createElement("span", {
       style: {
         fontSize: ".74rem",
         color: "#2f8a60"
