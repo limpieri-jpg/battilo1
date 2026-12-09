@@ -4176,7 +4176,7 @@ function SellModal({
     className: "fi",
     value: f.cat,
     onChange: e => upd("cat", e.target.value)
-  }, ["Arte", "Arredamento", "Elettronica", "Abbigliamento", "Immobili", "Gioielli", "Libri", "Vintage", "Altro"].map(c => /*#__PURE__*/React.createElement("option", {
+  }, categorieVendita().map(c => /*#__PURE__*/React.createElement("option", {
     key: c
   }, c)))), /*#__PURE__*/React.createElement("div", {
     className: "fg"
@@ -9720,7 +9720,7 @@ function ItemsTab() {
     style: { gridColumn: "1/-1" }
   }, /*#__PURE__*/React.createElement("label", { className: "afl" }, "Descrizione"), /*#__PURE__*/React.createElement("textarea", { className: "afi", rows: 3, value: editF.descrizione || "", onChange: e => upd("descrizione", e.target.value) })), /*#__PURE__*/React.createElement("div", {
     className: "afg"
-  }, /*#__PURE__*/React.createElement("label", { className: "afl" }, "Categoria"), /*#__PURE__*/React.createElement("select", { className: "afi", value: editF.categoria || "Altro", onChange: e => upd("categoria", e.target.value) }, CATEGORIE_ASTA.map(c => /*#__PURE__*/React.createElement("option", { key: c, value: c }, c)))), /*#__PURE__*/React.createElement("div", {
+  }, /*#__PURE__*/React.createElement("label", { className: "afl" }, "Categoria"), /*#__PURE__*/React.createElement("select", { className: "afi", value: editF.categoria || "Altro", onChange: e => upd("categoria", e.target.value) }, categorieAdmin().map(c => /*#__PURE__*/React.createElement("option", { key: c, value: c }, c)))), /*#__PURE__*/React.createElement("div", {
     className: "afg"
   }, /*#__PURE__*/React.createElement("label", { className: "afl" }, "Condizioni"), /*#__PURE__*/React.createElement("select", { className: "afi", value: editF.condizioni || "Ottimo", onChange: e => upd("condizioni", e.target.value) }, CONDIZIONI_ASTA.map(c => /*#__PURE__*/React.createElement("option", { key: c, value: c }, c)))), /*#__PURE__*/React.createElement("div", {
     className: "afg"
@@ -13103,6 +13103,308 @@ function PannelloRilancio({
 }
 
 
+// Categorie: l'elenco vive nel database (tabella categorie) e si gestisce
+// dal pannello. Finche non arriva, vale l'elenco di sempre.
+const CATEGORIE_PREDEFINITE = [{
+  nome: "Arte",
+  attiva: true,
+  solo_admin: false
+}, {
+  nome: "Arredamento",
+  attiva: true,
+  solo_admin: false
+}, {
+  nome: "Elettronica",
+  attiva: true,
+  solo_admin: false
+}, {
+  nome: "Abbigliamento",
+  attiva: true,
+  solo_admin: false
+}, {
+  nome: "Immobili",
+  attiva: true,
+  solo_admin: false
+}, {
+  nome: "Gioielli",
+  attiva: true,
+  solo_admin: false
+}, {
+  nome: "Libri",
+  attiva: true,
+  solo_admin: false
+}, {
+  nome: "Vintage",
+  attiva: true,
+  solo_admin: false
+}, {
+  nome: "Lotto",
+  attiva: true,
+  solo_admin: true
+}, {
+  nome: "Altro",
+  attiva: true,
+  solo_admin: false
+}];
+let CATEGORIE_DB = null;
+const elencoCategorie = () => CATEGORIE_DB || CATEGORIE_PREDEFINITE;
+// per chi vende: solo le attive, senza quelle riservate all'amministrazione
+const categorieVendita = () => elencoCategorie().filter(c => c.attiva && !c.solo_admin).map(c => c.nome);
+// per l'amministrazione: tutte, anche quelle nascoste (un lotto vecchio puo averne una)
+const categorieAdmin = () => elencoCategorie().map(c => c.nome);
+async function caricaCategorie() {
+  if (!window.supabase) return;
+  const {
+    data,
+    error
+  } = await getSB().from("categorie").select("nome, ordine, attiva, solo_admin").order("ordine");
+  if (!error && data && data.length) {
+    CATEGORIE_DB = data;
+    window.dispatchEvent(new CustomEvent("categorie-caricate"));
+  }
+}
+// Fa ridisegnare chi lo usa quando l'elenco arriva o cambia
+function useCategorie() {
+  const [, setV] = React.useState(0);
+  React.useEffect(() => {
+    const f = () => setV(v => v + 1);
+    window.addEventListener("categorie-caricate", f);
+    if (!CATEGORIE_DB) caricaCategorie();
+    return () => window.removeEventListener("categorie-caricate", f);
+  }, []);
+}
+function CategorieTab() {
+  const [righe, setRighe] = React.useState([]);
+  const [nuova, setNuova] = React.useState("");
+  const [err, setErr] = React.useState("");
+  const [busy, setBusy] = React.useState(false);
+  const carica = React.useCallback(async () => {
+    if (!window.supabase) {
+      setRighe(CATEGORIE_PREDEFINITE.map((c, i) => ({
+        ...c,
+        ordine: i * 10,
+        fissa: ["Immobili", "Altro", "Lotto"].includes(c.nome),
+        lotti: 0
+      })));
+      return;
+    }
+    const {
+      data,
+      error
+    } = await getSB().rpc("categorie_con_conteggio");
+    if (error) {
+      setErr(error.message);
+      return;
+    }
+    setRighe(data || []);
+  }, []);
+  React.useEffect(() => {
+    carica();
+  }, [carica]);
+  const esegui = async (fn, args) => {
+    setErr("");
+    setBusy(true);
+    const {
+      error
+    } = await getSB().rpc(fn, args);
+    setBusy(false);
+    if (error) {
+      setErr(error.message);
+      return false;
+    }
+    await carica();
+    await caricaCategorie();
+    return true;
+  };
+  const aggiungi = async () => {
+    if (await esegui("salva_categoria", {
+      p_nome: nuova
+    })) setNuova("");
+  };
+  const rinomina = async c => {
+    const d = await chiediDialogo({
+      titolo: "Rinominare " + c.nome + "?",
+      testo: c.lotti > 0 ? "I " + c.lotti + " lotti di questa categoria prenderanno il nome nuovo." : "Nessun lotto usa ancora questa categoria.",
+      campi: [{
+        nome: "nome",
+        etichetta: "Nuovo nome",
+        valore: c.nome,
+        obbligatorio: true,
+        max: 40
+      }],
+      confermaTesto: "Rinomina"
+    });
+    if (d && d.nome && d.nome.trim() !== c.nome) esegui("salva_categoria", {
+      p_nome: d.nome,
+      p_vecchio: c.nome
+    });
+  };
+  const mostra = c => esegui("salva_categoria", {
+    p_nome: c.nome,
+    p_vecchio: c.nome,
+    p_attiva: !c.attiva
+  });
+  const sposta = (c, dir) => {
+    const i = righe.findIndex(r => r.nome === c.nome),
+      j = i + dir;
+    if (j < 0 || j >= righe.length) return;
+    const altra = righe[j];
+    // scambio degli ordini, in due passi
+    esegui("salva_categoria", {
+      p_nome: c.nome,
+      p_vecchio: c.nome,
+      p_attiva: c.attiva,
+      p_ordine: altra.ordine
+    }).then(ok => ok && esegui("salva_categoria", {
+      p_nome: altra.nome,
+      p_vecchio: altra.nome,
+      p_attiva: altra.attiva,
+      p_ordine: c.ordine
+    }));
+  };
+  const elimina = async c => {
+    const d = await chiediDialogo({
+      titolo: "Eliminare " + c.nome + "?",
+      testo: "La categoria sparisce dall'elenco.",
+      confermaTesto: "Elimina",
+      pericolo: true
+    });
+    if (d) esegui("elimina_categoria", {
+      p_nome: c.nome
+    });
+  };
+  const tasto = (t, f, col, attivo = true) => /*#__PURE__*/React.createElement("button", {
+    disabled: !attivo || busy,
+    onClick: f,
+    style: {
+      fontSize: ".7rem",
+      padding: ".25rem .6rem",
+      borderRadius: "2px",
+      cursor: attivo && !busy ? "pointer" : "not-allowed",
+      background: "transparent",
+      border: "1px solid " + col,
+      color: col,
+      opacity: attivo ? 1 : .35
+    }
+  }, t);
+  return /*#__PURE__*/React.createElement("div", {
+    style: {
+      maxWidth: "720px"
+    }
+  }, /*#__PURE__*/React.createElement("div", {
+    style: {
+      fontFamily: "Georgia,serif",
+      fontSize: "1.1rem",
+      color: "var(--warm)",
+      marginBottom: ".3rem"
+    }
+  }, "🏷 Categorie"), /*#__PURE__*/React.createElement("div", {
+    style: {
+      fontSize: ".76rem",
+      color: "rgba(253,250,246,.5)",
+      marginBottom: "1rem",
+      lineHeight: 1.6
+    }
+  }, "Quelle attive compaiono nel modulo \"Metti in vendita\" e nei filtri della home, in quest'ordine. Una categoria usata da qualche lotto si può nascondere ma non eliminare. \"Immobili\", \"Altro\" e \"Lotto\" sono fisse."), /*#__PURE__*/React.createElement("div", {
+    style: {
+      display: "flex",
+      gap: ".5rem",
+      marginBottom: "1rem"
+    }
+  }, /*#__PURE__*/React.createElement("input", {
+    value: nuova,
+    maxLength: 40,
+    onChange: e => setNuova(e.target.value),
+    onKeyDown: e => {
+      if (e.key === "Enter" && nuova.trim()) aggiungi();
+    },
+    placeholder: "Nuova categoria, es. Moto e ricambi",
+    style: {
+      flex: 1,
+      background: "rgba(253,250,246,.05)",
+      border: "1px solid rgba(253,250,246,.15)",
+      borderRadius: "2px",
+      color: "#FDFAF6",
+      padding: ".45rem .6rem",
+      fontSize: ".82rem"
+    }
+  }), /*#__PURE__*/React.createElement("button", {
+    disabled: !nuova.trim() || busy,
+    onClick: aggiungi,
+    style: {
+      background: "#C8852A",
+      color: "#fff",
+      border: "none",
+      borderRadius: "2px",
+      padding: ".45rem .9rem",
+      cursor: "pointer",
+      fontSize: ".8rem",
+      opacity: nuova.trim() ? 1 : .5
+    }
+  }, "+ Aggiungi")), err && /*#__PURE__*/React.createElement("div", {
+    style: {
+      color: "#e05c4e",
+      fontSize: ".78rem",
+      marginBottom: ".7rem"
+    }
+  }, "⚠️ ", err), righe.map((c, i) => /*#__PURE__*/React.createElement("div", {
+    key: c.nome,
+    style: {
+      display: "flex",
+      alignItems: "center",
+      gap: ".6rem",
+      padding: ".55rem .7rem",
+      marginBottom: ".35rem",
+      background: "rgba(253,250,246,.03)",
+      border: "1px solid rgba(253,250,246,.08)",
+      borderRadius: "2px",
+      opacity: c.attiva ? 1 : .55
+    }
+  }, /*#__PURE__*/React.createElement("div", {
+    style: {
+      display: "flex",
+      flexDirection: "column"
+    }
+  }, /*#__PURE__*/React.createElement("button", {
+    disabled: i === 0 || busy,
+    onClick: () => sposta(c, -1),
+    title: "Su",
+    style: {
+      background: "none",
+      border: "none",
+      color: "rgba(253,250,246,.5)",
+      cursor: "pointer",
+      fontSize: ".65rem",
+      lineHeight: 1
+    }
+  }, "▲"), /*#__PURE__*/React.createElement("button", {
+    disabled: i === righe.length - 1 || busy,
+    onClick: () => sposta(c, 1),
+    title: "Giù",
+    style: {
+      background: "none",
+      border: "none",
+      color: "rgba(253,250,246,.5)",
+      cursor: "pointer",
+      fontSize: ".65rem",
+      lineHeight: 1
+    }
+  }, "▼")), /*#__PURE__*/React.createElement("div", {
+    style: {
+      flex: 1,
+      fontSize: ".86rem",
+      color: "#FDFAF6"
+    }
+  }, c.nome, /*#__PURE__*/React.createElement("span", {
+    style: {
+      fontSize: ".7rem",
+      color: "rgba(253,250,246,.4)",
+      marginLeft: ".5rem"
+    }
+  }, c.lotti, " ", c.lotti === 1 ? "lotto" : "lotti", c.fissa ? " · fissa" : "", c.solo_admin ? " · solo amministrazione" : "", !c.attiva ? " · nascosta" : "")), tasto("Rinomina", () => rinomina(c), "#6aabdf", !c.fissa), tasto(c.attiva ? "Nascondi" : "Mostra", () => mostra(c), "#E8C97A", !c.fissa), tasto("Elimina", () => elimina(c), "#e05c4e", !c.fissa && Number(c.lotti) === 0))));
+}
+
+
 // Il pezzo che mancava per chiudere un'asta vera: chi deve pagare, entro
 // quando, quanto, e i tre gesti dell'operatore — incassato, girato, decaduto.
 function SaldiTab() {
@@ -13947,7 +14249,7 @@ function AdminPanel({
     className: "ascn"
   }, n)))), /*#__PURE__*/React.createElement("div", {
     className: "tabs"
-  }, [["items", "Oggetti & Aste"], ["users", "Anagrafica Iscritti"], ["sellers", "Venditori"], ["royalties", "Royalties"], ["cauzione", "Cauzione"], ["richieste", "✉ Richieste"], ["saldi", "💶 Saldi"], ["verifiche", "🪪 Verifiche"], ["immobili", "🏠 Immobili"], ["contabilita", "📋 Contabilità"], ["settings", "Impostazioni"]].map(([k, v]) => /*#__PURE__*/React.createElement("div", {
+  }, [["items", "Oggetti & Aste"], ["users", "Anagrafica Iscritti"], ["sellers", "Venditori"], ["royalties", "Royalties"], ["cauzione", "Cauzione"], ["richieste", "✉ Richieste"], ["saldi", "💶 Saldi"], ["verifiche", "🪪 Verifiche"], ["categorie", "🏷 Categorie"], ["immobili", "🏠 Immobili"], ["contabilita", "📋 Contabilità"], ["settings", "Impostazioni"]].map(([k, v]) => /*#__PURE__*/React.createElement("div", {
     key: k,
     className: `tab ${tab === k ? "on" : ""}`,
     onClick: () => setTab(k)
@@ -14607,7 +14909,7 @@ function AdminPanel({
       fontSize: ".72rem"
     },
     onClick: () => setResetEmailSent(false)
-  }, "Invia di nuovo")))))), tab === "sellers" && /*#__PURE__*/React.createElement(VenditoriTab, null), tab === "royalties" && /*#__PURE__*/React.createElement(RoyaltiesTab, null), tab === "cauzione" && /*#__PURE__*/React.createElement(CauzioneTab, null), tab === "richieste" && /*#__PURE__*/React.createElement(RichiesteTab, null), tab === "saldi" && /*#__PURE__*/React.createElement(SaldiTab, null), tab === "verifiche" && /*#__PURE__*/React.createElement(VerificheTab, null), tab === "immobili" && /*#__PURE__*/React.createElement(ImmobiliTab, null), tab === "contabilita" && /*#__PURE__*/React.createElement(ContabilitaTab, null), tab === "settings" && /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement("div", {
+  }, "Invia di nuovo")))))), tab === "sellers" && /*#__PURE__*/React.createElement(VenditoriTab, null), tab === "royalties" && /*#__PURE__*/React.createElement(RoyaltiesTab, null), tab === "cauzione" && /*#__PURE__*/React.createElement(CauzioneTab, null), tab === "richieste" && /*#__PURE__*/React.createElement(RichiesteTab, null), tab === "saldi" && /*#__PURE__*/React.createElement(SaldiTab, null), tab === "verifiche" && /*#__PURE__*/React.createElement(VerificheTab, null), tab === "categorie" && /*#__PURE__*/React.createElement(CategorieTab, null), tab === "immobili" && /*#__PURE__*/React.createElement(ImmobiliTab, null), tab === "contabilita" && /*#__PURE__*/React.createElement(ContabilitaTab, null), tab === "settings" && /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement("div", {
     className: "admtitle"
   }, "Impostazioni piattaforma"), /*#__PURE__*/React.createElement("p", {
     style: {
@@ -17025,7 +17327,8 @@ function App() {
       });
     }
   };
-  const cats = ["Tutto", "Arte", "Arredamento", "Elettronica", "Abbigliamento", "Immobili", "Lotto"];
+  useCategorie();
+  const cats = ["Tutto", ...categorieVendita().filter(c => c !== "Altro"), "Lotto"];
   const filteredItems = items.filter(i => {
     const mf = filter === "Tutto" || (filter === "Lotto" ? i.lot : i.cat === filter);
     const mq = i.title.toLowerCase().includes(q.toLowerCase());
