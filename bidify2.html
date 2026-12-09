@@ -438,6 +438,7 @@ body{font-family:'DM Sans',sans-serif;background:var(--cream);color:var(--char);
 .ci{height:198px;overflow:hidden;position:relative;background:var(--amber-p);}
 .ci img{width:100%;height:100%;object-fit:cover;transition:transform .4s;}
 .card:hover .ci img{transform:scale(1.04);}
+.fascia-agg{position:absolute;top:22px;right:-52px;transform:rotate(45deg);background:#1e7a3c;color:#fff;font-size:.66rem;font-weight:700;letter-spacing:.16em;text-transform:uppercase;padding:.32rem 3.4rem;box-shadow:0 2px 8px rgba(0,0,0,.25);z-index:2;pointer-events:none;}
 .cbadge{position:absolute;top:.7rem;left:.7rem;background:var(--char);color:var(--amber-l);font-size:.6rem;letter-spacing:.1em;text-transform:uppercase;padding:.17rem .52rem;border-radius:1px;}
 .cbadge-buy{position:absolute;top:.7rem;left:50%;transform:translateX(-50%);background:var(--green);color:#fff;font-size:.6rem;letter-spacing:.1em;text-transform:uppercase;padding:.17rem .65rem;border-radius:1px;white-space:nowrap;}
 .cfav{position:absolute;top:.7rem;right:.7rem;background:rgba(253,250,246,.9);border:none;width:30px;height:30px;border-radius:50%;display:flex;align-items:center;justify-content:center;cursor:pointer;font-size:.92rem;transition:all .2s;}
@@ -1325,7 +1326,9 @@ function ItemCard({
   }, /*#__PURE__*/React.createElement("img", {
     src: item.img,
     alt: item.title
-  }), item.lot && /*#__PURE__*/React.createElement("span", {
+  }), item.aggiudicato && /*#__PURE__*/React.createElement("span", {
+    className: "fascia-agg"
+  }, "Aggiudicato"), item.lot && /*#__PURE__*/React.createElement("span", {
     className: "cbadge"
   }, "🗃 Lotto"), item.buyNow && !item.lot && /*#__PURE__*/React.createElement("span", {
     className: "cbadge",
@@ -1352,9 +1355,9 @@ function ItemCard({
     className: "cmeta"
   }, /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("div", {
     className: "plbl"
-  }, "Offerta attuale"), /*#__PURE__*/React.createElement("div", {
+  }, item.aggiudicato ? "Asta conclusa" : "Offerta attuale"), /*#__PURE__*/React.createElement("div", {
     className: "pval"
-  }, /*#__PURE__*/React.createElement("span", null, "€ "), item.price.toLocaleString("it"))), /*#__PURE__*/React.createElement("div", {
+  }, item.aggiudicato ? /*#__PURE__*/React.createElement("span", { style: { color: "#1e7a3c", fontSize: "1.05rem" } }, "Aggiudicato") : /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement("span", null, "€ "), item.price.toLocaleString("it")))), /*#__PURE__*/React.createElement("div", {
     className: "cbids"
   }, /*#__PURE__*/React.createElement("strong", null, item.bids), /*#__PURE__*/React.createElement("br", null), "offerte")), /*#__PURE__*/React.createElement("div", {
     className: "cfoot"
@@ -2252,6 +2255,8 @@ function DetailModal({
   // Il venditore non offre e non versa cauzioni: segue la gara dalla console.
   const sonoVenditore = !!user?.id && !!item.sellerId && item.sellerId === user.id;
   const puoConsole = cauzioneOk || sonoVenditore;
+  // Lotto aggiudicato: niente cauzione, offerte o importi; solo il bollino.
+  const astaChiusa = ["aggiudicata", "conclusa", "annullata"].includes(statoAsta);
   const statoGara = useStatoGara(item.id, garaConsole);
   const [consoleAperta, setConsoleAperta] = useState(false);
   const consoleAutoRef = React.useRef(false);
@@ -2498,14 +2503,19 @@ function DetailModal({
     onClick: onClose
   }, "✕")), /*#__PURE__*/React.createElement("div", {
     className: "mbody"
-  }, /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("img", {
+  }, /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("div", {
+    style: { position: "relative", overflow: "hidden", borderRadius: "2px" }
+  }, /*#__PURE__*/React.createElement("img", {
     className: "gmain",
     src: photos[th],
     alt: "",
     style: {
       transition: "opacity .2s"
     }
-  }), /*#__PURE__*/React.createElement("div", {
+  }), astaChiusa && statoAsta === "aggiudicata" && /*#__PURE__*/React.createElement("span", {
+    className: "fascia-agg",
+    style: { top: "34px", right: "-52px", fontSize: ".78rem" }
+  }, "Aggiudicato")), /*#__PURE__*/React.createElement("div", {
     className: "gthumbs"
   }, photos.map((src, i) => /*#__PURE__*/React.createElement("img", {
     key: i,
@@ -2663,14 +2673,14 @@ function DetailModal({
       color: "var(--amber)",
       fontSize: "1.3rem"
     }
-  }, "€ ", bestBid.toLocaleString("it"))), ivaPrezzo > 0 && /*#__PURE__*/React.createElement("div", {
+  }, astaChiusa ? "Asta conclusa" : "€ " + bestBid.toLocaleString("it"))), !astaChiusa && ivaPrezzo > 0 && /*#__PURE__*/React.createElement("div", {
     className: "br"
   }, /*#__PURE__*/React.createElement("span", {
     className: "bk"
   }, "IVA sul prezzo (", String(item.aliquotaIva).replace(".", ","), "%)"), /*#__PURE__*/React.createElement("span", {
     className: "bv",
     style: { color: "var(--amber)" }
-  }, "+ € ", ivaPrezzo.toLocaleString("it"))), /*#__PURE__*/React.createElement("div", {
+  }, "+ € ", ivaPrezzo.toLocaleString("it"))), !astaChiusa && /*#__PURE__*/React.createElement("div", {
     className: "br"
   }, /*#__PURE__*/React.createElement("span", {
     className: "bk"
@@ -2679,7 +2689,7 @@ function DetailModal({
     style: {
       color: "var(--amber)"
     }
-  }, "+ € ", Math.round(bestBid * royalty / 100).toLocaleString("it"))), /*#__PURE__*/React.createElement("div", {
+  }, "+ € ", Math.round(bestBid * royalty / 100).toLocaleString("it"))), !astaChiusa && /*#__PURE__*/React.createElement("div", {
     className: "br"
   }, /*#__PURE__*/React.createElement("span", {
     className: "bk",
@@ -2752,7 +2762,7 @@ function DetailModal({
     style: {
       color: !riserva.ha ? "var(--muted)" : riservaRaggiunta ? "var(--green)" : "var(--red)"
     }
-  }, !riserva.letto ? "—" : !riserva.ha ? "Nessuna riserva" : riservaRaggiunta ? "✓ Raggiunta" : "✗ Non raggiunta")))), showBids && /*#__PURE__*/React.createElement("div", {
+  }, !riserva.letto ? "—" : !riserva.ha ? "Nessuna riserva" : riservaRaggiunta ? "✓ Raggiunta" : "✗ Non raggiunta")))), showBids && !astaChiusa && /*#__PURE__*/React.createElement("div", {
     style: {
       background: "var(--warm)",
       border: "1px solid var(--border)",
@@ -2846,7 +2856,9 @@ function DetailModal({
       borderTop: "1px solid var(--border)",
       background: "var(--cream)"
     }
-  }, "🔒 Privacy: gli ID utente sono sempre anonimizzati")), sonoVenditore ? /*#__PURE__*/React.createElement("div", {
+  }, "🔒 Privacy: gli ID utente sono sempre anonimizzati")), astaChiusa ? /*#__PURE__*/React.createElement("div", {
+    style: { padding: ".8rem 1rem", background: "rgba(30,122,60,.1)", border: "1px solid rgba(30,122,60,.4)", borderRadius: "2px", marginBottom: ".9rem", fontSize: ".82rem", color: "var(--green)" }
+  }, "🏆 ", /*#__PURE__*/React.createElement("strong", null, statoAsta === "aggiudicata" ? "Lotto aggiudicato" : "Asta conclusa"), " — la gara è chiusa.") : sonoVenditore ? /*#__PURE__*/React.createElement("div", {
     className: "caubox",
     style: { marginBottom: ".85rem" }
   }, "🏷 ", /*#__PURE__*/React.createElement("strong", null, "Questo lotto è tuo."), " Non puoi offrire né versare la cauzione: puoi seguire la gara dalla console.") : /*#__PURE__*/React.createElement("div", {
@@ -2854,9 +2866,7 @@ function DetailModal({
     style: {
       marginBottom: ".85rem"
     }
-  }, statoAsta === "aggiudicata" ? /*#__PURE__*/React.createElement("div", {
-    style: { padding: ".8rem 1rem", background: "rgba(30,122,60,.1)", border: "1px solid rgba(30,122,60,.4)", borderRadius: "2px", marginBottom: ".9rem", fontSize: ".82rem", color: "var(--green)" }
-  }, "🏆 ", /*#__PURE__*/React.createElement("strong", null, "Lotto aggiudicato con Acquista subito"), " — la gara è chiusa.") : null, "🔐 ", /*#__PURE__*/React.createElement("strong", null, "Cauzione richiesta: € ", cauzione.toLocaleString("it")), /*#__PURE__*/React.createElement("span", {
+  }, "🔐 ", /*#__PURE__*/React.createElement("strong", null, "Cauzione richiesta: € ", cauzione.toLocaleString("it")), /*#__PURE__*/React.createElement("span", {
     style: {
       fontSize: ".72rem",
       color: "var(--muted)",
@@ -2897,7 +2907,7 @@ function DetailModal({
   }), consoleAperta && puoConsole && /*#__PURE__*/React.createElement(ConsoleGaraOverlay, {
     item: sonoVenditore ? { ...item, sonoVenditore: true } : item,
     onChiudi: () => setConsoleAperta(false)
-  }), !sonoVenditore && /*#__PURE__*/React.createElement("div", {
+  }), !sonoVenditore && !astaChiusa && /*#__PURE__*/React.createElement("div", {
     className: "bform"
   }, /*#__PURE__*/React.createElement("input", {
     className: "bin",
@@ -2920,7 +2930,7 @@ function DetailModal({
     style: { marginTop: ".6rem", padding: ".6rem .75rem", background: "rgba(200,133,42,.08)", border: "1px solid rgba(200,133,42,.3)", borderRadius: "2px", fontSize: ".76rem", lineHeight: 1.4, color: "var(--amber)" }
   }, msg), liveDB && user?.id && !cauzioneOk && cauzioneStato === "attesa" && /*#__PURE__*/React.createElement("div", {
     style: { marginTop: ".5rem", fontSize: ".72rem", color: "var(--muted)" }
-  }, "⏳ Cauzione registrata, in attesa di verifica."), liveDB && user?.id && cauzioneOk && !sonoVenditore && /*#__PURE__*/React.createElement(AutobidBox, {
+  }, "⏳ Cauzione registrata, in attesa di verifica."), liveDB && user?.id && cauzioneOk && !sonoVenditore && !astaChiusa && /*#__PURE__*/React.createElement(AutobidBox, {
     item: item,
     user: user,
     migliore: bestBid
@@ -17201,7 +17211,7 @@ function App() {
     if (!window.supabase) return;
     setLoadingAuctions(true);
     Promise.all([
-      sbDB.getAuctions({ status: ["attiva", "approvata"] }),
+      sbDB.getAuctions({ status: ["attiva", "approvata", "aggiudicata"] }),
       // Offerte e riserva non sono leggibili da chi non ha fatto
       // accesso: il conteggio arriva gia fatto dal server.
       getSB().rpc("statistiche_aste")
@@ -17212,8 +17222,10 @@ function App() {
       (stat || []).forEach(s => { perAsta[s.auction_id] = s; });
       if (data && data.length > 0) {
         // Mappa dati DB al formato frontend
-        const mapped = data.map(a => ({
+        const SETTE_GIORNI = 7 * 24 * 3600 * 1000;
+        const mapped = data.filter(a => a.status !== "aggiudicata" || (a.data_aggiudicazione && Date.now() - new Date(a.data_aggiudicazione).getTime() < SETTE_GIORNI)).map(a => ({
           id: a.id,
+          aggiudicato: a.status === "aggiudicata",
           title: a.titolo,
           cat: a.categoria,
           cond: a.condizioni,
@@ -17719,11 +17731,22 @@ function App() {
     className: "empty"
   }, q ? "Nessun risultato per la ricerca \"" + q + "\"." : "Nessuna asta in corso al momento.") : /*#__PURE__*/React.createElement("div", {
     className: "grid"
-  }, (soloLotti ? items.filter(it => it.lot) : items).map(it => /*#__PURE__*/React.createElement(ItemCard, {
+  }, (soloLotti ? items.filter(it => it.lot) : items).filter(it => !it.aggiudicato).map(it => /*#__PURE__*/React.createElement(ItemCard, {
     key: it.id,
     item: it,
     onClick: () => setSelItem(it)
-  })))), /*#__PURE__*/React.createElement("footer", {
+  })))), !loadingAuctions && items.some(it => it.aggiudicato) && /*#__PURE__*/React.createElement("div", {
+    className: "sh",
+    style: { marginTop: "2.5rem" }
+  }, /*#__PURE__*/React.createElement("h2", {
+    className: "st"
+  }, "Aggiudicati ", /*#__PURE__*/React.createElement("span", null, "di recente"))), !loadingAuctions && items.some(it => it.aggiudicato) && /*#__PURE__*/React.createElement("div", {
+    className: "grid"
+  }, (soloLotti ? items.filter(it => it.lot) : items).filter(it => it.aggiudicato).map(it => /*#__PURE__*/React.createElement(ItemCard, {
+    key: it.id,
+    item: it,
+    onClick: () => setSelItem(it)
+  }))), /*#__PURE__*/React.createElement("footer", {
     className: "footer"
   }, /*#__PURE__*/React.createElement("div", {
     className: "fin"
