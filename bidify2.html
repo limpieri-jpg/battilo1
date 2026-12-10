@@ -13685,7 +13685,7 @@ function CategorieTab() {
       setRighe(CATEGORIE_PREDEFINITE.map((c, i) => ({
         ...c,
         ordine: i * 10,
-        fissa: ["Immobili", "Altro", "Lotto"].includes(c.nome),
+        fissa: c.nome === "Immobili",
         lotti: 0
       })));
       return;
