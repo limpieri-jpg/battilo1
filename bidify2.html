@@ -4078,7 +4078,7 @@ function SalaPrenota({ valore, onCambia }) {
       /*#__PURE__*/React.createElement("div", { style: { fontSize: ".7rem", color: "var(--muted)", marginTop: ".2rem" } }, "La gara in sala la conduce il banditore di Bidify.")));
 }
 // Calendario della sala per l'admin: un riquadro per giorno, fasce di un'ora
-function CalendarioSala({ giorni, pren }) {
+function CalendarioSala({ giorni, pren, onPrenota }) {
   if (!giorni || !giorni.length) return /*#__PURE__*/React.createElement("div", { style: { fontSize: ".78rem", color: "rgba(253,250,246,.45)" } }, "Nessun giorno di sala nelle prossime settimane: aggiungine uno qui sopra.");
   const attive = (pren || []).filter(p => p.stato === "confermata");
   return /*#__PURE__*/React.createElement("div", { style: { display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(190px, 1fr))", gap: ".6rem" } },
@@ -4095,10 +4095,13 @@ function CalendarioSala({ giorni, pren }) {
         /*#__PURE__*/React.createElement("span", { style: { fontSize: ".66rem", color: libere ? "#3aaa78" : "#e05c4e" } }, libere ? libere + " liber" + (libere === 1 ? "a" : "e") : "completo")),
         fasce.map(([a, b]) => {
           const p = delGiorno.find(x => minuti(x.inizio) < b && minuti(x.fine) > a);
+          const libera = !p && onPrenota;
+          const finoA = () => { const prossima = delGiorno.filter(x => minuti(x.inizio) >= a).map(x => minuti(x.inizio)); return Math.min(minuti(g.chiude), ...prossima); };
           return /*#__PURE__*/React.createElement("div", {
             key: a,
-            title: p ? p.venditore + " · " + p.inizio + "–" + p.fine + " · " + p.lotti + (p.lotti === 1 ? " lotto" : " lotti") : "Libero",
-            style: { display: "flex", gap: ".45rem", alignItems: "center", fontSize: ".72rem", padding: ".22rem .4rem", marginBottom: ".2rem", borderRadius: "2px",
+            onClick: libera ? () => onPrenota(g, a, finoA()) : undefined,
+            title: libera ? "Clicca per prenotare questa fascia" : p ? p.venditore + " · " + p.inizio + "–" + p.fine + " · " + p.lotti + (p.lotti === 1 ? " lotto" : " lotti") : "Libero",
+            style: { display: "flex", gap: ".45rem", alignItems: "center", fontSize: ".72rem", padding: ".22rem .4rem", marginBottom: ".2rem", borderRadius: "2px", cursor: libera ? "pointer" : "default",
               background: p ? "rgba(224,92,78,.14)" : "rgba(58,170,120,.12)", color: p ? "#f0a39a" : "#7fd0a8" }
           }, /*#__PURE__*/React.createElement("span", { style: { fontFamily: "monospace", minWidth: "78px" } }, orario(a) + "–" + orario(b)),
              /*#__PURE__*/React.createElement("span", { style: { overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" } }, p ? (p.venditore || "Prenotata") + " · " + p.lotti + (p.lotti === 1 ? " lotto" : " lotti") + (!p.gratuita ? (p.pagata_at ? " · ✓" : " · € da incassare") : "") : "libera"));
@@ -15831,7 +15834,25 @@ function AdminPanel({
       style: { fontSize: ".76rem", color: /non riuscit|Indica|Controlla/i.test(salaStato) ? "#e05c4e" : "#3aaa78" }
     }, salaStato) : null), /*#__PURE__*/React.createElement("div", {
       style: { fontSize: ".7rem", letterSpacing: ".1em", textTransform: "uppercase", color: "#C8852A", margin: "1.4rem 0 .6rem" }
-    }, "Calendario della sala — prossime 8 settimane"), /*#__PURE__*/React.createElement(CalendarioSala, { giorni: salaCal, pren: salaPren }), /*#__PURE__*/React.createElement("div", {
+    }, "Calendario della sala — prossime 8 settimane"), /*#__PURE__*/React.createElement("div", { style: { fontSize: ".72rem", color: "rgba(253,250,246,.45)", marginBottom: ".5rem" } }, "Clicca una fascia libera per prenotarla tu (per un venditore che te l'ha chiesta, o per riservarla)."), /*#__PURE__*/React.createElement(CalendarioSala, { giorni: salaCal, pren: salaPren, onPrenota: async (g, da, a) => {
+      const durate = []; for (let d = 30; da + d <= a; d += 30) durate.push(d);
+      const giornoTxt = new Date(g.giorno + "T12:00:00").toLocaleDateString("it", { weekday: "long", day: "numeric", month: "long" });
+      const d = await chiediDialogo({
+        titolo: "Prenota la sala", testo: giornoTxt + ", dalle " + orario(da) + ". Libera fino alle " + orario(a) + ".",
+        scelte: durate.map(x => ({ campo: "durata", valore: String(x), etichetta: durataTesto(x) === "0 ora e mezza" ? "30 minuti" : x === 30 ? "30 minuti" : durataTesto(x) })),
+        campi: [
+          { nome: "durata", etichetta: "Durata in minuti", valore: String(Math.min(60, a - da)), obbligatorio: true },
+          { nome: "nota", etichetta: "Per chi (nome del venditore o motivo)" }
+        ],
+        confermaTesto: "Prenota"
+      });
+      if (!d) return;
+      const { error } = await getSB().rpc("prenota_sala_admin", { p_giorno: g.giorno, p_inizio: orario(da), p_durata_min: parseInt(d.durata, 10), p_note: d.nota || null });
+      if (error) { setSalaStato("Prenotazione non riuscita: " + String(error.message).replace(/^[A-Z_]+:\s*/, "")); return; }
+      setSalaStato("Fascia prenotata.");
+      setTimeout(() => setSalaStato(""), 4000);
+      caricaPren();
+    } }), /*#__PURE__*/React.createElement("div", {
       style: { fontSize: ".7rem", letterSpacing: ".1em", textTransform: "uppercase", color: "#C8852A", margin: "1.4rem 0 .6rem" }
     }, "Prenotazioni della sala"), salaPren.length === 0 ? /*#__PURE__*/React.createElement("div", { style: { fontSize: ".78rem", color: "rgba(253,250,246,.45)" } }, "Nessuna prenotazione.") : salaPren.map(p => /*#__PURE__*/React.createElement("div", {
       key: p.id, style: { display: "flex", alignItems: "center", gap: ".8rem", padding: ".45rem 0", borderBottom: "1px solid rgba(253,250,246,.07)", fontSize: ".78rem", color: p.stato === "annullata" ? "rgba(253,250,246,.35)" : "var(--warm)", flexWrap: "wrap" }
