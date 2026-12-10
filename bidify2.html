@@ -15804,24 +15804,24 @@ function AdminPanel({
       style: { fontSize: ".78rem", color: "rgba(253,250,246,.45)", lineHeight: 1.75, marginBottom: "1rem" }
     }, "I venditori prenotano la sala a mezz'ore (minimo un'ora) dentro i giorni e gli orari indicati qui; due prenotazioni non possono sovrapporsi, perché il banditore è uno solo. Tu, dall'admin, puoi fissare un'asta mista anche fuori da queste regole."), salaFasce.map((x, i) => /*#__PURE__*/React.createElement("div", {
       key: i, style: { display: "flex", alignItems: "flex-end", gap: ".6rem", marginBottom: ".6rem", flexWrap: "wrap" }
-    }, /*#__PURE__*/React.createElement("div", { className: "afg" }, /*#__PURE__*/React.createElement("label", { className: "afl" }, "Giorno"), /*#__PURE__*/React.createElement("select", {
-      className: "afi", value: x.giorno, onChange: e => setSalaFasce(p => p.map((y, j) => j === i ? { ...y, giorno: parseInt(e.target.value, 10) } : y))
-    }, [1, 2, 3, 4, 5, 6, 7].map(g => /*#__PURE__*/React.createElement("option", { key: g, value: g }, GIORNI_SETT[g])))), /*#__PURE__*/React.createElement("div", { className: "afg" }, /*#__PURE__*/React.createElement("label", { className: "afl" }, "Inizio gare dalle"), /*#__PURE__*/React.createElement("input", {
-      className: "afi", type: "time", value: x.inizio, onChange: e => setSalaFasce(p => p.map((y, j) => j === i ? { ...y, inizio: e.target.value } : y))
-    })), /*#__PURE__*/React.createElement("div", { className: "afg" }, /*#__PURE__*/React.createElement("label", { className: "afl" }, "alle"), /*#__PURE__*/React.createElement("input", {
-      className: "afi", type: "time", value: x.fine, onChange: e => setSalaFasce(p => p.map((y, j) => j === i ? { ...y, fine: e.target.value } : y))
+    }, /*#__PURE__*/React.createElement("div", { className: "afg", style: { marginBottom: 0 } }, /*#__PURE__*/React.createElement("label", { className: "afl" }, "Giorno"), /*#__PURE__*/React.createElement("select", {
+      className: "afi", style: { height: "2.4rem" }, value: x.giorno, onChange: e => setSalaFasce(p => p.map((y, j) => j === i ? { ...y, giorno: parseInt(e.target.value, 10) } : y))
+    }, [1, 2, 3, 4, 5, 6, 7].map(g => /*#__PURE__*/React.createElement("option", { key: g, value: g }, GIORNI_SETT[g])))), /*#__PURE__*/React.createElement("div", { className: "afg", style: { marginBottom: 0 } }, /*#__PURE__*/React.createElement("label", { className: "afl" }, "Inizio gare dalle"), /*#__PURE__*/React.createElement("input", {
+      className: "afi", type: "time", style: { height: "2.4rem" }, value: x.inizio, onChange: e => setSalaFasce(p => p.map((y, j) => j === i ? { ...y, inizio: e.target.value } : y))
+    })), /*#__PURE__*/React.createElement("div", { className: "afg", style: { marginBottom: 0 } }, /*#__PURE__*/React.createElement("label", { className: "afl" }, "alle"), /*#__PURE__*/React.createElement("input", {
+      className: "afi", type: "time", style: { height: "2.4rem" }, value: x.fine, onChange: e => setSalaFasce(p => p.map((y, j) => j === i ? { ...y, fine: e.target.value } : y))
     })), /*#__PURE__*/React.createElement("button", {
-      className: "bag", style: { color: "#e07070" }, onClick: () => setSalaFasce(p => p.filter((y, j) => j !== i))
+      className: "bag", style: { color: "#e07070", height: "2.4rem", padding: "0 1rem" }, onClick: () => setSalaFasce(p => p.filter((y, j) => j !== i))
     }, "✕ Togli"))), /*#__PURE__*/React.createElement("button", {
       className: "bag", style: { marginBottom: "1rem" }, onClick: () => setSalaFasce(p => [...p, { giorno: 6, inizio: "09:00", fine: "12:30" }])
     }, "+ Aggiungi un giorno"), /*#__PURE__*/React.createElement("div", {
       style: { display: "flex", alignItems: "flex-end", gap: ".8rem", flexWrap: "wrap" }
     }, /*#__PURE__*/React.createElement("label", {
-      style: { display: "flex", alignItems: "center", gap: ".4rem", fontSize: ".8rem", color: "var(--warm)", paddingBottom: ".5rem" }
-    }, /*#__PURE__*/React.createElement("input", { type: "checkbox", checked: salaGratuita, onChange: e => setSalaGratuita(e.target.checked), style: { accentColor: "var(--amber)" } }), "Servizio sala gratuito (periodo di lancio)"), /*#__PURE__*/React.createElement("div", { className: "afg" }, /*#__PURE__*/React.createElement("label", { className: "afl" }, "Tariffa sala (€ l'ora, IVA esclusa)"), /*#__PURE__*/React.createElement("input", {
-      className: "afi", type: "number", min: 0, step: "0.5", style: { width: "140px" }, value: salaMax, onChange: e => setSalaMax(e.target.value)
+      style: { display: "flex", alignItems: "center", gap: ".4rem", fontSize: ".8rem", color: "var(--warm)", height: "2.4rem" }
+    }, /*#__PURE__*/React.createElement("input", { type: "checkbox", checked: salaGratuita, onChange: e => setSalaGratuita(e.target.checked), style: { accentColor: "var(--amber)" } }), "Servizio sala gratuito (periodo di lancio)"), /*#__PURE__*/React.createElement("div", { className: "afg", style: { marginBottom: 0 } }, /*#__PURE__*/React.createElement("label", { className: "afl" }, "Tariffa sala (€ l'ora, IVA esclusa)"), /*#__PURE__*/React.createElement("input", {
+      className: "afi", type: "number", min: 0, step: "0.5", style: { width: "140px", height: "2.4rem" }, value: salaMax, onChange: e => setSalaMax(e.target.value)
     })), /*#__PURE__*/React.createElement("button", {
-      className: "baf",
+      className: "baf", style: { height: "2.4rem", padding: "0 1.45rem" },
       onClick: async () => {
         const n = parseFloat(String(salaMax).replace(",", ".")) || 0;
         if (!salaGratuita && !(n > 0)) { setSalaStato("Indica la tariffa oraria, oppure lascia il servizio gratuito."); return; }
