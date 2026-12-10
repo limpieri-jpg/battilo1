@@ -1391,7 +1391,7 @@ function ItemCard({
     className: "cb"
   }, /*#__PURE__*/React.createElement("div", {
     className: "ccat"
-  }, item.cat), /*#__PURE__*/React.createElement("div", {
+  }, nomeCategoria(item.cat, item.sottocat)), /*#__PURE__*/React.createElement("div", {
     className: "ctitle"
   }, item.title), item.citta && /*#__PURE__*/React.createElement("div", {
     style: { fontSize: ".72rem", color: "var(--muted)", margin: "-.15rem 0 .45rem" }
@@ -2736,7 +2736,7 @@ function DetailModal({
     user: user
   })), /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("div", {
     className: "mcat"
-  }, item.cat), /*#__PURE__*/React.createElement("div", {
+  }, nomeCategoria(item.cat, item.sottocat)), /*#__PURE__*/React.createElement("div", {
     className: "mtitle"
   }, item.title), item.citta && /*#__PURE__*/React.createElement("div", {
     style: { fontSize: ".84rem", color: "var(--muted)", margin: ".2rem 0 .45rem" }
@@ -4370,6 +4370,7 @@ function SellModal({
         titolo: f.title.trim(),
         descrizione: f.desc.trim(),
         categoria: f.cat,
+        sottocategoria: sottocategorieDi(f.cat).includes(f.sottocat) ? f.sottocat : null,
         citta: f.citta.trim(),
         provincia: f.provincia,
         zona: f.cat === "Immobili" && f.zona.trim() ? f.zona.trim() : null,
@@ -4460,7 +4461,7 @@ function SellModal({
     });
   }, [user?.id]);
   const canNext = () => {
-    if (step === 0) return f.title.trim() && f.desc.trim() && f.provenance && f.citta.trim() && f.provincia;
+    if (step === 0) return f.title.trim() && f.desc.trim() && (sottocategorieDi(f.cat).length === 0 || f.sottocat) && f.provenance && f.citta.trim() && f.provincia;
     if (step === 1) return f.photos.length >= 1 || f.photoService !== "self";
     if (step === 2) return (f.auctionType !== "mista" || mistaValida(f.sala, f.mistaData, f.mistaOra)) && (!f.termineIscr || !f.start || f.termineIscr <= f.start) && f.base && f.reserve && parseFloat(f.reserve) >= parseFloat(f.base) && f.start && (f.auctionType !== "asincrona" || f.end) && f.terms && f.comm && (!f.buyNow || f.buyNowPrice) && (!f.buyNow || !f.buyNowPrice || parseFloat(f.buyNowPrice) >= parseFloat(f.reserve)) && (f.cat !== "Immobili" || parseInt(f.saldoGiorni, 10) >= 1) && (f.cat !== "Immobili" || !!f.classeEnergetica);
     return true;
@@ -4542,10 +4543,14 @@ function SellModal({
   }, "Categoria *"), /*#__PURE__*/React.createElement("select", {
     className: "fi",
     value: f.cat,
-    onChange: e => upd("cat", e.target.value)
+    onChange: e => { upd("cat", e.target.value); upd("sottocat", ""); }
   }, categorieVendita().map(c => /*#__PURE__*/React.createElement("option", {
     key: c
-  }, c)))), /*#__PURE__*/React.createElement("div", {
+  }, c)))), sottocategorieDi(f.cat).length > 0 && /*#__PURE__*/React.createElement("div", {
+    className: "fg"
+  }, /*#__PURE__*/React.createElement("label", { className: "fl" }, "Sottocategoria *"), /*#__PURE__*/React.createElement("select", {
+    className: "fi", value: f.sottocat || "", onChange: e => upd("sottocat", e.target.value)
+  }, /*#__PURE__*/React.createElement("option", { value: "" }, "Scegli…"), sottocategorieDi(f.cat).map(c => /*#__PURE__*/React.createElement("option", { key: c, value: c }, c)))), /*#__PURE__*/React.createElement("div", {
     className: "fg"
   }, /*#__PURE__*/React.createElement("label", {
     className: "fl"
@@ -9862,6 +9867,7 @@ function ItemsTab() {
       titolo: (editF.title || "").trim(),
       descrizione: (editF.descrizione || "").trim(),
       categoria: editF.categoria,
+      sottocategoria: editF.sottocategoria || null,
       citta: (editF.citta || "").trim() || null,
       provincia: editF.provincia || null,
       zona: editF.categoria === "Immobili" && (editF.zona || "").trim() ? editF.zona.trim() : null,
@@ -10130,7 +10136,9 @@ function ItemsTab() {
     style: { gridColumn: "1/-1" }
   }, /*#__PURE__*/React.createElement("label", { className: "afl" }, "Descrizione"), /*#__PURE__*/React.createElement("textarea", { className: "afi", rows: 3, value: editF.descrizione || "", onChange: e => upd("descrizione", e.target.value) })), /*#__PURE__*/React.createElement("div", {
     className: "afg"
-  }, /*#__PURE__*/React.createElement("label", { className: "afl" }, "Categoria"), /*#__PURE__*/React.createElement("select", { className: "afi", value: editF.categoria || "Altro", onChange: e => upd("categoria", e.target.value) }, categorieAdmin().map(c => /*#__PURE__*/React.createElement("option", { key: c, value: c }, c)))), /*#__PURE__*/React.createElement("div", {
+  }, /*#__PURE__*/React.createElement("label", { className: "afl" }, "Categoria"), /*#__PURE__*/React.createElement("select", { className: "afi", value: editF.categoria || "Altro", onChange: e => { upd("categoria", e.target.value); upd("sottocategoria", ""); } }, categorieAdmin().map(c => /*#__PURE__*/React.createElement("option", { key: c, value: c }, c)))), sottocategorieDi(editF.categoria).length > 0 && /*#__PURE__*/React.createElement("div", {
+    className: "afg"
+  }, /*#__PURE__*/React.createElement("label", { className: "afl" }, "Sottocategoria"), /*#__PURE__*/React.createElement("select", { className: "afi", value: editF.sottocategoria || "", onChange: e => upd("sottocategoria", e.target.value) }, /*#__PURE__*/React.createElement("option", { value: "" }, "—"), sottocategorieDi(editF.categoria).map(c => /*#__PURE__*/React.createElement("option", { key: c, value: c }, c)))), /*#__PURE__*/React.createElement("div", {
     className: "afg"
   }, /*#__PURE__*/React.createElement("label", { className: "afl" }, "Condizioni"), /*#__PURE__*/React.createElement("select", { className: "afi", value: editF.condizioni || "Ottimo", onChange: e => upd("condizioni", e.target.value) }, CONDIZIONI_ASTA.map(c => /*#__PURE__*/React.createElement("option", { key: c, value: c }, c)))), /*#__PURE__*/React.createElement("div", {
     className: "afg"
@@ -13660,11 +13668,14 @@ async function caricaCategorie() {
     data,
     error
   } = await getSB().from("categorie").select("nome, ordine, attiva, solo_admin").order("ordine");
-  if (!error && data && data.length) {
-    CATEGORIE_DB = data;
-    window.dispatchEvent(new CustomEvent("categorie-caricate"));
-  }
+  const sc = await getSB().from("sottocategorie").select("categoria, nome, ordine").order("ordine");
+  if (!sc.error && sc.data) SOTTOCAT_DB = sc.data;
+  if (!error && data && data.length) CATEGORIE_DB = data;
+  window.dispatchEvent(new CustomEvent("categorie-caricate"));
 }
+let SOTTOCAT_DB = [];
+const sottocategorieDi = cat => SOTTOCAT_DB.filter(x => x.categoria === cat).map(x => x.nome);
+const nomeCategoria = (cat, sotto) => sotto ? cat + " › " + sotto : cat;
 // Fa ridisegnare chi lo usa quando l'elenco arriva o cambia
 function useCategorie() {
   const [, setV] = React.useState(0);
@@ -13677,6 +13688,7 @@ function useCategorie() {
 }
 function CategorieTab() {
   const [righe, setRighe] = React.useState([]);
+  const [sotto, setSotto] = React.useState([]);
   const [nuova, setNuova] = React.useState("");
   const [err, setErr] = React.useState("");
   const [busy, setBusy] = React.useState(false);
@@ -13699,10 +13711,33 @@ function CategorieTab() {
       return;
     }
     setRighe(data || []);
+    const sc = await getSB().rpc("sottocategorie_con_conteggio");
+    if (!sc.error) setSotto(sc.data || []);
   }, []);
   React.useEffect(() => {
     carica();
   }, [carica]);
+  const nuovaSotto = async c => {
+    const d = await chiediDialogo({ titolo: "Nuova sottocategoria di " + c.nome, campi: [{ nome: "nome", etichetta: "Nome della sottocategoria", obbligatorio: true, max: 40 }], confermaTesto: "Aggiungi" });
+    if (d && d.nome && d.nome.trim()) esegui("salva_sottocategoria", { p_categoria: c.nome, p_nome: d.nome });
+  };
+  const rinominaSotto = async x => {
+    const d = await chiediDialogo({ titolo: "Rinominare " + x.nome + "?", testo: Number(x.lotti) > 0 ? "I " + x.lotti + " lotti di questa sottocategoria prenderanno il nome nuovo." : "", campi: [{ nome: "nome", etichetta: "Nuovo nome", valore: x.nome, obbligatorio: true, max: 40 }], confermaTesto: "Rinomina" });
+    if (d && d.nome && d.nome.trim() !== x.nome) esegui("salva_sottocategoria", { p_categoria: x.categoria, p_nome: d.nome, p_vecchio: x.nome });
+  };
+  const eliminaSotto = async x => {
+    const d = await chiediDialogo({ titolo: "Eliminare " + x.nome + "?", testo: "La sottocategoria sparisce da " + x.categoria + ".", confermaTesto: "Elimina", pericolo: true });
+    if (d) esegui("elimina_sottocategoria", { p_categoria: x.categoria, p_nome: x.nome });
+  };
+  const sottoRiga = c => {
+    const el = sotto.filter(x => x.categoria === c.nome);
+    if (!el.length) return null;
+    return /*#__PURE__*/React.createElement("div", { style: { display: "flex", flexWrap: "wrap", gap: ".35rem", margin: "-.15rem 0 .5rem 2.2rem" } },
+      el.map(x => /*#__PURE__*/React.createElement("span", { key: x.nome, style: { display: "inline-flex", alignItems: "center", gap: ".35rem", fontSize: ".74rem", color: "#FDFAF6", padding: ".22rem .3rem .22rem .6rem", border: "1px solid rgba(126,203,160,.35)", borderRadius: "12px", background: "rgba(126,203,160,.06)" } },
+        "↳ " + x.nome, /*#__PURE__*/React.createElement("span", { style: { color: "rgba(253,250,246,.4)", fontSize: ".66rem" } }, x.lotti),
+        /*#__PURE__*/React.createElement("button", { title: "Rinomina", disabled: busy, onClick: () => rinominaSotto(x), style: { background: "none", border: "none", color: "#6aabdf", cursor: "pointer", fontSize: ".72rem", padding: "0 .15rem" } }, "✎"),
+        /*#__PURE__*/React.createElement("button", { title: Number(x.lotti) > 0 ? "Ci sono lotti: non si può eliminare" : "Elimina", disabled: busy || Number(x.lotti) > 0, onClick: () => eliminaSotto(x), style: { background: "none", border: "none", color: "#e05c4e", cursor: Number(x.lotti) > 0 ? "not-allowed" : "pointer", opacity: Number(x.lotti) > 0 ? .35 : 1, fontSize: ".72rem", padding: "0 .15rem" } }, "✕"))));
+  };
   const esegui = async (fn, args) => {
     setErr("");
     setBusy(true);
@@ -13807,7 +13842,7 @@ function CategorieTab() {
       marginBottom: "1rem",
       lineHeight: 1.6
     }
-  }, "Quelle attive compaiono nel modulo \"Metti in vendita\" e nei filtri della home, in quest'ordine. Una categoria usata da qualche lotto si può nascondere ma non eliminare. \"Immobili\", \"Altro\" e \"Lotto\" sono fisse."), /*#__PURE__*/React.createElement("div", {
+  }, "Quelle attive compaiono nel modulo \"Metti in vendita\" e nei filtri della home, in quest'ordine. Una categoria usata da qualche lotto si può nascondere ma non eliminare. Solo \"Immobili\" è fissa. Con \"+ Sottocategoria\" crei le voci interne (es. Veicoli → Auto, Moto): chi vende sceglie prima la categoria e poi la sottocategoria."), /*#__PURE__*/React.createElement("div", {
     style: {
       display: "flex",
       gap: ".5rem",
@@ -13849,7 +13884,7 @@ function CategorieTab() {
       fontSize: ".78rem",
       marginBottom: ".7rem"
     }
-  }, "⚠️ ", err), righe.map((c, i) => /*#__PURE__*/React.createElement("div", {
+  }, "⚠️ ", err), righe.map((c, i) => /*#__PURE__*/React.createElement(React.Fragment, { key: c.nome }, /*#__PURE__*/React.createElement("div", {
     key: c.nome,
     style: {
       display: "flex",
@@ -13903,7 +13938,7 @@ function CategorieTab() {
       color: "rgba(253,250,246,.4)",
       marginLeft: ".5rem"
     }
-  }, c.lotti, " ", c.lotti === 1 ? "lotto" : "lotti", c.fissa ? " · fissa" : "", c.solo_admin ? " · solo amministrazione" : "", !c.attiva ? " · nascosta" : "")), tasto("Rinomina", () => rinomina(c), "#6aabdf", !c.fissa), tasto(c.attiva ? "Nascondi" : "Mostra", () => mostra(c), "#E8C97A", !c.fissa), tasto("Elimina", () => elimina(c), "#e05c4e", !c.fissa && Number(c.lotti) === 0))));
+  }, c.lotti, " ", c.lotti === 1 ? "lotto" : "lotti", c.fissa ? " · fissa" : "", c.solo_admin ? " · solo amministrazione" : "", !c.attiva ? " · nascosta" : "")), tasto("+ Sottocategoria", () => nuovaSotto(c), "#7ecba0"), tasto("Rinomina", () => rinomina(c), "#6aabdf", !c.fissa), tasto(c.attiva ? "Nascondi" : "Mostra", () => mostra(c), "#E8C97A", !c.fissa), tasto("Elimina", () => elimina(c), "#e05c4e", !c.fissa && Number(c.lotti) === 0)), sottoRiga(c))));
 }
 
 
@@ -17913,6 +17948,7 @@ function App() {
           provincia: a.provincia || "",
           zona: a.zona || "",
           cat: a.categoria,
+          sottocat: a.sottocategoria || "",
           cond: a.condizioni,
           desc: a.descrizione,
           price: perAsta[a.id] ? Number(perAsta[a.id].migliore) : a.prezzo_base,
@@ -18131,8 +18167,9 @@ function App() {
   useCategorie();
   const cats = ["Tutto", ...categorieVendita().filter(c => c !== "Altro"), "Lotto"];
   const [area, setArea] = useState("");
+  const [sottoF, setSottoF] = useState("");
   const filteredItems = items.filter(i => {
-    const mf = filter === "Tutto" || (filter === "Lotto" ? i.lot : i.cat === filter);
+    const mf = filter === "Tutto" || (filter === "Lotto" ? i.lot : i.cat === filter && (!sottoF || i.sottocat === sottoF));
     const mq = i.title.toLowerCase().includes(q.toLowerCase()) || (i.citta || "").toLowerCase().includes(q.toLowerCase());
     return mf && mq && inArea(i, area);
   });
@@ -18372,8 +18409,12 @@ function App() {
   }, cats.map(c => /*#__PURE__*/React.createElement("button", {
     key: c,
     className: `pill ${filter === c ? "on" : ""}`,
-    onClick: () => setFilter(c)
-  }, c)), /*#__PURE__*/React.createElement(SceltaArea, {
+    onClick: () => { setFilter(c); setSottoF(""); }
+  }, c)), sottocategorieDi(filter).length > 0 && /*#__PURE__*/React.createElement("div", {
+    style: { flexBasis: "100%", display: "flex", gap: ".35rem", flexWrap: "wrap", alignItems: "center", marginTop: ".15rem" }
+  }, /*#__PURE__*/React.createElement("span", { style: { fontSize: ".72rem", color: "var(--muted)", marginRight: ".2rem" } }, filter + " ›"), ["", ...sottocategorieDi(filter)].map(c => /*#__PURE__*/React.createElement("button", {
+    key: c || "tutte", className: `pill ${sottoF === c ? "on" : ""}`, style: { fontSize: ".72rem", padding: ".25rem .7rem" }, onClick: () => setSottoF(c)
+  }, c || "Tutte"))), /*#__PURE__*/React.createElement(SceltaArea, {
     area: area, setArea: setArea, items: items
   })))), /*#__PURE__*/React.createElement("main", {
     className: "main"
