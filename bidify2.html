@@ -9406,10 +9406,46 @@ const astaDaDB = a => ({
   mistaOra: a.mista_ora ? String(a.mista_ora).slice(0, 5) : ""
 });
 
+// Stato di un lotto per i filtri dell'admin
+function statoLotto(a) {
+  const st = a.statusDB || "";
+  if (["aggiudicata", "conclusa", "annullata"].includes(st)) return "chiuse";
+  if (["bozza", "in_revisione", "rifiutata"].includes(st)) return "approvare";
+  const ora = Date.now();
+  const ini = a.dataInizio ? new Date(a.dataInizio).getTime() : null;
+  const fine = a.dataFine ? new Date(a.dataFine).getTime() : null;
+  if (a.auctionType === "asincrona" && fine && fine < ora) return "chiuse";
+  if (ini && ini > ora) return "programma";
+  return "corso";
+}
+function filtraLotti(aste, fStato, fTipo) {
+  return aste.filter(a => (fStato === "tutte" || statoLotto(a) === fStato) && (fTipo === "tutte" || a.auctionType === fTipo));
+}
+function FiltriLotti({ aste, fStato, setFStato, fTipo, setFTipo }) {
+  const conta = (st, tp) => filtraLotti(aste, st, tp).length;
+  const bottone = (attivo, onClick, testo, n) => /*#__PURE__*/React.createElement("button", {
+    key: testo,
+    onClick: onClick,
+    style: { padding: ".35rem .8rem", fontSize: ".72rem", border: `1px solid ${attivo ? "var(--amber)" : "rgba(253,250,246,.15)"}`,
+      background: attivo ? "rgba(200,133,42,.15)" : "transparent", color: "var(--warm)", borderRadius: "2px", cursor: "pointer", letterSpacing: ".04em" }
+  }, testo, /*#__PURE__*/React.createElement("span", { style: { marginLeft: ".4rem", opacity: .55 } }, n));
+  const riga = (titolo, voci) => /*#__PURE__*/React.createElement("div", {
+    style: { display: "flex", gap: ".4rem", flexWrap: "wrap", alignItems: "center", marginBottom: ".5rem" }
+  }, /*#__PURE__*/React.createElement("span", {
+    style: { fontSize: ".62rem", letterSpacing: ".1em", textTransform: "uppercase", color: "rgba(253,250,246,.4)", width: "70px" }
+  }, titolo), voci);
+  const stati = [["tutte", "Tutte"], ["corso", "🟢 In corso"], ["programma", "🗓 In programma"], ["chiuse", "🔒 Chiuse"], ["approvare", "⏳ Bozze e da approvare"]];
+  const tipi = [["tutte", "Tutte"], ["sincrona", "⚡ Sincrona"], ["asincrona", "⏱ Asincrona"], ["mista", "🏛 Mista"]];
+  return /*#__PURE__*/React.createElement("div", { style: { marginBottom: "1rem" } },
+    riga("Stato", stati.map(([v, l]) => bottone(fStato === v, () => setFStato(v), l, conta(v, fTipo)))),
+    riga("Tipologia", tipi.map(([v, l]) => bottone(fTipo === v, () => setFTipo(v), l, conta(fStato, v)))));
+}
 function ItemsTab() {
   const [aste, setAste] = React.useState([]);
   const [caricamento, setCaricamento] = React.useState(true);
   const [erroreDB, setErroreDB] = React.useState("");
+  const [fStato, setFStato] = React.useState("tutte");
+  const [fTipo, setFTipo] = React.useState("tutte");
 
   const ricarica = React.useCallback(() => {
     if (!window.supabase) { setAste(DEMO_ASTE); setCaricamento(false); return; }
@@ -9531,13 +9567,17 @@ function ItemsTab() {
       fontSize: ".78rem",
       color: "#e07070"
     }
-  }, erroreDB), !caricamento && aste.length === 0 && /*#__PURE__*/React.createElement("div", {
+  }, erroreDB), /*#__PURE__*/React.createElement(FiltriLotti, {
+    aste: aste, fStato: fStato, setFStato: setFStato, fTipo: fTipo, setFTipo: setFTipo
+  }), !caricamento && aste.length === 0 && /*#__PURE__*/React.createElement("div", {
     style: {
       padding: "1.5rem",
       fontSize: ".82rem",
       color: "rgba(253,250,246,.45)"
     }
-  }, "Nessuna asta presente."), aste.map(a => /*#__PURE__*/React.createElement("div", {
+  }, "Nessuna asta presente."), !caricamento && aste.length > 0 && filtraLotti(aste, fStato, fTipo).length === 0 && /*#__PURE__*/React.createElement("div", {
+    style: { padding: "1.2rem", fontSize: ".8rem", color: "rgba(253,250,246,.45)" }
+  }, "Nessun lotto con questi filtri."), filtraLotti(aste, fStato, fTipo).map(a => /*#__PURE__*/React.createElement("div", {
     key: a.id,
     style: {
       background: "rgba(253,250,246,.03)",
@@ -17828,27 +17868,20 @@ function App() {
     onClick: () => user?.isSeller ? setShowSell(true) : setShowReg(true)
   }, "Metti in vendita →"))), /*#__PURE__*/React.createElement("div", {
     className: "hbox"
-  }, /*#__PURE__*/React.createElement("h3", null, "Aste attive in questo momento"), /*#__PURE__*/React.createElement("div", {
-    className: "sg"
-  }, /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("div", {
-    className: "sn"
-  }, numeri ? formatta(numeri.attive) : "—"), /*#__PURE__*/React.createElement("div", {
-    className: "sl"
-  }, "Aste attive")), /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("div", {
-    className: "sn"
-  }, numeri ? formatta(numeri.iscritti) : "—"), /*#__PURE__*/React.createElement("div", {
-    className: "sl"
-  }, "Iscritti")), /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("div", {
-    className: "sn"
-  }, numeri ? "€ " + formatta(Math.round(numeri.volume)) : "—"), /*#__PURE__*/React.createElement("div", {
-    className: "sl"
-  }, "Aggiudicato nel mese"))), /*#__PURE__*/React.createElement("hr", {
-    className: "sdiv"
-  }), /*#__PURE__*/React.createElement("div", {
-    className: "cdtitle"
-  }, "Asta in evidenza scade tra"), /*#__PURE__*/React.createElement(CD, {
-    seconds: 7440
-  })))), /*#__PURE__*/React.createElement("div", {
+  }, /*#__PURE__*/React.createElement("h3", null, "Come funziona"), [
+    ["1", "Iscriviti e completa il profilo", "Registrazione gratuita, con documento d'identità per partecipare alle aste."],
+    ["2", "Versa la cauzione", "Scegli il lotto e versa la cauzione: ti abilita a fare offerte. Se non vinci, ti viene restituita."],
+    ["3", "Fai le tue offerte", "Online o in sala. Se ti aggiudichi il lotto, saldi il prezzo e ricevi il bene."]
+  ].map(([n, t, d]) => /*#__PURE__*/React.createElement("div", {
+    key: n,
+    style: { display: "flex", gap: ".9rem", alignItems: "flex-start", marginTop: "1rem" }
+  }, /*#__PURE__*/React.createElement("div", {
+    style: { flex: "0 0 auto", width: "2rem", height: "2rem", borderRadius: "50%", border: "1px solid var(--amber)", color: "var(--amber)", display: "flex", alignItems: "center", justifyContent: "center", fontFamily: "'Cormorant Garamond',serif", fontSize: "1.15rem" }
+  }, n), /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("div", {
+    style: { fontWeight: 600, fontSize: ".88rem", marginBottom: ".15rem", color: "var(--warm)" }
+  }, t), /*#__PURE__*/React.createElement("div", {
+    style: { fontSize: ".78rem", color: "rgba(253,250,246,.62)", lineHeight: 1.5 }
+  }, d))))))), /*#__PURE__*/React.createElement("div", {
     style: {
       background: "var(--amber-p)",
       borderBottom: "1px solid var(--border)",
