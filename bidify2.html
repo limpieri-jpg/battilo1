@@ -8405,6 +8405,8 @@ function SchedaGara({
   const cdLocale = useCountdownGara(durataSec);
   const cdServer = useTimerGara(asta.id, liveTimer, durataSec);
   const cd = liveTimer ? cdServer : cdLocale;
+  // I tasti di aggiudicazione compaiono solo a gara conclusa (tempo scaduto)
+  const garaFinita = !!cd.chiusa || (cd.total === 0 && !cd.running && !cd.inPausa);
   React.useEffect(() => {
     if (cdServer.errore) setCaricaErr("Timer: " + cdServer.errore);
   }, [cdServer.errore]);
@@ -9197,7 +9199,7 @@ function SchedaGara({
       fontSize: ".82rem",
       letterSpacing: ".06em"
     }
-  }, "⏸ Pausa"), isOperatore && !chiusuraEsito && /*#__PURE__*/React.createElement("button", {
+  }, "⏸ Pausa"), isOperatore && !chiusuraEsito && garaFinita && /*#__PURE__*/React.createElement("button", {
     onClick: () => aggiudica(false),
     title: "Chiude la gara, aggiudica al miglior offerente e sistema le cauzioni",
     style: {
@@ -9215,7 +9217,7 @@ function SchedaGara({
     }
   }, "🔨 Chiudi e aggiudica"), isOperatore && !chiusuraEsito && /*#__PURE__*/React.createElement("div", {
     style: { marginTop: ".6rem", display: "flex", gap: ".6rem", justifyContent: "center", flexWrap: "wrap" }
-  }, /*#__PURE__*/React.createElement("button", {
+  }, garaFinita && /*#__PURE__*/React.createElement("button", {
     onClick: aggiudicaAltro,
     title: "Aggiudica a un offerente diverso dal migliore, con motivo",
     style: { background: "transparent", border: "1px solid rgba(58,170,120,.35)", color: "#3aaa78", padding: ".35rem .9rem", borderRadius: "2px", cursor: "pointer", fontFamily: "'DM Sans',sans-serif", fontSize: ".74rem" }
@@ -9256,7 +9258,17 @@ function SchedaGara({
         fontFamily: "'DM Sans',sans-serif",
         fontSize: ".76rem"
       }
-    }, "Aggiudica comunque, sotto riserva"))), cd.total === 0 && /*#__PURE__*/React.createElement("div", {
+    }, "Aggiudica comunque, sotto riserva"))), isOperatore && liveTimer && (garaFinita || chiusuraEsito) && /*#__PURE__*/React.createElement("div", {
+    style: { marginTop: ".8rem", display: "flex", gap: ".6rem", justifyContent: "center", flexWrap: "wrap" }
+  }, /*#__PURE__*/React.createElement("button", {
+    onClick: () => stampaDocumentoGara(asta.id, "report"),
+    title: "Partecipanti, cauzioni e cronologia completa delle offerte",
+    style: { background: "transparent", border: "1px solid rgba(253,250,246,.3)", color: "var(--warm)", padding: ".35rem .9rem", borderRadius: "2px", cursor: "pointer", fontFamily: "'DM Sans',sans-serif", fontSize: ".74rem" }
+  }, "🖨 Report di gara"), chiusuraEsito && chiusuraEsito.esito === "aggiudicata" && /*#__PURE__*/React.createElement("button", {
+    onClick: () => stampaDocumentoGara(asta.id, "verbale"),
+    title: "Verbale di aggiudicazione da stampare e firmare",
+    style: { background: "rgba(58,170,120,.12)", border: "1px solid rgba(58,170,120,.4)", color: "#3aaa78", padding: ".35rem .9rem", borderRadius: "2px", cursor: "pointer", fontFamily: "'DM Sans',sans-serif", fontSize: ".74rem" }
+  }, "📄 Verbale di aggiudicazione")), cd.total === 0 && /*#__PURE__*/React.createElement("div", {
     style: {
       marginTop: "1rem",
       fontFamily: "Georgia,serif",
@@ -10225,7 +10237,17 @@ function ItemsTab() {
       if (error) { setErroreDB("Asta evento: " + error.message); return; }
       setAste(p => p.map(x => x.id === a.id ? astaDaDB(data) : x));
     }
-  }, a.evento ? "🎗 Asta evento" : "🎗 Evento"), a.status !== "rejected" && /*#__PURE__*/React.createElement("button", {
+  }, a.evento ? "🎗 Asta evento" : "🎗 Evento"), ["aggiudicata", "conclusa"].includes(a.statusDB) && /*#__PURE__*/React.createElement("button", {
+    className: "bag",
+    title: "Report di gara: partecipanti, cauzioni e cronologia delle offerte",
+    style: { fontSize: ".7rem", padding: ".32rem .75rem" },
+    onClick: () => stampaDocumentoGara(a.id, "report")
+  }, "🖨 Report"), a.statusDB === "aggiudicata" && /*#__PURE__*/React.createElement("button", {
+    className: "bag",
+    title: "Verbale di aggiudicazione da stampare",
+    style: { fontSize: ".7rem", padding: ".32rem .75rem" },
+    onClick: () => stampaDocumentoGara(a.id, "verbale")
+  }, "📄 Verbale"), a.status !== "rejected" && /*#__PURE__*/React.createElement("button", {
     className: "bag",
     style: {
       color: "#e05c4e",
@@ -12953,6 +12975,93 @@ function DocumentiImmobileVenditore({
   }, msg.t)));
 }
 
+/* ─── REPORT DI GARA E VERBALE DI AGGIUDICAZIONE (stampabili) ─── */
+function numeroInLettere(n) {
+  const u = ["zero","uno","due","tre","quattro","cinque","sei","sette","otto","nove","dieci","undici","dodici","tredici","quattordici","quindici","sedici","diciassette","diciotto","diciannove"];
+  const d = ["", "", "venti","trenta","quaranta","cinquanta","sessanta","settanta","ottanta","novanta"];
+  const sotto100 = x => { if (x < 20) return u[x]; const t = d[Math.floor(x / 10)], r = x % 10; if (!r) return t; return (r === 1 || r === 8 ? t.slice(0, -1) : t) + (r === 3 ? "tré" : u[r]); };
+  const sotto1000 = x => { const c = Math.floor(x / 100), r = x % 100; const cc = c ? (c === 1 ? "cento" : u[c] + "cento") : ""; if (!r) return cc || "zero"; const rr = sotto100(r); return (cc && rr.startsWith("o") ? cc.slice(0, -1) : cc) + rr; };
+  const gruppi = [[1e9, "unmiliardo", "miliardi"], [1e6, "unmilione", "milioni"], [1e3, "mille", "mila"]];
+  let x = Math.floor(n), s = "";
+  for (const [v, uno, molti] of gruppi) { const q = Math.floor(x / v); if (q) { s += q === 1 ? uno : sotto1000(q) + molti; x %= v; } }
+  if (x || !s) s += sotto1000(x);
+  return s;
+}
+function euroInLettere(n) {
+  const v = Math.round(Number(n || 0) * 100);
+  return numeroInLettere(Math.floor(v / 100)) + "/" + String(v % 100).padStart(2, "0");
+}
+async function stampaDocumentoGara(auctionId, tipo) {
+  const w = window.open("", "_blank");
+  if (!w) { alert("Il browser ha bloccato la nuova finestra: consenti i popup per questo sito e riprova."); return; }
+  w.document.write("<p style='font-family:sans-serif;padding:2rem'>Preparo il documento…</p>");
+  const { data: r, error } = await getSB().rpc("report_gara", { p_auction: auctionId });
+  if (error || !r) { w.document.body.innerHTML = "<p style='font-family:sans-serif;padding:2rem;color:#b3261e'>Non riesco a leggere i dati della gara: " + String(error ? error.message : "nessun dato") + "</p>"; return; }
+  const h = v => String(v == null ? "" : v).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+  const eu = v => { if (v == null) return "—"; const [i, d] = Number(v).toFixed(2).split("."); return "€ " + i.replace(/\B(?=(\d{3})+(?!\d))/g, ".") + "," + d; };
+  const dt = v => v ? new Date(v).toLocaleString("it-IT", { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit", second: "2-digit" }) : "—";
+  const dd = v => v ? new Date(v).toLocaleDateString("it-IT", { day: "numeric", month: "long", year: "numeric" }) : "—";
+  const ora = v => v ? new Date(v).toLocaleTimeString("it-IT", { hour: "2-digit", minute: "2-digit" }) : "—";
+  const ind = s => String(s || "").replace(/\s*\(\)\s*$/, "").replace(/^,\s*/, "") || "—";
+  const L = r.lotto || {}, A = L.aggiudicatario || null, V = L.venditore || {}, S = r.sessione || {}, P = r.partecipanti || [], O = r.offerte || [];
+  const tipi = { sincrona: "asta sincrona online", asincrona: "asta asincrona online (a tempo)", mista: "asta mista, in sala e online", sincrona_mista: "asta mista, in sala e online" };
+  const modalita = tipi[L.tipo_asta] || L.tipo_asta || "—";
+  const gestore = (r.gestore && (r.gestore.intestatario || r.gestore.intestatario_conto)) || "Procedure Gestite e Servizi S.r.l.";
+  const valide = O.filter(o => o.status !== "annullata");
+  const canale = c => c === "presenza" ? "In sala" : "Online";
+  const stCau = { attesa: "in verifica", versata: "versata", restituita: "restituita", trattenuta: "trattenuta", acquisita: "acquisita" };
+  const stile = "<style>@page{size:A4;margin:13mm 15mm}*{box-sizing:border-box}body{font-family:Georgia,'Times New Roman',serif;color:#111;font-size:10.5pt;line-height:1.4;margin:0}h1{font-size:17pt;text-align:center;margin:0 0 2mm;letter-spacing:.04em}h2{font-size:12pt;margin:5mm 0 2mm;border-bottom:1px solid #999;padding-bottom:1mm}.sub{text-align:center;color:#444;font-size:10pt;margin-bottom:4mm}table{width:100%;border-collapse:collapse;font-size:9.5pt}th,td{border:1px solid #bbb;padding:1.1mm 2mm;text-align:left;vertical-align:top}th{background:#f1ede6}td.n,th.n{text-align:right;white-space:nowrap}.kv td:first-child{width:38%;background:#faf8f4}.esito{border:2px solid #111;padding:4mm;margin:5mm 0;font-size:11.5pt}.firme{display:flex;justify-content:space-between;gap:12mm;margin-top:12mm}.firme div{flex:1;border-top:1px solid #111;padding-top:1.5mm;text-align:center;font-size:9.5pt}h2{page-break-after:avoid}tr,.esito,.firme,.kv{page-break-inside:avoid}.piede{margin-top:8mm;font-size:8.5pt;color:#555;text-align:justify}.barra{position:fixed;top:0;right:0;padding:8px}@media print{.barra{display:none}}button{font-size:13px;padding:6px 14px;cursor:pointer}p{text-align:justify;margin:2mm 0}</style>";
+  const testata = "<div style='display:flex;justify-content:space-between;font-size:9pt;color:#555;margin-bottom:5mm'><span>Bidify.it — " + h(gestore) + "</span><span>Lotto " + h(L.titolo) + " · rif. " + h(String(L.id || "").slice(0, 8)) + "</span></div>";
+  const kv = righe => "<table class='kv'>" + righe.filter(x => x).map(([k, v]) => "<tr><td>" + h(k) + "</td><td>" + v + "</td></tr>").join("") + "</table>";
+  const datiLotto = (conRiserva) => kv([
+    ["Lotto", "<strong>" + h(L.titolo) + "</strong>"],
+    ["Riferimento", h(L.id)],
+    ["Categoria", h(L.categoria) + (L.sottocategoria ? " › " + h(L.sottocategoria) : "")],
+    ["Modalità", h(modalita) + (L.mista_sede ? " — " + h(L.mista_sede) : "")],
+    ["Venditore", h(V.nome) + (V.codice ? " (cod. " + h(V.codice) + ")" : "") + (V.cf || V.piva ? " — " + h(V.cf || V.piva) : "")],
+    ["Prezzo base", eu(L.prezzo_base)],
+    ["Rilancio minimo", eu(L.incremento_min)],
+    conRiserva && L.riserva != null && ["Prezzo di riserva (riservato)", eu(L.riserva)],
+    ["Apertura della gara", dt(S.avviata_at || L.data_inizio)],
+    L.data_fine && ["Chiusura prevista", dt(L.data_fine)],
+    S.operatore && ["Banditore / operatore", h(S.operatore)]
+  ]);
+  let corpo;
+  if (tipo === "verbale") {
+    if (!A || L.prezzo_aggiudicazione == null) { w.document.body.innerHTML = "<p style='font-family:sans-serif;padding:2rem;color:#b3261e'>Il lotto non risulta aggiudicato: il verbale di aggiudicazione non si può ancora emettere.</p>"; return; }
+    const cauzA = P.find(p => p.etichetta === A.etichetta || p.nome === A.nome);
+    corpo = testata + "<h1>VERBALE DI AGGIUDICAZIONE</h1><div class='sub'>" + h(modalita) + " · " + dd(L.data_aggiudicazione) + "</div>" +
+      "<p>In data <strong>" + dd(L.data_aggiudicazione) + "</strong>, alle ore <strong>" + ora(L.data_aggiudicazione) + "</strong>, si è conclusa sulla piattaforma Bidify.it, gestita da " + h(gestore) + ", la gara relativa al lotto di seguito descritto, svolta con la modalità di " + h(modalita) + (L.mista_sede ? " presso " + h(L.mista_sede) : "") + ".</p>" +
+      "<h2>1. Il lotto</h2>" + datiLotto(false) +
+      "<h2>2. Svolgimento della gara</h2><p>Hanno partecipato alla gara <strong>" + P.length + "</strong> " + (P.length === 1 ? "iscritto" : "iscritti") + " (" + P.filter(p => p.canale === "presenza").length + " in sala, " + P.filter(p => p.canale !== "presenza").length + " online), di cui " + P.filter(p => p.abilitato).length + " abilitati a offrire. Sono state registrate <strong>" + valide.length + "</strong> offerte valide" + (O.length > valide.length ? " (" + (O.length - valide.length) + " annullate)" : "") + "; la cronologia completa è riportata nel report di gara.</p>" +
+      "<div class='esito'><strong>ESITO</strong><br>Il lotto è aggiudicato a <strong>" + h(A.nome) + "</strong>" + (A.codice ? " (iscritto cod. " + h(A.codice) + (A.etichetta && !String(A.etichetta).includes(String(A.codice)) ? ", " + h(A.etichetta) : "") + ")" : "") + (A.cf || A.piva ? ", C.F./P.IVA " + h(A.cf || A.piva) : "") + (ind(A.indirizzo) !== "—" ? ", " + h(ind(A.indirizzo)) : "") +
+      ",<br>per il prezzo di <strong>" + eu(L.prezzo_aggiudicazione) + "</strong> (euro " + euroInLettere(L.prezzo_aggiudicazione) + ").</div>" +
+      "<h2>3. Somme a carico dell'aggiudicatario</h2>" + kv([
+        ["Prezzo di aggiudicazione", eu(L.prezzo_aggiudicazione)],
+        (L.royalty || L.saldo_commissione != null) && ["Commissione d'asta (diritti d'asta)", eu(L.saldo_commissione != null ? L.saldo_commissione : L.royalty && L.royalty.importo) + (L.royalty && L.royalty.pct != null ? " — " + Number(L.royalty.pct).toLocaleString("it-IT") + "%" : "")],
+        cauzA && cauzA.cauzione_importo != null && ["Cauzione versata", eu(cauzA.cauzione_importo) + (cauzA.cauzione_stato ? " (" + h(stCau[cauzA.cauzione_stato] || cauzA.cauzione_stato) + ")" : "")],
+        L.saldo_importo != null && ["Importo del saldo indicato dalla piattaforma", eu(L.saldo_importo)],
+        L.saldo_termine && ["Termine per il saldo", dd(L.saldo_termine)]
+      ]) +
+      "<p class='piede'>L'aggiudicazione è regolata dalle Condizioni generali e dal Regolamento d'asta di Bidify.it, accettati dai partecipanti all'iscrizione. Il mancato saldo nel termine indicato comporta la decadenza dall'aggiudicazione secondo il Regolamento." + (L.categoria === "Immobili" ? " Per gli immobili il trasferimento della proprietà avviene con atto notarile; imposte e spese notarili sono regolate tra le parti al rogito." : "") + " Verbale generato il " + dt(r.generato_at) + ".</p>" +
+      "<div class='firme'><div>Il banditore / operatore<br>" + h(S.operatore || "") + "</div><div>L'aggiudicatario<br>" + h(A.nome) + "</div></div>";
+  } else {
+    corpo = testata + "<h1>REPORT DI GARA</h1><div class='sub'>" + h(L.titolo) + " · generato il " + dt(r.generato_at) + "</div>" +
+      "<h2>1. Dati del lotto e della gara</h2>" + datiLotto(true) +
+      "<h2>2. Partecipanti (" + P.length + ")</h2>" + (P.length ? "<table><tr><th>N.</th><th>Partecipante</th><th>C.F./P.IVA</th><th>Canale</th><th>Documento</th><th>Iscritto il</th><th class='n'>Cauzione</th><th>Abilitato</th></tr>" +
+        P.map(p => "<tr><td>" + h(p.etichetta) + "</td><td>" + h(p.nome) + "</td><td>" + h(p.cf || "—") + "</td><td>" + canale(p.canale) + "</td><td>" + h(p.documento || "—") + "</td><td>" + dt(p.registrato_at) + "</td><td class='n'>" + (p.cauzione_importo != null ? eu(p.cauzione_importo) + "<br><small>" + h(p.cauzione_metodo || "") + " · " + h(stCau[p.cauzione_stato] || p.cauzione_stato || "") + "</small>" : "—") + "</td><td>" + (p.abilitato ? "sì" + (p.abilitato_at ? "<br><small>" + dt(p.abilitato_at) + "</small>" : "") : "no") + "</td></tr>").join("") + "</table>" : "<p>Nessun partecipante iscritto.</p>") +
+      "<h2>3. Cronologia delle offerte (" + O.length + ")</h2>" + (O.length ? "<table><tr><th>#</th><th>Data e ora</th><th>Offerente</th><th>Canale</th><th class='n'>Importo</th><th>Esito</th></tr>" +
+        O.map((o, i) => "<tr" + (o.status === "annullata" ? " style='color:#888;text-decoration:line-through'" : "") + "><td>" + (i + 1) + "</td><td>" + dt(o.at) + "</td><td>" + h(o.etichetta) + " — " + h(o.nome) + (o.inserita_da ? "<br><small>inserita dal banco: " + h(o.inserita_da) + "</small>" : "") + (o.nota ? "<br><small>nota: " + h(o.nota) + "</small>" : "") + "</td><td>" + ({ presenza: "Sala", remoto: "Online", automatica: "Automatica" }[o.tipo] || h(o.tipo)) + "</td><td class='n'>" + eu(o.importo) + "</td><td>" + h(o.status) + "</td></tr>").join("") + "</table>" : "<p>Nessuna offerta registrata.</p>") +
+      "<h2>4. Esito</h2>" + (A && L.prezzo_aggiudicazione != null
+        ? "<div class='esito'>Aggiudicato a <strong>" + h(A.nome) + "</strong> (" + h(A.etichetta || ("cod. " + A.codice)) + ") per <strong>" + eu(L.prezzo_aggiudicazione) + "</strong> il " + dt(L.data_aggiudicazione) + ".</div>"
+        : "<p>Stato del lotto: <strong>" + h(L.status) + "</strong>. Nessuna aggiudicazione registrata.</p>") +
+      "<div class='firme'><div>Il banditore / operatore<br>" + h(S.operatore || "") + "</div></div>";
+  }
+  w.document.open();
+  w.document.write("<!DOCTYPE html><html lang='it'><head><meta charset='utf-8'><title>" + (tipo === "verbale" ? "Verbale di aggiudicazione" : "Report di gara") + " — " + h(L.titolo) + "</title>" + stile + "</head><body><div class='barra'><button onclick='window.print()'>🖨 Stampa / salva PDF</button></div>" + corpo + "</body></html>");
+  w.document.close();
+}
+
 // Pannello: accessi e visite.
 // Admin: documenti di un iscritto (identità, visura, accettazioni, patti immobili)
 const apriDocAdmin = async percorso => {
@@ -14989,7 +15098,9 @@ function AdminPanel({
   registeredUsers: propUsers,
   setRegisteredUsers
 }) {
-  const [tab, setTab] = useState("items");
+  // La scheda aperta sopravvive al ricaricamento della pagina (F5)
+  const [tab, setTabStato] = useState(() => { try { return sessionStorage.getItem("bidify_admin_tab") || "items"; } catch (_) { return "items"; } });
+  const setTab = t => { setTabStato(t); try { sessionStorage.setItem("bidify_admin_tab", t); } catch (_) {} };
 
   // Conteggi veri: prima erano numeri inventati, e un cruscotto
   // che mente e peggio di un cruscotto assente.
@@ -18419,6 +18530,28 @@ function App() {
   // Detect ?admin in URL
   const isAdminUrl = typeof window !== "undefined" && window.location.search.includes("admin");
   const [page, setPage] = useState(isAdminUrl ? "adminlogin" : "home");
+  // F5 nell'area admin: se la sessione è ancora valida si rientra dove si era, senza rifare l'accesso
+  const [rientroAdmin, setRientroAdmin] = useState(isAdminUrl && !!window.supabase);
+  useEffect(() => {
+    if (!isAdminUrl || !window.supabase) return;
+    let vivo = true;
+    (async () => {
+      try {
+        const { data } = await getSB().auth.getSession();
+        const u = data && data.session && data.session.user;
+        if (u) {
+          const { data: profile } = await getSB().from("profiles").select("ruolo,status,nome,cognome").eq("id", u.id).single();
+          if (vivo && profile && profile.ruolo === "admin" && profile.status !== "sospeso") {
+            setSbUser(u);
+            setSbProfile(profile);
+            setPage("admin");
+          }
+        }
+      } catch (_) {}
+      if (vivo) setRientroAdmin(false);
+    })();
+    return () => { vivo = false; };
+  }, []);
   const [adminPwd, setAdminPwd] = useState(""); // email field
   const [adminPwd2, setAdminPwd2] = useState(""); // password field
   const [adminError, setAdminError] = useState(false);
@@ -18837,6 +18970,9 @@ function App() {
     const mt = !tipoF || tipo === tipoF;
     return mf && mq && mt && inArea(i, area);
   });
+  if (page === "adminlogin" && rientroAdmin) return /*#__PURE__*/React.createElement("div", {
+    style: { minHeight: "100vh", background: "#1C1A17", display: "flex", alignItems: "center", justifyContent: "center", color: "rgba(253,250,246,.6)", fontFamily: "'DM Sans',sans-serif", fontSize: ".9rem" }
+  }, "Ripristino della sessione…");
   if (page === "adminlogin") return /*#__PURE__*/React.createElement("div", {
     style: {
       minHeight: "100vh",
