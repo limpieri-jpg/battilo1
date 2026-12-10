@@ -10142,15 +10142,19 @@ function ItemsTab() {
           testo: "Il lotto comparirà nel riquadro in alto della home al posto di «Come funziona». Quando l'asta finisce, il riquadro torna da solo su «Come funziona»." + (altra ? " Prenderà il posto di «" + altra.title + "»." : ""),
           campi: [
             { nome: "etichetta", etichetta: "Etichetta", valore: a.eventoEtichetta || "Asta di beneficenza", obbligatorio: true, suggerimento: "Es. Asta di beneficenza, Asta del lancio, Asta Super" },
-            { nome: "percLotto", etichetta: "% del valore del bene (prezzo di aggiudicazione) in beneficenza", valore: a.eventoPercLotto || "", tipo: "number", suggerimento: "Es. 50 — vuoto o 0 se il bene non va in beneficenza" },
-            { nome: "percDiritti", etichetta: "% dei diritti d'asta in beneficenza", valore: a.eventoPercDiritti || "", tipo: "number", suggerimento: "Es. 70 — vuoto o 0 se i diritti non vanno in beneficenza" },
+            { nome: "percEntrambi", etichetta: "Entrambi: stessa % su bene e diritti d'asta", valore: a.eventoPercLotto && a.eventoPercLotto === a.eventoPercDiritti ? a.eventoPercLotto : "", tipo: "number", suggerimento: "Es. 100 — se lo compili, lascia vuoti i due campi sotto" },
+            { nome: "percLotto", etichetta: "Oppure, % solo sul valore del bene (prezzo di aggiudicazione)", valore: a.eventoPercLotto && a.eventoPercLotto !== a.eventoPercDiritti ? a.eventoPercLotto : "", tipo: "number", suggerimento: "Es. 50 — vuoto o 0 se il bene non va in beneficenza" },
+            { nome: "percDiritti", etichetta: "Oppure, % solo sui diritti d'asta", valore: a.eventoPercDiritti && a.eventoPercLotto !== a.eventoPercDiritti ? a.eventoPercDiritti : "", tipo: "number", suggerimento: "Es. 70 — vuoto o 0 se i diritti non vanno in beneficenza" },
             { nome: "beneficiario", etichetta: "A chi va (solo se è beneficenza)", valore: a.eventoBeneficiario, suggerimento: "Es. Croce Rossa Italiana – Comitato di Lecco" }
           ],
           confermaTesto: "Metti nel riquadro"
         });
         if (!r) return;
-        const pL = r.percLotto === "" ? 0 : Number(r.percLotto), pD = r.percDiritti === "" ? 0 : Number(r.percDiritti);
-        if (![pL, pD].every(x => Number.isInteger(x) && x >= 0 && x <= 100)) { setErroreDB("Asta evento: le percentuali devono essere numeri interi tra 0 e 100."); return; }
+        const pE = r.percEntrambi === "" ? 0 : Number(r.percEntrambi);
+        let pL = r.percLotto === "" ? 0 : Number(r.percLotto), pD = r.percDiritti === "" ? 0 : Number(r.percDiritti);
+        if (pE && ((pL && pL !== pE) || (pD && pD !== pE))) { setErroreDB("Asta evento: hai compilato «Entrambi» e anche una percentuale diversa sotto. Usa solo «Entrambi» oppure solo i due campi separati."); return; }
+        if (pE) { pL = pE; pD = pE; }
+        if (![pE, pL, pD].every(x => Number.isInteger(x) && x >= 0 && x <= 100)) { setErroreDB("Asta evento: le percentuali devono essere numeri interi tra 0 e 100."); return; }
         const benef = pL > 0 || pD > 0;
         if (benef && !r.beneficiario.trim()) { setErroreDB("Asta evento: indica a chi va la beneficenza."); return; }
         if (altra) {
