@@ -4074,7 +4074,7 @@ function SalaPrenota({ valore, onCambia }) {
             slotLiberi(g, durata).map(s0 => chip(valore && !valore.id && valore.giorno === g.giorno && valore.inizio === orario(s0) && valore.durata === durata, true,
               () => onCambia({ giorno: g.giorno, inizio: orario(s0), durata }), orario(s0) + "–" + orario(s0 + durata), null, s0))),
       /*#__PURE__*/React.createElement("div", { style: { fontSize: ".74rem", color: "#2d6a4f", fontWeight: 600 } },
-        "Servizio sala: ", valore && valore.id ? "già prenotato" : tar.gratuita ? "gratuito (offerta di lancio)" : "€ " + costo.toLocaleString("it", { minimumFractionDigits: 2 }) + " (" + Number(tar.tariffa_ora).toLocaleString("it") + " € l'ora)"),
+        "Servizio sala: ", valore && valore.id ? "già prenotato" : tar.gratuita ? "gratuito (offerta di lancio)" : "€ " + costo.toLocaleString("it", { minimumFractionDigits: 2 }) + " + IVA (" + Number(tar.tariffa_ora).toLocaleString("it") + " € l'ora), da pagare in sala il giorno dell'asta"),
       /*#__PURE__*/React.createElement("div", { style: { fontSize: ".7rem", color: "var(--muted)", marginTop: ".2rem" } }, "La gara in sala la conduce il banditore di Bidify.")));
 }
 // Calendario della sala per l'admin: un riquadro per giorno, fasce di un'ora
@@ -4101,7 +4101,7 @@ function CalendarioSala({ giorni, pren }) {
             style: { display: "flex", gap: ".45rem", alignItems: "center", fontSize: ".72rem", padding: ".22rem .4rem", marginBottom: ".2rem", borderRadius: "2px",
               background: p ? "rgba(224,92,78,.14)" : "rgba(58,170,120,.12)", color: p ? "#f0a39a" : "#7fd0a8" }
           }, /*#__PURE__*/React.createElement("span", { style: { fontFamily: "monospace", minWidth: "78px" } }, orario(a) + "–" + orario(b)),
-             /*#__PURE__*/React.createElement("span", { style: { overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" } }, p ? (p.venditore || "Prenotata") + " · " + p.lotti + (p.lotti === 1 ? " lotto" : " lotti") : "libera"));
+             /*#__PURE__*/React.createElement("span", { style: { overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" } }, p ? (p.venditore || "Prenotata") + " · " + p.lotti + (p.lotti === 1 ? " lotto" : " lotti") + (!p.gratuita ? (p.pagata_at ? " · ✓" : " · € da incassare") : "") : "libera"));
         }));
     }));
 }
@@ -15835,7 +15835,30 @@ function AdminPanel({
       style: { fontSize: ".7rem", letterSpacing: ".1em", textTransform: "uppercase", color: "#C8852A", margin: "1.4rem 0 .6rem" }
     }, "Prenotazioni della sala"), salaPren.length === 0 ? /*#__PURE__*/React.createElement("div", { style: { fontSize: ".78rem", color: "rgba(253,250,246,.45)" } }, "Nessuna prenotazione.") : salaPren.map(p => /*#__PURE__*/React.createElement("div", {
       key: p.id, style: { display: "flex", alignItems: "center", gap: ".8rem", padding: ".45rem 0", borderBottom: "1px solid rgba(253,250,246,.07)", fontSize: ".78rem", color: p.stato === "annullata" ? "rgba(253,250,246,.35)" : "var(--warm)", flexWrap: "wrap" }
-    }, /*#__PURE__*/React.createElement("span", { style: { minWidth: "150px" } }, new Date(p.giorno + "T12:00:00").toLocaleDateString("it", { weekday: "short", day: "2-digit", month: "short", year: "numeric" }), " · ", p.inizio, "–", p.fine), /*#__PURE__*/React.createElement("span", { style: { flex: 1 } }, p.venditore || "—", " · ", p.lotti, p.lotti === 1 ? " lotto" : " lotti"), /*#__PURE__*/React.createElement("span", null, p.gratuita ? "gratuita" : "€ " + Number(p.costo).toLocaleString("it", { minimumFractionDigits: 2 })), p.stato === "annullata" ? /*#__PURE__*/React.createElement("span", null, "annullata") : /*#__PURE__*/React.createElement("button", {
+    }, /*#__PURE__*/React.createElement("span", { style: { minWidth: "150px" } }, new Date(p.giorno + "T12:00:00").toLocaleDateString("it", { weekday: "short", day: "2-digit", month: "short", year: "numeric" }), " · ", p.inizio, "–", p.fine), /*#__PURE__*/React.createElement("span", { style: { flex: 1 } }, p.venditore || "—", " · ", p.lotti, p.lotti === 1 ? " lotto" : " lotti"), /*#__PURE__*/React.createElement("span", null, p.gratuita ? "gratuita" : "€ " + Number(p.costo).toLocaleString("it", { minimumFractionDigits: 2 })), !p.gratuita && p.stato !== "annullata" && (p.pagata_at ? /*#__PURE__*/React.createElement("button", {
+      className: "bag", style: { fontSize: ".7rem", color: "#3aaa78" }, title: "Clicca per annullare l'incasso",
+      onClick: async () => {
+        const d = await chiediDialogo({ titolo: "Annullare l'incasso?", testo: "La prenotazione tornerà da pagare.", confermaTesto: "Annulla incasso", pericolo: true });
+        if (!d) return;
+        const { error } = await getSB().rpc("segna_pagata_sala", { p_id: p.id, p_metodo: null });
+        if (error) { setSalaStato("Non riuscito: " + error.message); return; }
+        caricaPren();
+      }
+    }, "✓ Incassata (" + p.pagata_metodo + ")") : /*#__PURE__*/React.createElement("button", {
+      className: "bag", style: { fontSize: ".7rem", color: "#E8A84C" },
+      onClick: async () => {
+        const d = await chiediDialogo({
+          titolo: "Incasso servizio sala", testo: p.venditore + " · " + new Date(p.giorno + "T12:00:00").toLocaleDateString("it") + " " + p.inizio + "–" + p.fine + "\nImporto: € " + Number(p.costo).toLocaleString("it", { minimumFractionDigits: 2 }) + " + IVA",
+          scelte: [["contanti", "Contanti"], ["carta", "Carta"], ["bonifico", "Bonifico"], ["assegno", "Assegno"]].map(([v, l]) => ({ campo: "metodo", valore: v, etichetta: l })),
+          campi: [{ nome: "metodo", etichetta: "Metodo", valore: "contanti", obbligatorio: true }],
+          confermaTesto: "Segna incassata"
+        });
+        if (!d) return;
+        const { error } = await getSB().rpc("segna_pagata_sala", { p_id: p.id, p_metodo: d.metodo || "contanti" });
+        if (error) { setSalaStato("Non riuscito: " + error.message); return; }
+        caricaPren();
+      }
+    }, "€ Da incassare")), p.stato === "annullata" ? /*#__PURE__*/React.createElement("span", null, "annullata") : /*#__PURE__*/React.createElement("button", {
       className: "bag", style: { fontSize: ".7rem", color: "#e07070" },
       onClick: async () => {
         const d = await chiediDialogo({ titolo: "Annullare la prenotazione?", testo: "La sala tornerà libera in quella fascia. Se ci sono lotti collegati, vanno spostati o annullati a parte.", campi: [{ nome: "motivo", etichetta: "Motivo" }], confermaTesto: "Annulla prenotazione", pericolo: true });
