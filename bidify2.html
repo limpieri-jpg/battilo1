@@ -7363,6 +7363,14 @@ function useTimerGara(auctionId, attivo, durataDefault) {
 // ── Banco: aggiungi un partecipante alla gara ─────────────────────
 // Cerca tra gli iscritti alla piattaforma e li registra su questo
 // lotto: presenza in sala e, se serve, cauzione consegnata al banco.
+// Metodi accettati al banco per la cauzione
+const METODI_CAUZIONE_BANCO = [
+  ["assegno", "Assegno circolare n.t. intestato a Procedure Gestite e Servizi S.r.l."],
+  ["contanti", "Contanti (meno di 5.000 € in tutto)"],
+  ["carta", "Carta"],
+  ["paypal", "PayPal"],
+  ["bonifico", "Bonifico"]
+];
 function BancoRicerca({
   astaId,
   onRegistra,
@@ -7396,7 +7404,7 @@ function BancoRicerca({
   // un account di accesso non si crea dal browser.
   const creaAlBanco = async () => {
     setErr("");
-    if (!f.email.includes("@")) return setErr("Serve un'email valida: e la sua chiave di accesso.");
+    if (f.email.trim() && !f.email.includes("@")) return setErr("L'email non sembra valida: correggila o lasciala vuota.");
     if (!f.nome.trim() || !f.cognome.trim()) return setErr("Nome e cognome sono obbligatori.");
     if (!f.doc_numero.trim()) return setErr("Annota il documento esibito.");
     setBusy(true);
@@ -7668,7 +7676,7 @@ function BancoRicerca({
       color: "#6aabdf",
       marginBottom: ".45rem"
     }
-  }, "Nuovo partecipante"), [["email", "Email (chiave di accesso)", "text"], ["nome", "Nome", "text"], ["cognome", "Cognome", "text"], ["codice_fiscale", "Codice fiscale", "text"], ["telefono", "Telefono", "tel"], ["doc_tipo", "Tipo documento", "text"], ["doc_numero", "Numero documento", "text"], ["cauzione_importo", "Cauzione ricevuta (€)", "number"], ["riferimento", "Estremi titolo (n. assegno, banca)", "text"]].map(([k, lbl, tipo]) => /*#__PURE__*/React.createElement("div", {
+  }, "Nuovo partecipante"), [["email", "Email (facoltativa: senza email non riceverà comunicazioni)", "text"], ["nome", "Nome", "text"], ["cognome", "Cognome", "text"], ["codice_fiscale", "Codice fiscale", "text"], ["telefono", "Telefono", "tel"], ["doc_tipo", "Tipo documento", "text"], ["doc_numero", "Numero documento", "text"], ["cauzione_importo", "Cauzione ricevuta (€)", "number"], ["riferimento", "Estremi titolo (n. assegno, banca)", "text"]].map(([k, lbl, tipo]) => /*#__PURE__*/React.createElement("div", {
     key: k,
     style: {
       marginBottom: ".3rem"
@@ -7714,10 +7722,10 @@ function BancoRicerca({
       color: "#FDFAF6",
       fontFamily: "'DM Sans',sans-serif"
     }
-  }, ["assegno", "contanti", "bonifico", "carta", "paypal"].map(m => /*#__PURE__*/React.createElement("option", {
+  }, METODI_CAUZIONE_BANCO.map(([m, l]) => /*#__PURE__*/React.createElement("option", {
     key: m,
     value: m
-  }, m)))), /*#__PURE__*/React.createElement("div", {
+  }, l)))), /*#__PURE__*/React.createElement("div", {
     style: {
       display: "flex",
       gap: ".35rem"
@@ -8362,8 +8370,8 @@ function SchedaGara({
     if (!garaLive) return;
     const d = await chiediDialogo({
       titolo: "Cauzione ricevuta da " + nome,
-      testo: "I versamenti dello stesso partecipante si sommano.",
-      scelte: ["assegno", "contanti", "bonifico", "carta", "paypal"].map(v => ({ campo: "metodo", valore: v })),
+      testo: "I versamenti dello stesso partecipante si sommano.\nAssegno circolare non trasferibile intestato a Procedure Gestite e Servizi S.r.l.\nContanti: in tutto meno di 5.000 euro per partecipante (limite di legge).",
+      scelte: METODI_CAUZIONE_BANCO.map(([v, l]) => ({ campo: "metodo", valore: v, etichetta: l })),
       campi: [
         { nome: "importo", etichetta: "Importo in euro", tipo: "number", obbligatorio: true },
         { nome: "metodo", etichetta: "Metodo", valore: "assegno", obbligatorio: true },
