@@ -9993,6 +9993,40 @@ function ItemsTab() {
     if (error) { setErroreDB("Cambio stato: " + error.message); return; }
     setAste(p => p.map(x => x.id === a.id ? astaDaDB(data) : x));
   };
+  // Cambi di stato espliciti, con conferma: approvare, rifiutare una proposta, annullare o ripristinare un'asta
+  const statoDB = async (a, nuovo, extra) => {
+    setErroreDB("");
+    const { data, error } = await getSB().from("auctions").update({ status: nuovo, ...(extra || {}) }).eq("id", a.id).select().single();
+    if (error) { setErroreDB("Cambio stato: " + String(error.message).replace(/^.*?:\s*/, "")); return false; }
+    setAste(p => p.map(x => x.id === a.id ? astaDaDB(data) : x));
+    return true;
+  };
+  const rifiutaProposta = async a => {
+    const r = await chiediDialogo({ titolo: "Rifiutare «" + a.title + "»?", testo: "Il lotto non verrà pubblicato e il venditore lo vedrà come rifiutato.", confermaTesto: "Rifiuta", pericolo: true });
+    if (r) statoDB(a, "rifiutata");
+  };
+  const annullaAsta = async a => {
+    let avviso = "";
+    if (window.supabase) {
+      const [i, c] = await Promise.all([
+        getSB().from("auction_participants").select("id", { count: "exact", head: true }).eq("auction_id", a.id),
+        getSB().from("deposits").select("id", { count: "exact", head: true }).eq("auction_id", a.id).in("status", ["attesa", "versata"])
+      ]);
+      const ni = i.count || 0, nc = c.count || 0;
+      if (ni || nc) avviso = "\n\n⚠ Ci sono " + ni + (ni === 1 ? " iscritto" : " iscritti") + " e " + nc + (nc === 1 ? " cauzione da restituire" : " cauzioni da restituire") + ": dopo l'annullamento restituiscile da Admin → Cauzioni e avvisa gli iscritti.";
+    }
+    const r = await chiediDialogo({
+      titolo: "Annullare l'asta «" + a.title + "»?",
+      testo: "L'asta viene tolta dal sito e non si potranno più fare offerte." + avviso,
+      campi: [{ nome: "motivo", etichetta: "Motivo dell'annullamento", multilinea: true, obbligatorio: true }],
+      confermaTesto: "Annulla l'asta", annullaTesto: "Torna indietro", pericolo: true
+    });
+    if (r) statoDB(a, "annullata", { nota_annullamento: r.motivo.trim() });
+  };
+  const ripristinaAsta = async a => {
+    const r = await chiediDialogo({ titolo: "Ripristinare «" + a.title + "»?", testo: "L'asta torna pubblicata sul sito.", confermaTesto: "Ripristina" });
+    if (r) statoDB(a, "attiva");
+  };
   const [editAsta, setEditAsta] = React.useState(null); // asta in modifica
   const [fotoInAttesa, setFotoInAttesa] = React.useState({});
   const [editF, setEditF] = React.useState({});
@@ -10264,23 +10298,27 @@ function ItemsTab() {
     title: "Copia del verbale per l'aggiudicatario: altri offerenti anonimizzati",
     style: { fontSize: ".7rem", padding: ".32rem .75rem" },
     onClick: () => stampaDocumentoGara(a.id, "verbale_aggiudicatario")
-  }, "📄 Verbale aggiudicatario"), a.status !== "rejected" && /*#__PURE__*/React.createElement("button", {
+  }, "📄 Verbale aggiudicatario"), ["bozza", "in_revisione"].includes(a.statusDB) && /*#__PURE__*/React.createElement("button", {
     className: "bag",
-    style: {
-      color: "#e05c4e",
-      borderColor: "rgba(192,57,43,.25)",
-      fontSize: ".7rem",
-      padding: ".32rem .75rem"
-    },
-    onClick: () => cambiaStato(a, "rejected")
-  }, "✕ Rifiuta"), a.status !== "approved" && /*#__PURE__*/React.createElement("button", {
+    title: "Respinge la proposta del venditore: il lotto non viene pubblicato",
+    style: { color: "#e05c4e", borderColor: "rgba(192,57,43,.25)", fontSize: ".7rem", padding: ".32rem .75rem" },
+    onClick: () => rifiutaProposta(a)
+  }, "✕ Rifiuta"), ["bozza", "in_revisione", "rifiutata"].includes(a.statusDB) && /*#__PURE__*/React.createElement("button", {
     className: "baf",
-    style: {
-      fontSize: ".7rem",
-      padding: ".32rem .75rem"
-    },
-    onClick: () => cambiaStato(a, "approved")
-  }, "✓ Approva"), a.status === "approved" && /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement("button", {
+    title: "Pubblica il lotto sul sito",
+    style: { fontSize: ".7rem", padding: ".32rem .75rem" },
+    onClick: () => statoDB(a, "attiva")
+  }, "✓ Approva"), ["attiva", "approvata"].includes(a.statusDB) && /*#__PURE__*/React.createElement("button", {
+    className: "bag",
+    title: "Toglie dal sito un'asta pubblicata (con motivo)",
+    style: { color: "#e05c4e", borderColor: "rgba(192,57,43,.25)", fontSize: ".7rem", padding: ".32rem .75rem" },
+    onClick: () => annullaAsta(a)
+  }, "✕ Annulla asta"), a.statusDB === "annullata" && /*#__PURE__*/React.createElement("button", {
+    className: "bag",
+    title: "Ripubblica un'asta annullata",
+    style: { fontSize: ".7rem", padding: ".32rem .75rem" },
+    onClick: () => ripristinaAsta(a)
+  }, "↺ Ripristina"), a.status === "approved" && /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement("button", {
     onClick: () => openGaraPubblica(a),
     style: {
       fontSize: ".68rem",
