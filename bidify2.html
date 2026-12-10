@@ -18415,10 +18415,16 @@ function App() {
   const [area, setArea] = useState("");
   const [sottoF, setSottoF] = useState("");
   const [menuCat, setMenuCat] = useState(null);
+  const [tipoF, setTipoF] = useState("");
+  const normTesto = x => String(x || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
   const filteredItems = items.filter(i => {
     const mf = filter === "Tutto" || (filter === "Lotto" ? i.lot : i.cat === filter && (!sottoF || i.sottocat === sottoF));
-    const mq = i.title.toLowerCase().includes(q.toLowerCase()) || (i.citta || "").toLowerCase().includes(q.toLowerCase());
-    return mf && mq && inArea(i, area);
+    const parole = normTesto(q).split(/\s+/).filter(Boolean);
+    const testo = normTesto([i.title, i.citta, i.provincia, i.cat, i.sottocat, i.desc, i.seller].join(" "));
+    const mq = parole.every(w => testo.includes(w));
+    const tipo = i.auctionType === "sincrona_mista" ? "mista" : i.auctionType;
+    const mt = !tipoF || tipo === tipoF;
+    return mf && mq && mt && inArea(i, area);
   });
   if (page === "adminlogin") return /*#__PURE__*/React.createElement("div", {
     style: {
@@ -18648,10 +18654,16 @@ function App() {
       color: "var(--muted)"
     }
   }, "🔍"), /*#__PURE__*/React.createElement("input", {
-    placeholder: "Cerca oggetti, categorie, lotti...",
+    placeholder: "Cerca oggetti, categorie, città...",
     value: q,
     onChange: e => setQ(e.target.value)
-  })), /*#__PURE__*/React.createElement("div", {
+  }), q && /*#__PURE__*/React.createElement("button", {
+    type: "button", onClick: () => setQ(""), title: "Cancella la ricerca",
+    style: { border: "none", background: "none", cursor: "pointer", color: "var(--muted)", fontSize: ".9rem", padding: 0 }
+  }, "✕"), /*#__PURE__*/React.createElement("select", {
+    value: tipoF, onChange: e => setTipoF(e.target.value), title: "Tipo di asta",
+    style: { border: "none", borderLeft: "1px solid var(--border)", background: "none", paddingLeft: ".6rem", fontFamily: "'DM Sans',sans-serif", fontSize: ".8rem", color: tipoF ? "var(--char)" : "var(--muted)", cursor: "pointer", outline: "none" }
+  }, /*#__PURE__*/React.createElement("option", { value: "" }, "Tutti i tipi di asta"), /*#__PURE__*/React.createElement("option", { value: "sincrona" }, "⏱ Sincrona (online dal vivo)"), /*#__PURE__*/React.createElement("option", { value: "asincrona" }, "📋 Asincrona (a tempo)"), /*#__PURE__*/React.createElement("option", { value: "mista" }, "🏛️ Mista (in sala e online)"))), /*#__PURE__*/React.createElement("div", {
     className: "pills"
   }, cats.map(c => { const sub = sottocategorieDi(c); if (!sub.length) return /*#__PURE__*/React.createElement("button", {
     key: c,
@@ -18721,22 +18733,22 @@ function App() {
     style: { cursor: "pointer" }
   }, "Vedi tutte →")), loadingAuctions ? /*#__PURE__*/React.createElement("div", {
     className: "empty"
-  }, "Carico le aste…") : items.filter(it => !it.aggiudicato).length === 0 ? /*#__PURE__*/React.createElement("div", {
+  }, "Carico le aste…") : filteredItems.filter(it => !it.aggiudicato).length === 0 ? /*#__PURE__*/React.createElement("div", {
     className: "empty"
-  }, q ? "Nessun risultato per la ricerca \"" + q + "\"." : "Nessuna asta in corso al momento.") : /*#__PURE__*/React.createElement("div", {
+  }, q ? "Nessun risultato per la ricerca \"" + q + "\"." : (tipoF || area || filter !== "Tutto") && items.some(it => !it.aggiudicato) ? "Nessuna asta corrisponde ai filtri scelti." : "Nessuna asta in corso al momento.") : /*#__PURE__*/React.createElement("div", {
     className: "grid"
-  }, (soloLotti ? items.filter(it => it.lot) : items).filter(it => !it.aggiudicato).map(it => /*#__PURE__*/React.createElement(ItemCard, {
+  }, (soloLotti ? filteredItems.filter(it => it.lot) : filteredItems).filter(it => !it.aggiudicato).map(it => /*#__PURE__*/React.createElement(ItemCard, {
     key: it.id,
     item: it,
     onClick: () => setSelItem(it)
-  }))), !loadingAuctions && items.some(it => it.aggiudicato) && /*#__PURE__*/React.createElement("div", {
+  }))), !loadingAuctions && filteredItems.some(it => it.aggiudicato) && /*#__PURE__*/React.createElement("div", {
     className: "sh",
     style: { marginTop: "2.5rem" }
   }, /*#__PURE__*/React.createElement("h2", {
     className: "st"
-  }, "Aggiudicati ", /*#__PURE__*/React.createElement("span", null, "di recente"))), !loadingAuctions && items.some(it => it.aggiudicato) && /*#__PURE__*/React.createElement("div", {
+  }, "Aggiudicati ", /*#__PURE__*/React.createElement("span", null, "di recente"))), !loadingAuctions && filteredItems.some(it => it.aggiudicato) && /*#__PURE__*/React.createElement("div", {
     className: "grid"
-  }, (soloLotti ? items.filter(it => it.lot) : items).filter(it => it.aggiudicato).map(it => /*#__PURE__*/React.createElement(ItemCard, {
+  }, (soloLotti ? filteredItems.filter(it => it.lot) : filteredItems).filter(it => it.aggiudicato).map(it => /*#__PURE__*/React.createElement(ItemCard, {
     key: it.id,
     item: it,
     onClick: () => setSelItem(it)
