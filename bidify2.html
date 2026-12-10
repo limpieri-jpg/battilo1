@@ -10021,7 +10021,8 @@ function ItemsTab() {
       campi: [{ nome: "motivo", etichetta: "Motivo dell'annullamento", multilinea: true, obbligatorio: true }],
       confermaTesto: "Annulla l'asta", annullaTesto: "Torna indietro", pericolo: true
     });
-    if (r) statoDB(a, "annullata", { nota_annullamento: r.motivo.trim() });
+    if (!r) return false;
+    return statoDB(a, "annullata", { nota_annullamento: r.motivo.trim() });
   };
   const ripristinaAsta = async a => {
     const r = await chiediDialogo({ titolo: "Ripristinare «" + a.title + "»?", testo: "L'asta torna pubblicata sul sito.", confermaTesto: "Ripristina" });
@@ -10308,12 +10309,7 @@ function ItemsTab() {
     title: "Pubblica il lotto sul sito",
     style: { fontSize: ".7rem", padding: ".32rem .75rem" },
     onClick: () => statoDB(a, "attiva")
-  }, "✓ Approva"), ["attiva", "approvata"].includes(a.statusDB) && /*#__PURE__*/React.createElement("button", {
-    className: "bag",
-    title: "Toglie dal sito un'asta pubblicata (con motivo)",
-    style: { color: "#e05c4e", borderColor: "rgba(192,57,43,.25)", fontSize: ".7rem", padding: ".32rem .75rem" },
-    onClick: () => annullaAsta(a)
-  }, "✕ Annulla asta"), a.statusDB === "annullata" && /*#__PURE__*/React.createElement("button", {
+  }, "✓ Approva"), a.statusDB === "annullata" && /*#__PURE__*/React.createElement("button", {
     className: "bag",
     title: "Ripubblica un'asta annullata",
     style: { fontSize: ".7rem", padding: ".32rem .75rem" },
@@ -10847,7 +10843,16 @@ function ItemsTab() {
   }, "Annulla"), /*#__PURE__*/React.createElement("button", {
     className: "baf",
     onClick: saveEdit
-  }, "💾 Salva modifiche"))))));
+  }, "💾 Salva modifiche")), ["attiva", "approvata"].includes(editAsta.statusDB) && /*#__PURE__*/React.createElement("div", {
+    style: { marginTop: "1.8rem", paddingTop: "1rem", borderTop: "1px solid rgba(224,92,78,.25)" }
+  }, /*#__PURE__*/React.createElement("div", { style: { fontSize: ".66rem", letterSpacing: ".09em", textTransform: "uppercase", color: "#e05c4e", marginBottom: ".5rem" } }, "Zona delicata"),
+    /*#__PURE__*/React.createElement("div", { style: { display: "flex", justifyContent: "space-between", alignItems: "center", gap: "1rem", flexWrap: "wrap" } },
+      /*#__PURE__*/React.createElement("div", { style: { fontSize: ".74rem", color: "rgba(253,250,246,.5)", flex: "1 1 240px" } }, "Annullare l'asta la toglie dal sito: nessuno potrà più fare offerte. Serve un motivo."),
+      /*#__PURE__*/React.createElement("button", {
+        className: "bag",
+        style: { color: "#e05c4e", borderColor: "rgba(192,57,43,.45)", fontSize: ".72rem", padding: ".4rem .9rem" },
+        onClick: async () => { const a = editAsta; if (await annullaAsta(a)) setEditAsta(x => x && x.id === a.id ? null : x); }
+      }, "✕ Annulla l'asta")))))));
 }
 const PAGINE_SITO = {
  "come-funziona": {
