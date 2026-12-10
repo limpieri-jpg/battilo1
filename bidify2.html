@@ -1279,14 +1279,18 @@ function tempoMancante(ms) {
   return m + " min";
 }
 function fraseBeneficenza(it) {
-  if (!it || !it.eventoOggetto || !it.eventoBeneficiario) return null;
-  const p = it.eventoPercentuale || 100, tutto = p === 100;
-  const cosa = {
-    lotto: tutto ? "L'intero prezzo di aggiudicazione va" : "Il " + p + "% del prezzo di aggiudicazione va",
-    diritti: tutto ? "Tutti i diritti d'asta vanno" : "Il " + p + "% dei diritti d'asta va",
-    entrambi: tutto ? "L'intero prezzo di aggiudicazione e tutti i diritti d'asta vanno" : "Il " + p + "% del prezzo di aggiudicazione e dei diritti d'asta va"
-  }[it.eventoOggetto];
-  return cosa ? [cosa + " a ", it.eventoBeneficiario] : null;
+  if (!it || !it.eventoBeneficiario) return null;
+  const L = it.eventoPercLotto || 0, D = it.eventoPercDiritti || 0;
+  if (!L && !D) return null;
+  let cosa;
+  if (L && D && L === D) cosa = L === 100 ? "L'intero prezzo di aggiudicazione e tutti i diritti d'asta vanno" : "Il " + L + "% del prezzo di aggiudicazione e dei diritti d'asta va";
+  else {
+    const pl = L ? (L === 100 ? "l'intero prezzo di aggiudicazione" : "il " + L + "% del prezzo di aggiudicazione") : "";
+    const pd = D ? (D === 100 ? "tutti i diritti d'asta" : "il " + D + "% dei diritti d'asta") : "";
+    const t = [pl, pd].filter(Boolean).join(" e ");
+    cosa = t.charAt(0).toUpperCase() + t.slice(1) + (L && D ? " vanno" : (D === 100 && !L ? " vanno" : " va"));
+  }
+  return [cosa + " a ", it.eventoBeneficiario];
 }
 function RiquadroEvento({ item, onApri }) {
   const [ora, setOra] = React.useState(() => Date.now());
@@ -9805,8 +9809,8 @@ const astaDaDB = a => ({
   evento: !!a.evento_attivo,
   eventoEtichetta: a.evento_etichetta || "",
   eventoBeneficiario: a.evento_beneficiario || "",
-  eventoPercentuale: a.evento_percentuale || null,
-  eventoOggetto: a.evento_oggetto || "",
+  eventoPercLotto: a.evento_perc_lotto || 0,
+  eventoPercDiritti: a.evento_perc_diritti || 0,
   title: a.titolo,
   seller: a.venditore_nome || "—",
   sentAt: a.created_at ? new Date(a.created_at).toLocaleDateString("it") : "—",
@@ -10138,24 +10142,23 @@ function ItemsTab() {
           testo: "Il lotto comparirà nel riquadro in alto della home al posto di «Come funziona». Quando l'asta finisce, il riquadro torna da solo su «Come funziona»." + (altra ? " Prenderà il posto di «" + altra.title + "»." : ""),
           campi: [
             { nome: "etichetta", etichetta: "Etichetta", valore: a.eventoEtichetta || "Asta di beneficenza", obbligatorio: true, suggerimento: "Es. Asta di beneficenza, Asta del lancio, Asta Super" },
-            { nome: "oggetto", etichetta: "Cosa va in beneficenza", valore: a.eventoOggetto || "", opzioni: [["", "Niente (non è beneficenza)"], ["lotto", "Il valore del lotto (prezzo di aggiudicazione)"], ["diritti", "I diritti d'asta"], ["entrambi", "Entrambi, con la stessa percentuale"]] },
-            { nome: "percentuale", etichetta: "Percentuale devoluta (%)", valore: a.eventoPercentuale || "", tipo: "number", suggerimento: "Es. 100 = tutto. Con «Entrambi» vale per lotto e diritti" },
-            { nome: "beneficiario", etichetta: "A chi va", valore: a.eventoBeneficiario, suggerimento: "Es. Croce Rossa Italiana – Comitato di Lecco" }
+            { nome: "percLotto", etichetta: "% del valore del bene (prezzo di aggiudicazione) in beneficenza", valore: a.eventoPercLotto || "", tipo: "number", suggerimento: "Es. 50 — vuoto o 0 se il bene non va in beneficenza" },
+            { nome: "percDiritti", etichetta: "% dei diritti d'asta in beneficenza", valore: a.eventoPercDiritti || "", tipo: "number", suggerimento: "Es. 70 — vuoto o 0 se i diritti non vanno in beneficenza" },
+            { nome: "beneficiario", etichetta: "A chi va (solo se è beneficenza)", valore: a.eventoBeneficiario, suggerimento: "Es. Croce Rossa Italiana – Comitato di Lecco" }
           ],
           confermaTesto: "Metti nel riquadro"
         });
         if (!r) return;
-        const perc = parseInt(r.percentuale, 10);
-        if (r.oggetto) {
-          if (!(perc >= 1 && perc <= 100)) { setErroreDB("Asta evento: indica la percentuale devoluta, tra 1 e 100."); return; }
-          if (!r.beneficiario.trim()) { setErroreDB("Asta evento: indica a chi va la beneficenza."); return; }
-        }
+        const pL = r.percLotto === "" ? 0 : Number(r.percLotto), pD = r.percDiritti === "" ? 0 : Number(r.percDiritti);
+        if (![pL, pD].every(x => Number.isInteger(x) && x >= 0 && x <= 100)) { setErroreDB("Asta evento: le percentuali devono essere numeri interi tra 0 e 100."); return; }
+        const benef = pL > 0 || pD > 0;
+        if (benef && !r.beneficiario.trim()) { setErroreDB("Asta evento: indica a chi va la beneficenza."); return; }
         if (altra) {
           const { error: e0 } = await getSB().from("auctions").update({ evento_attivo: false }).eq("id", altra.id);
           if (e0) { setErroreDB("Asta evento: " + e0.message); return; }
           setAste(p => p.map(x => x.id === altra.id ? { ...x, evento: false } : x));
         }
-        modifica = { evento_attivo: true, evento_etichetta: r.etichetta.trim(), evento_oggetto: r.oggetto || null, evento_beneficiario: r.oggetto ? r.beneficiario.trim() : null, evento_percentuale: r.oggetto ? perc : null };
+        modifica = { evento_attivo: true, evento_etichetta: r.etichetta.trim(), evento_perc_lotto: pL || null, evento_perc_diritti: pD || null, evento_beneficiario: benef ? r.beneficiario.trim() : null };
       }
       const { data, error } = await getSB().from("auctions").update(modifica).eq("id", a.id).select().single();
       if (error) { setErroreDB("Asta evento: " + error.message); return; }
@@ -18330,8 +18333,8 @@ function App() {
           evento: !!a.evento_attivo,
           eventoEtichetta: a.evento_etichetta || "",
           eventoBeneficiario: a.evento_beneficiario || "",
-          eventoPercentuale: a.evento_percentuale || null,
-          eventoOggetto: a.evento_oggetto || "",
+          eventoPercLotto: a.evento_perc_lotto || 0,
+          eventoPercDiritti: a.evento_perc_diritti || 0,
           cond: a.condizioni,
           desc: a.descrizione,
           price: perAsta[a.id] ? Number(perAsta[a.id].migliore) : a.prezzo_base,
