@@ -8591,6 +8591,20 @@ function SchedaGara({
     return entraInGara(asta.id, utenteId);
   }, [asta.id, utenteId, isOperatore, mode]);
   const collegati = usePresenzeGara(asta.id, isOperatore && garaLive);
+  // Recapiti di un partecipante online, per chiamarlo se non si è ancora collegato
+  const mostraContatti = async p => {
+    let tel = "", mail = "", pec = "";
+    try {
+      const r = await getSB().rpc("recapito_admin", { p_user: p.id });
+      const rr = Array.isArray(r.data) ? r.data[0] : r.data;
+      if (rr) { tel = rr.telefono || ""; pec = rr.pec || ""; if (rr.email && !/\.invalid$/.test(rr.email)) mail = rr.email; }
+    } catch (_) {}
+    await chiediDialogo({
+      titolo: "📞 Contatti di " + p.nome,
+      testo: (tel ? "Telefono: " + tel : "Telefono: non indicato") + (mail ? "\nEmail: " + mail : "") + (pec ? "\nPEC: " + pec : "") + "\n\n" + (collegati.has(p.id) ? "In questo momento risulta collegato." : "In questo momento NON risulta collegato."),
+      confermaTesto: "Chiudi", annullaTesto: tel ? "Copia il telefono" : "Annulla"
+    }).then(ok => { if (!ok && tel && navigator.clipboard) navigator.clipboard.writeText(tel).catch(() => {}); });
+  };
   const mappaChat = righe => (righe || []).map(m => ({
     id: m.id,
     tipo: m.tipo === "pubblico" ? "operatore" : m.tipo === "privato_op" ? "operatore-privato" : "utente",
@@ -8707,13 +8721,13 @@ function SchedaGara({
     setCaricaErr("");
     if (!garaLive) return;
     const d = await chiediDialogo({
-      titolo: "Azzerare la gara?",
+      titolo: "Reset della gara?",
       testo: "Tutte le offerte vengono annullate con il motivo che scrivi e la gara torna in attesa, da riavviare.\n\nCauzioni, abilitazioni e limiti di autobid restano. Tutti leggono in chat: \"Gara azzerata dal banditore\" con il motivo.",
-      campi: [{ nome: "motivo", etichetta: "Motivo dell'azzeramento", obbligatorio: true }],
-      confermaTesto: "Azzera la gara", pericolo: true
+      campi: [{ nome: "motivo", etichetta: "Motivo del reset", obbligatorio: true }],
+      confermaTesto: "Reset gara", pericolo: true
     });
     if (!d) return;
-    if (!String(d.motivo || "").trim()) { setCaricaErr("Azzeramento: scrivi il motivo."); return; }
+    if (!String(d.motivo || "").trim()) { setCaricaErr("Reset gara: scrivi il motivo."); return; }
     const { error } = await getSB().rpc("azzera_gara", { p_auction: asta.id, p_motivo: d.motivo });
     if (error) { setCaricaErr(/aggiudicat/i.test(error.message || "") ? "Non è possibile resettare una gara già aggiudicata." : "Azzeramento: " + String(error.message).replace(/^.*?:\s*/, "")); return; }
     setChiusuraEsito(null);
@@ -9243,7 +9257,7 @@ function SchedaGara({
     onClick: azzeraGara,
     title: "Annulla tutte le offerte e riporta la gara in attesa",
     style: { background: "transparent", border: "1px solid rgba(224,92,78,.35)", color: "#e05c4e", padding: ".35rem .9rem", borderRadius: "2px", cursor: "pointer", fontFamily: "'DM Sans',sans-serif", fontSize: ".74rem" }
-  }, "↺ Azzera gara")), chiusuraEsito && /*#__PURE__*/React.createElement("div", {
+  }, "↺ Reset gara")), chiusuraEsito && /*#__PURE__*/React.createElement("div", {
     style: {
       marginTop: "1rem",
       padding: ".8rem 1rem",
@@ -9653,9 +9667,17 @@ function SchedaGara({
     style: {
       fontSize: ".78rem",
       color: "#FDFAF6",
-      fontWeight: 500
+      fontWeight: 500,
+      display: "flex",
+      alignItems: "center",
+      gap: ".45rem",
+      flexWrap: "wrap"
     }
-  }, p.nome), /*#__PURE__*/React.createElement("div", {
+  }, p.nome, (p.canale || p.tipo) !== "presenza" && p.id && garaLive && /*#__PURE__*/React.createElement("button", {
+    title: "Mostra telefono ed email del partecipante",
+    onClick: () => mostraContatti(p),
+    style: { fontSize: ".6rem", padding: ".1rem .45rem", borderRadius: "2px", cursor: "pointer", background: "rgba(232,201,122,.18)", border: "1px solid rgba(232,201,122,.6)", color: "#E8C97A", fontFamily: "'DM Sans',sans-serif", fontWeight: 600, whiteSpace: "nowrap" }
+  }, "📞 Contatti")), /*#__PURE__*/React.createElement("div", {
     style: {
       fontSize: ".65rem",
       color: "rgba(253,250,246,.35)",
