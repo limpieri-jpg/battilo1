@@ -2737,8 +2737,8 @@ function DetailModal({
   })), /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("div", {
     className: "mcat"
   }, nomeCategoria(item.cat, item.sottocat)), /*#__PURE__*/React.createElement("div", {
-    className: "mtitle"
-  }, item.title), item.citta && /*#__PURE__*/React.createElement("div", {
+    className: "mtitle", style: { display: "flex", alignItems: "flex-start", justifyContent: "space-between", gap: ".8rem" }
+  }, /*#__PURE__*/React.createElement("span", null, item.title), /*#__PURE__*/React.createElement(CondividiLotto, { item: item })), item.citta && /*#__PURE__*/React.createElement("div", {
     style: { fontSize: ".84rem", color: "var(--muted)", margin: ".2rem 0 .45rem" }
   }, "📍 ", testoUbicazione(item)), /*#__PURE__*/React.createElement("span", {
     className: "mcond"
@@ -13235,6 +13235,38 @@ function testoBadgeIva(item) {
   if (item.prezzoIva === "esclusa" || item.prezzoIva === "inclusa" || item.regimeFiscale === "azienda") return "🏢 Venditore azienda";
   return "👤 Venditore privato";
 }
+// Condividi il lotto con un amico: menu del telefono, oppure link/mail/WhatsApp da computer.
+function CondividiLotto({ item }) {
+  const [aperto, setAperto] = React.useState(false);
+  const [copiato, setCopiato] = React.useState(false);
+  const url = window.location.origin + window.location.pathname + "?lotto=" + encodeURIComponent(item.id);
+  const prezzo = item.bestBid || item.price || item.basePrice;
+  const fine = item.dataFine ? " · chiude il " + new Date(item.dataFine).toLocaleDateString("it") : item.mistaData ? " · gara il " + new Date(item.mistaData + "T12:00:00").toLocaleDateString("it") : "";
+  const testo = "Guarda questo lotto su Bidify: " + item.title + (prezzo ? " · " + (item.bids ? "offerta attuale" : "base d'asta") + " € " + Number(prezzo).toLocaleString("it") : "") + fine;
+  const condividi = async () => {
+    if (navigator.share && /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent)) {
+      try { await navigator.share({ title: item.title, text: testo, url }); } catch (e) {}
+      return;
+    }
+    setAperto(!aperto);
+  };
+  const copia = async () => {
+    try { await navigator.clipboard.writeText(testo + " " + url); } catch (e) { const t = document.createElement("textarea"); t.value = testo + " " + url; document.body.appendChild(t); t.select(); try { document.execCommand("copy"); } catch (e2) {} t.remove(); }
+    setCopiato(true); setTimeout(() => { setCopiato(false); setAperto(false); }, 1500);
+  };
+  const voce = { display: "flex", alignItems: "center", gap: ".5rem", width: "100%", textAlign: "left", background: "transparent", border: "none", padding: ".5rem .9rem", fontSize: ".82rem", cursor: "pointer", color: "#1C1A17", textDecoration: "none", fontFamily: "'DM Sans',sans-serif", whiteSpace: "nowrap" };
+  return /*#__PURE__*/React.createElement("span", { style: { position: "relative", flexShrink: 0 } },
+    /*#__PURE__*/React.createElement("button", {
+      type: "button", onClick: condividi, title: "Segnala il lotto a un amico",
+      style: { fontFamily: "'DM Sans',sans-serif", fontSize: ".74rem", padding: ".38rem .75rem", border: "1px solid var(--border)", borderRadius: "20px", background: "transparent", color: "var(--char, #1C1A17)", cursor: "pointer", whiteSpace: "nowrap", marginTop: ".35rem" }
+    }, "📤 Condividi"),
+    aperto && /*#__PURE__*/React.createElement("div", {
+      style: { position: "absolute", right: 0, top: "100%", marginTop: ".3rem", zIndex: 80, background: "#fff", border: "1px solid var(--border)", borderRadius: "6px", boxShadow: "0 8px 24px rgba(0,0,0,.15)", padding: ".3rem 0", minWidth: "210px" }
+    },
+      /*#__PURE__*/React.createElement("button", { type: "button", style: voce, onClick: copia }, copiato ? "✓ Link copiato" : "🔗 Copia il link"),
+      /*#__PURE__*/React.createElement("a", { style: voce, href: "https://wa.me/?text=" + encodeURIComponent(testo + " " + url), target: "_blank", rel: "noopener", onClick: () => setAperto(false) }, "💬 WhatsApp"),
+      /*#__PURE__*/React.createElement("a", { style: voce, href: "mailto:?subject=" + encodeURIComponent("Un lotto su Bidify: " + item.title) + "&body=" + encodeURIComponent(testo + "\n\n" + url), onClick: () => setAperto(false) }, "✉️ Invia per mail")));
+}
 function RiepilogoCosti(p) {
   const riga = (k, v, extra) => /*#__PURE__*/React.createElement("div", {
     className: "br",
@@ -18039,6 +18071,14 @@ function App() {
   // che ci siano aste che non esistono.
   const [items, setItems] = useState(() => window.supabase ? [] : ITEMS);
   const [loadingAuctions, setLoadingAuctions] = useState(() => !!window.supabase);
+  // Link diretto a un lotto: ?lotto=<id>
+  const lottoDaLink = React.useRef(new URLSearchParams(window.location.search).get("lotto"));
+  React.useEffect(() => {
+    if (!lottoDaLink.current || !items.length) return;
+    const it = items.find(x => String(x.id) === lottoDaLink.current);
+    lottoDaLink.current = null;
+    if (it) setSelItem(it);
+  }, [items]);
   const [soloLotti, setSoloLotti] = useState(false);
   const vaiAlleAste = (soloI) => {
     setSoloLotti(!!soloI);
