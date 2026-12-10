@@ -7658,8 +7658,12 @@ function useTimerGara(auctionId, attivo, durataDefault) {
         filter: "auction_id=eq." + auctionId
       }, () => leggiStato()).subscribe();
     });
+    // Gli acquirenti non leggono la sessione: ricevono l'avviso pubblico del database
+    // (avvio, pausa, rilanci che spostano la scadenza, chiusura, azzeramento)
+    const smetti = ascoltaStatoGara(auctionId, () => leggiStato());
     return () => {
       vivo = false;
+      smetti();
       if (ch) getSB().removeChannel(ch);
     };
   }, [auctionId, attivo, leggiStato]);
@@ -8566,7 +8570,8 @@ function SchedaGara({
       );
       }
     });
-    return () => { vivo = false; canali.forEach(c => getSB().removeChannel(c)); };
+    const smetti = ascoltaStatoGara(asta.id, () => ricaricaGara());
+    return () => { vivo = false; smetti(); canali.forEach(c => getSB().removeChannel(c)); };
   }, [asta.id, garaLive, isOperatore, ricaricaGara]);
 
   // Chat: i messaggi vivono nel database, non piu solo nel browser
