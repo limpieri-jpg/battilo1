@@ -7745,9 +7745,13 @@ function BancoRicerca({
           documento: f.doc_tipo + " " + f.doc_numero
         }
       });
-      const msg = res && res.error || error && error.message;
+      let msg = res && res.error || error && error.message;
+      // Con risposta non 2xx supabase-js non dà il motivo: lo leggiamo dal corpo della risposta
+      if (error && error.context && typeof error.context.text === "function") {
+        try { const t = await error.context.text(); let j = null; try { j = JSON.parse(t); } catch (_) {} msg = (j && (j.error || j.message || j.msg)) || t || msg; msg += " (codice " + error.context.status + ")"; } catch (_) {}
+      }
       if (msg) {
-        setErr(/not found|404|Failed to send/i.test(String(msg)) ? "La funzione registra-al-banco non risulta pubblicata su Supabase." : String(msg));
+        setErr(/Failed to send/i.test(String(msg)) || /codice 404/.test(String(msg)) ? "La funzione registra-al-banco non risulta pubblicata su Supabase." : "Registrazione non riuscita: " + String(msg));
         return;
       }
       await onRegistra(res.user_id, f.doc_tipo, f.doc_numero);
@@ -9338,7 +9342,7 @@ function SchedaGara({
       color: "rgba(253,250,246,.25)",
       marginTop: ".15rem"
     }
-  }, m.ora, " · ", m.mio ? "tu" : "Banditore")))))), !isOperatore && utenteId && /*#__PURE__*/React.createElement(ChatUtente, {
+  }, m.ora, " · ", m.mio ? "tu" : "Banditore")))))), !isOperatore && mode !== "pubblica" && utenteId && /*#__PURE__*/React.createElement(ChatUtente, {
     messaggi: chat.filter(m => m.tipo === "operatore-privato" || m.tipo === "utente"),
     onInvia: inviaDaUtente
   }), isOperatore && /*#__PURE__*/React.createElement("div", {
