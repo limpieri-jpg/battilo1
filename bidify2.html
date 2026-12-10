@@ -9726,6 +9726,7 @@ const statoVersoDB = s => s === "approved" ? "attiva" : s === "rejected" ? "rifi
 const oraLocale = d => { const x = new Date(d); x.setMinutes(x.getMinutes() - x.getTimezoneOffset()); return x.toISOString().slice(0, 16); };
 const astaDaDB = a => ({
   id: a.id,
+  evidenza: !!a.in_evidenza,
   title: a.titolo,
   seller: a.venditore_nome || "—",
   sentAt: a.created_at ? new Date(a.created_at).toLocaleDateString("it") : "—",
@@ -10014,7 +10015,16 @@ function ItemsTab() {
       padding: ".32rem .75rem"
     },
     onClick: () => openEdit(a)
-  }, "✏️ Modifica"), a.status !== "rejected" && /*#__PURE__*/React.createElement("button", {
+  }, "✏️ Modifica"), /*#__PURE__*/React.createElement("button", {
+    className: "bag",
+    title: a.evidenza ? "Togli dalle aste in evidenza" : "Metti tra le aste in evidenza (in cima alla home)",
+    style: { fontSize: ".7rem", padding: ".32rem .75rem", borderColor: a.evidenza ? "#E8C97A" : undefined, color: a.evidenza ? "#E8C97A" : undefined },
+    onClick: async () => {
+      const { data, error } = await getSB().from("auctions").update({ in_evidenza: !a.evidenza }).eq("id", a.id).select().single();
+      if (error) { setErroreDB("In evidenza: " + error.message); return; }
+      setAste(p => p.map(x => x.id === a.id ? astaDaDB(data) : x));
+    }
+  }, a.evidenza ? "★ In evidenza" : "☆ Evidenzia"), a.status !== "rejected" && /*#__PURE__*/React.createElement("button", {
     className: "bag",
     style: {
       color: "#e05c4e",
@@ -12743,6 +12753,26 @@ const apriDocAdmin = async percorso => {
   if (r.error) { if (w) w.close(); alert("Non riesco ad aprire il documento: " + r.error.message); return; }
   if (w) w.location.href = r.data.signedUrl; else window.open(r.data.signedUrl, "_blank", "noopener");
 };
+function RuoloUtenteAdmin({ u, onCambia }) {
+  const [sup, setSup] = React.useState(false);
+  const [io, setIo] = React.useState(null);
+  React.useEffect(() => {
+    if (!window.supabase) return;
+    getSB().rpc("is_super_admin").then(({ data }) => setSup(data === true));
+    getSB().auth.getUser().then(({ data }) => setIo(data && data.user ? data.user.id : null));
+  }, []);
+  const ruolo = u.ruolo || u.type;
+  const voci = [["acquirente", "👤 Acquirente"], ["venditore", "🏪 Venditore"], ["admin", "🛡 Amministratore"]];
+  const bloccato = r => io === u.id || ((r === "admin" || ruolo === "admin") && !sup);
+  return /*#__PURE__*/React.createElement("div", { style: { marginTop: ".9rem", padding: ".85rem 1rem", background: "rgba(253,250,246,.04)", border: "1px solid rgba(253,250,246,.1)", borderRadius: "2px", fontSize: ".75rem" } },
+    /*#__PURE__*/React.createElement("div", { style: { fontSize: ".62rem", letterSpacing: ".08em", textTransform: "uppercase", color: "rgba(253,250,246,.3)", marginBottom: ".55rem" } }, "🔑 Ruolo"),
+    /*#__PURE__*/React.createElement("div", { style: { display: "flex", gap: ".4rem", flexWrap: "wrap", alignItems: "center" } },
+      voci.map(([r, l]) => /*#__PURE__*/React.createElement("button", {
+        key: r, disabled: r === ruolo || bloccato(r), onClick: () => onCambia(r),
+        style: { fontSize: ".74rem", padding: ".35rem .8rem", borderRadius: "2px", fontFamily: "inherit", cursor: r === ruolo || bloccato(r) ? "default" : "pointer", border: "1px solid " + (r === ruolo ? "#C8852A" : "rgba(253,250,246,.2)"), background: r === ruolo ? "rgba(200,133,42,.2)" : "transparent", color: r === ruolo ? "#E8C97A" : "rgba(253,250,246,.75)", opacity: r !== ruolo && bloccato(r) ? .35 : 1 }
+      }, l)),
+      /*#__PURE__*/React.createElement("span", { style: { color: "rgba(253,250,246,.35)", fontSize: ".68rem" } }, io === u.id ? "È il tuo account: il ruolo non si cambia da qui." : sup ? "" : "Solo il super amministratore nomina o revoca gli amministratori.")));
+}
 function DocumentiUtenteAdmin({ userId }) {
   const [d, setD] = React.useState(null);
   const [err, setErr] = React.useState("");
@@ -13674,6 +13704,33 @@ async function caricaCategorie() {
   window.dispatchEvent(new CustomEvent("categorie-caricate"));
 }
 let SOTTOCAT_DB = [];
+// Arrivo da un link di invito o di recupero password: va letto prima che Supabase pulisca l'indirizzo
+const TIPO_LINK_AUTH = ((window.location.hash + window.location.search).match(/type=(invite|recovery)/) || [])[1] || null;
+function ScegliPassword({ tipo, onFatto }) {
+  const [p1, setP1] = React.useState("");
+  const [p2, setP2] = React.useState("");
+  const [err, setErr] = React.useState("");
+  const [busy, setBusy] = React.useState(false);
+  const salva = async () => {
+    setErr("");
+    if (p1.length < 8) return setErr("La password deve avere almeno 8 caratteri.");
+    if (p1 !== p2) return setErr("Le due password non coincidono.");
+    setBusy(true);
+    const { error } = await getSB().auth.updateUser({ password: p1 });
+    setBusy(false);
+    if (error) return setErr("Password non salvata: " + error.message);
+    onFatto();
+  };
+  const campo = { width: "100%", padding: ".6rem .7rem", border: "1px solid rgba(0,0,0,.18)", borderRadius: "3px", fontSize: ".9rem", marginBottom: ".6rem", fontFamily: "inherit", boxSizing: "border-box" };
+  return /*#__PURE__*/React.createElement("div", { style: { position: "fixed", inset: 0, background: "rgba(28,26,23,.6)", zIndex: 9000, display: "flex", alignItems: "center", justifyContent: "center", padding: "1rem" } },
+    /*#__PURE__*/React.createElement("div", { style: { background: "#fff", borderRadius: "6px", padding: "1.6rem 1.5rem", width: "100%", maxWidth: "400px", color: "#1C1A17" } },
+      /*#__PURE__*/React.createElement("div", { style: { fontFamily: "'Cormorant Garamond',serif", fontSize: "1.4rem", marginBottom: ".3rem" } }, tipo === "invite" ? "Benvenuto su Bidify" : "Nuova password"),
+      /*#__PURE__*/React.createElement("div", { style: { fontSize: ".82rem", color: "rgba(0,0,0,.55)", marginBottom: "1rem" } }, tipo === "invite" ? "Scegli la password con cui entrerai d'ora in poi." : "Scegli la nuova password per il tuo account."),
+      /*#__PURE__*/React.createElement("input", { type: "password", autoComplete: "new-password", placeholder: "Password (almeno 8 caratteri)", value: p1, onChange: e => setP1(e.target.value), style: campo }),
+      /*#__PURE__*/React.createElement("input", { type: "password", autoComplete: "new-password", placeholder: "Ripeti la password", value: p2, onChange: e => setP2(e.target.value), onKeyDown: e => { if (e.key === "Enter") salva(); }, style: campo }),
+      err && /*#__PURE__*/React.createElement("div", { style: { color: "#C0392B", fontSize: ".78rem", marginBottom: ".6rem" } }, err),
+      /*#__PURE__*/React.createElement("button", { className: "btn-primary", disabled: busy, onClick: salva, style: { width: "100%" } }, busy ? "Salvo…" : "Salva la password")));
+}
 const sottocategorieDi = cat => SOTTOCAT_DB.filter(x => x.categoria === cat).map(x => x.nome);
 const nomeCategoria = (cat, sotto) => sotto ? cat + " › " + sotto : cat;
 // Fa ridisegnare chi lo usa quando l'elenco arriva o cambia
@@ -14664,6 +14721,7 @@ function AdminPanel({
   const [selectedUser, setSelectedUser] = useState(null);
   const [resetEmailSent, setResetEmailSent] = useState(false);
   const [sbUsers, setSbUsers] = React.useState([]);
+  const [ricaricaU, setRicaricaU] = React.useState(0);
   const [loadingUsers, setLoadingUsers] = React.useState(false);
 
   // Carica utenti reali da Supabase
@@ -14708,7 +14766,41 @@ function AdminPanel({
       }
       setLoadingUsers(false);
     });
-  }, []);
+  }, [ricaricaU]);
+  const nuovoUtente = async () => {
+    const sup = (await getSB().rpc("is_super_admin")).data === true;
+    const d = await chiediDialogo({
+      titolo: "Nuovo utente",
+      testo: "Riceverà una mail di invito con un link per scegliere la sua password: tu non la vedi mai. Scegli il ruolo:",
+      scelte: [{ campo: "ruolo", valore: "acquirente", etichetta: "👤 Acquirente" }, { campo: "ruolo", valore: "venditore", etichetta: "🏪 Venditore" }].concat(sup ? [{ campo: "ruolo", valore: "admin", etichetta: "🛡 Amministratore" }] : []),
+      campi: [
+        { nome: "email", etichetta: "Email", tipo: "email", obbligatorio: true, max: 120 },
+        { nome: "nome", etichetta: "Nome", max: 60 },
+        { nome: "cognome", etichetta: "Cognome", max: 60 },
+        { nome: "ragione_sociale", etichetta: "Ragione sociale (solo per le aziende)", max: 120 },
+        { nome: "telefono", etichetta: "Telefono", tipo: "tel", max: 30 }
+      ],
+      confermaTesto: "Crea e invia l'invito"
+    });
+    if (!d) return;
+    if (!d.ruolo) { alert("Utente non creato: scegli il ruolo (Acquirente, Venditore" + (sup ? " o Amministratore" : "") + ")."); return; }
+    const { data: res, error } = await getSB().functions.invoke("crea-utente", { body: { ...d, redirect: window.location.origin + window.location.pathname } });
+    let msg = res && res.error;
+    if (!msg && error) { try { const j = await error.context.json(); msg = j && j.error; } catch (e) {} msg = msg || error.message || String(error); }
+    if (msg) { alert("Utente non creato: " + msg); return; }
+    alert("Utente creato. L'invito è partito verso " + d.email.trim() + ": entrerà dal link e sceglierà la sua password.");
+    setRicaricaU(x => x + 1);
+  };
+  const cambiaRuolo = async (u, ruolo) => {
+    const nomi = { admin: "Amministratore", venditore: "Venditore", acquirente: "Acquirente" };
+    const d = await chiediDialogo({ titolo: "Cambiare ruolo a " + u.name + "?", testo: "Da " + (nomi[u.ruolo] || u.ruolo) + " a " + nomi[ruolo] + ".", confermaTesto: "Cambia ruolo", pericolo: ruolo === "admin" || u.ruolo === "admin" });
+    if (!d) return;
+    const { error } = await getSB().rpc("imposta_ruolo", { p_user: u.id, p_ruolo: ruolo });
+    if (error) { alert("Ruolo non cambiato: " + error.message); return; }
+    const tipo = ruolo === "admin" ? "admin" : ruolo;
+    setSbUsers(prev => prev.map(x => x.id === u.id ? { ...x, ruolo, type: tipo } : x));
+    setSelectedUser(prev => prev && prev.id === u.id ? { ...prev, ruolo, type: tipo } : prev);
+  };
   // ── Gestione utenze ──
   const cambiaStatoUtente = async (u, nuovo) => {
     const { error } = await getSB().from("profiles").update({ status: nuovo }).eq("id", u.id);
@@ -15021,7 +15113,10 @@ function AdminPanel({
     onClick: () => setUserFilter(v)
   }, l))), /*#__PURE__*/React.createElement(VenditoriTab, null)), tab === "users" && !(userFilter === "venditori" && !selectedUser) && /*#__PURE__*/React.createElement(React.Fragment, null, !selectedUser ? /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement("div", {
     className: "admtitle"
-  }, "👥 Iscritti"), /*#__PURE__*/React.createElement("div", {
+  }, "👥 Iscritti", /*#__PURE__*/React.createElement("button", {
+    onClick: nuovoUtente,
+    style: { marginLeft: "1rem", background: "#C8852A", color: "#fff", border: "none", borderRadius: "2px", padding: ".4rem .9rem", cursor: "pointer", fontSize: ".78rem", fontFamily: "inherit", verticalAlign: "middle" }
+  }, "+ Nuovo utente")), /*#__PURE__*/React.createElement("div", {
     style: {
       display: "flex",
       gap: ".8rem",
@@ -15435,7 +15530,7 @@ function AdminPanel({
       color: "var(--amber-l)",
       letterSpacing: ".05em"
     }
-  }, selectedUser.iban)), /*#__PURE__*/React.createElement(DocumentiUtenteAdmin, { userId: selectedUser.id })), /*#__PURE__*/React.createElement("div", {
+  }, selectedUser.iban)), /*#__PURE__*/React.createElement(RuoloUtenteAdmin, { u: selectedUser, onCambia: r => cambiaRuolo(selectedUser, r) }), /*#__PURE__*/React.createElement(DocumentiUtenteAdmin, { userId: selectedUser.id })), /*#__PURE__*/React.createElement("div", {
     style: {
       background: "rgba(253,250,246,.04)",
       border: "1px solid rgba(253,250,246,.1)",
@@ -17842,6 +17937,7 @@ function App() {
   const [q, setQ] = useState("");
   const [user, setUser] = useState(null);
   const [sbUser, setSbUser] = useState(null); // utente Supabase Auth
+  const [linkAuth, setLinkAuth] = useState(TIPO_LINK_AUTH);
   const [sbProfile, setSbProfile] = useState(null); // profilo da DB
   // I lotti di esempio del modello non devono MAI comparire quando c'e
   // il database: anche solo per un istante al caricamento fanno credere
@@ -17949,6 +18045,7 @@ function App() {
           zona: a.zona || "",
           cat: a.categoria,
           sottocat: a.sottocategoria || "",
+          evidenza: !!a.in_evidenza,
           cond: a.condizioni,
           desc: a.descrizione,
           price: perAsta[a.id] ? Number(perAsta[a.id].migliore) : a.prezzo_base,
@@ -18288,7 +18385,7 @@ function App() {
       });
     } catch (e) {}
   }
-  return /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("style", null, CSS), /*#__PURE__*/React.createElement("nav", {
+  return /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("style", null, CSS), linkAuth && sbUser && /*#__PURE__*/React.createElement(ScegliPassword, { tipo: linkAuth, onFatto: () => { setLinkAuth(null); alert("Password salvata: d'ora in poi entri con la tua email e questa password."); } }), /*#__PURE__*/React.createElement("nav", {
     className: "nav"
   }, /*#__PURE__*/React.createElement(Logo, {
     size: 40
@@ -18453,7 +18550,17 @@ function App() {
   }, "+ Nuova asta") : /*#__PURE__*/React.createElement("button", {
     className: "btn-ghost",
     onClick: () => setShowReg(true)
-  }, "Diventa venditore →")), /*#__PURE__*/React.createElement("div", {
+  }, "Diventa venditore →")), !loadingAuctions && items.some(it => it.evidenza && !it.aggiudicato) && /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement("div", {
+    className: "sh"
+  }, /*#__PURE__*/React.createElement("h2", {
+    className: "st"
+  }, "⭐ Aste ", /*#__PURE__*/React.createElement("span", null, "in evidenza"))), /*#__PURE__*/React.createElement("div", {
+    className: "grid", style: { marginBottom: "2.5rem" }
+  }, items.filter(it => it.evidenza && !it.aggiudicato).map(it => /*#__PURE__*/React.createElement(ItemCard, {
+    key: "ev" + it.id,
+    item: it,
+    onClick: () => setSelItem(it)
+  })))), /*#__PURE__*/React.createElement("div", {
     className: "sh",
     id: "aste"
   }, /*#__PURE__*/React.createElement("h2", {
