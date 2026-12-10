@@ -18716,7 +18716,8 @@ function App() {
   }, "Aste di oggetti unici tra privati"), /*#__PURE__*/React.createElement("h1", null, "Ogni oggetto", /*#__PURE__*/React.createElement("br", null), "ha una ", /*#__PURE__*/React.createElement("em", null, "nuova vita"), /*#__PURE__*/React.createElement("br", null), "da vivere"), /*#__PURE__*/React.createElement("p", null, "La piattaforma italiana per vendere e acquistare", /*#__PURE__*/React.createElement("br", null), "oggetti usati all'asta, tra privati verificati."), /*#__PURE__*/React.createElement("div", {
     className: "hero-acts"
   }, /*#__PURE__*/React.createElement("button", {
-    className: "bhf"
+    className: "bhf",
+    onClick: () => { const el = document.querySelector(".sbar") || document.getElementById("aste"); if (el) el.scrollIntoView({ behavior: "smooth", block: "start" }); }
   }, "Esplora le aste"), /*#__PURE__*/React.createElement("button", {
     className: "bho",
     onClick: () => user?.isSeller ? setShowSell(true) : setShowReg(true)
