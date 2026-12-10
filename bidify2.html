@@ -9406,7 +9406,8 @@ function SchedaGara({
     onInvia: inviaDaUtente
   }), isOperatore && /*#__PURE__*/React.createElement("div", {
     style: {
-      width: "380px",
+      width: "clamp(480px, 44vw, 680px)",
+      flexShrink: 0,
       borderLeft: "1px solid rgba(200,133,42,.2)",
       background: "#161410",
       overflowY: "auto",
