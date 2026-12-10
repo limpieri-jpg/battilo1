@@ -8429,12 +8429,18 @@ function SchedaGara({
   const registraPresenza = async (userId, docTipo, docNumero) => {
     setCaricaErr("");
     if (!garaLive) return;
-    const { error } = await getSB().rpc("registra_in_sala", {
+    const { data: pres, error } = await getSB().rpc("registra_in_sala", {
       p_auction: asta.id, p_user: userId,
       p_doc_tipo: docTipo || null, p_doc_numero: docNumero || null, p_firma: true
     });
     if (error) { setCaricaErr("Presenza: " + error.message); return; }
     await ricaricaGara();
+    const n = pres && (Array.isArray(pres) ? pres[0] : pres).numero_sala;
+    if (n) await chiediDialogo({
+      titolo: "Paletta #sala" + String(n).padStart(2, "0"),
+      testo: "Consegna al partecipante la paletta con il numero #sala" + String(n).padStart(2, "0") + ".\nIn gara e nella proiezione comparirà con questo numero, senza il nome.",
+      confermaTesto: "Fatto"
+    });
   };
   const [nuovaOfferta, setNuovaOfferta] = React.useState("");
   const [selectedPart, setSelectedPart] = React.useState(null);
@@ -9142,7 +9148,7 @@ function SchedaGara({
     key: p.id,
     value: p.id,
     style: { color: "#3aaa78" }
-  }, "🏛 ", p.nome, " (", p.codice || p.id, ")"))), /*#__PURE__*/React.createElement("optgroup", {
+  }, "🏛 ", p.codice || "", " · ", p.nome))), /*#__PURE__*/React.createElement("optgroup", {
     label: "🌐 Online"
   }, partecipanti.filter(p => (p.canale || p.tipo) !== "presenza" && p.puoOffrire !== false).map(p => /*#__PURE__*/React.createElement("option", {
     key: p.id,
