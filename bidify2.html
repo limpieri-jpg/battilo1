@@ -1132,7 +1132,14 @@ function Dialogo({
       color: "rgba(0,0,0,.45)",
       marginBottom: ".15rem"
     }
-  }, c.etichetta, c.obbligatorio ? " *" : ""), c.multilinea ? /*#__PURE__*/React.createElement("textarea", {
+  }, c.etichetta, c.obbligatorio ? " *" : ""), c.opzioni ? /*#__PURE__*/React.createElement("select", {
+    style: campoStile,
+    value: valori[c.nome] || "",
+    onChange: e => setValori(v => ({
+      ...v,
+      [c.nome]: e.target.value
+    }))
+  }, c.opzioni.map(([val, et]) => /*#__PURE__*/React.createElement("option", { key: val, value: val }, et))) : c.multilinea ? /*#__PURE__*/React.createElement("textarea", {
     style: {
       ...campoStile,
       minHeight: "64px",
@@ -1271,6 +1278,16 @@ function tempoMancante(ms) {
   if (h > 0) return h + " h " + m + " min";
   return m + " min";
 }
+function fraseBeneficenza(it) {
+  if (!it || !it.eventoOggetto || !it.eventoBeneficiario) return null;
+  const p = it.eventoPercentuale || 100, tutto = p === 100;
+  const cosa = {
+    lotto: tutto ? "L'intero prezzo di aggiudicazione va" : "Il " + p + "% del prezzo di aggiudicazione va",
+    diritti: tutto ? "Tutti i diritti d'asta vanno" : "Il " + p + "% dei diritti d'asta va",
+    entrambi: tutto ? "L'intero prezzo di aggiudicazione e tutti i diritti d'asta vanno" : "Il " + p + "% del prezzo di aggiudicazione e dei diritti d'asta va"
+  }[it.eventoOggetto];
+  return cosa ? [cosa + " a ", it.eventoBeneficiario] : null;
+}
 function RiquadroEvento({ item, onApri }) {
   const [ora, setOra] = React.useState(() => Date.now());
   React.useEffect(() => { const t = setInterval(() => setOra(Date.now()), 20000); return () => clearInterval(t); }, []);
@@ -1285,15 +1302,14 @@ function RiquadroEvento({ item, onApri }) {
     className: "hbox hbox-evento",
     style: { padding: 0, overflow: "hidden", cursor: "pointer", borderColor: "rgba(232,201,122,.45)" },
     onClick: onApri
-  }, /*#__PURE__*/React.createElement("div", { style: { position: "relative" } },
-    /*#__PURE__*/React.createElement("img", { src: item.img, alt: item.title, style: { display: "block", width: "100%", height: "190px", objectFit: "cover" } }),
-    /*#__PURE__*/React.createElement("span", {
-      style: { position: "absolute", top: ".8rem", left: ".8rem", background: "#E8C97A", color: "#1a1410", fontSize: ".68rem", fontWeight: 700, letterSpacing: ".08em", textTransform: "uppercase", padding: ".32rem .7rem", borderRadius: "2px" }
-    }, "🎗 ", item.eventoEtichetta || "Asta evento")),
+  }, /*#__PURE__*/React.createElement("div", {
+    style: { background: "linear-gradient(90deg,#C8852A,#E8C97A,#C8852A)", color: "#1a1410", textAlign: "center", padding: ".7rem 1rem", fontSize: "1.05rem", fontWeight: 800, letterSpacing: ".12em", textTransform: "uppercase", boxShadow: "0 2px 10px rgba(0,0,0,.35)" }
+  }, "🎗 ", item.eventoEtichetta || "Asta evento", " 🎗"),
+    /*#__PURE__*/React.createElement("img", { src: item.img, alt: item.title, style: { display: "block", width: "100%", height: "170px", objectFit: "cover" } }),
     /*#__PURE__*/React.createElement("div", { style: { padding: "1.2rem 1.4rem 1.4rem" } },
       /*#__PURE__*/React.createElement("div", { style: { fontFamily: "'Cormorant Garamond',serif", fontSize: "1.45rem", color: "var(--warm)", lineHeight: 1.2 } }, item.title),
-      item.eventoBeneficiario && /*#__PURE__*/React.createElement("div", { style: { marginTop: ".55rem", fontSize: ".8rem", color: "#E8C97A", lineHeight: 1.45 } },
-        "❤ ", item.eventoPercentuale ? "Il " + item.eventoPercentuale + "% del ricavato" : "Il ricavato", " va a ", /*#__PURE__*/React.createElement("strong", null, item.eventoBeneficiario)),
+      fraseBeneficenza(item) && /*#__PURE__*/React.createElement("div", { style: { marginTop: ".7rem", fontSize: ".82rem", color: "#E8C97A", lineHeight: 1.45, padding: ".55rem .7rem", border: "1px solid rgba(232,201,122,.35)", borderRadius: "3px", background: "rgba(232,201,122,.07)" } },
+        "❤ ", fraseBeneficenza(item)[0], /*#__PURE__*/React.createElement("strong", null, fraseBeneficenza(item)[1])),
       /*#__PURE__*/React.createElement("div", { style: { display: "flex", gap: "1.5rem", marginTop: "1rem", flexWrap: "wrap" } },
         /*#__PURE__*/React.createElement("div", null,
           /*#__PURE__*/React.createElement("div", { style: { fontSize: ".68rem", color: "rgba(253,250,246,.5)", textTransform: "uppercase", letterSpacing: ".06em" } }, offerte ? "Offerta attuale" : "Prezzo base"),
@@ -2799,7 +2815,10 @@ function DetailModal({
     className: "mtitle", style: { display: "flex", alignItems: "flex-start", justifyContent: "space-between", gap: ".8rem" }
   }, /*#__PURE__*/React.createElement("span", null, item.title), /*#__PURE__*/React.createElement(CondividiLotto, { item: item })), item.citta && /*#__PURE__*/React.createElement("div", {
     style: { fontSize: ".84rem", color: "var(--muted)", margin: ".2rem 0 .45rem" }
-  }, "📍 ", testoUbicazione(item)), /*#__PURE__*/React.createElement("span", {
+  }, "📍 ", testoUbicazione(item)), item.evento && /*#__PURE__*/React.createElement("div", {
+    style: { margin: ".5rem 0 .6rem", padding: ".6rem .85rem", background: "linear-gradient(90deg,rgba(200,133,42,.14),rgba(232,201,122,.1))", border: "1px solid rgba(200,133,42,.45)", borderRadius: "3px" }
+  }, /*#__PURE__*/React.createElement("div", { style: { fontSize: ".86rem", fontWeight: 800, letterSpacing: ".1em", textTransform: "uppercase", color: "#9a6414" } }, "🎗 ", item.eventoEtichetta || "Asta evento"),
+    fraseBeneficenza(item) && /*#__PURE__*/React.createElement("div", { style: { fontSize: ".82rem", marginTop: ".25rem", lineHeight: 1.45 } }, "❤ ", fraseBeneficenza(item)[0], /*#__PURE__*/React.createElement("strong", null, fraseBeneficenza(item)[1]))), /*#__PURE__*/React.createElement("span", {
     className: "mcond"
   }, item.cond), /*#__PURE__*/React.createElement("div", {
     style: {
@@ -9787,6 +9806,7 @@ const astaDaDB = a => ({
   eventoEtichetta: a.evento_etichetta || "",
   eventoBeneficiario: a.evento_beneficiario || "",
   eventoPercentuale: a.evento_percentuale || null,
+  eventoOggetto: a.evento_oggetto || "",
   title: a.titolo,
   seller: a.venditore_nome || "—",
   sentAt: a.created_at ? new Date(a.created_at).toLocaleDateString("it") : "—",
@@ -10118,20 +10138,24 @@ function ItemsTab() {
           testo: "Il lotto comparirà nel riquadro in alto della home al posto di «Come funziona». Quando l'asta finisce, il riquadro torna da solo su «Come funziona»." + (altra ? " Prenderà il posto di «" + altra.title + "»." : ""),
           campi: [
             { nome: "etichetta", etichetta: "Etichetta", valore: a.eventoEtichetta || "Asta di beneficenza", obbligatorio: true, suggerimento: "Es. Asta di beneficenza, Asta del lancio, Asta Super" },
-            { nome: "beneficiario", etichetta: "A chi va il ricavato (solo beneficenza)", valore: a.eventoBeneficiario, suggerimento: "Es. Croce Rossa Italiana – Comitato di Lecco. Lascia vuoto se non è beneficenza" },
-            { nome: "percentuale", etichetta: "Percentuale devoluta (%)", valore: a.eventoPercentuale || "", tipo: "number", suggerimento: "Es. 100. Lascia vuoto se non è beneficenza" }
+            { nome: "oggetto", etichetta: "Cosa va in beneficenza", valore: a.eventoOggetto || "", opzioni: [["", "Niente (non è beneficenza)"], ["lotto", "Il valore del lotto (prezzo di aggiudicazione)"], ["diritti", "I diritti d'asta"], ["entrambi", "Entrambi, con la stessa percentuale"]] },
+            { nome: "percentuale", etichetta: "Percentuale devoluta (%)", valore: a.eventoPercentuale || "", tipo: "number", suggerimento: "Es. 100 = tutto. Con «Entrambi» vale per lotto e diritti" },
+            { nome: "beneficiario", etichetta: "A chi va", valore: a.eventoBeneficiario, suggerimento: "Es. Croce Rossa Italiana – Comitato di Lecco" }
           ],
           confermaTesto: "Metti nel riquadro"
         });
         if (!r) return;
         const perc = parseInt(r.percentuale, 10);
-        if (r.percentuale && !(perc >= 1 && perc <= 100)) { setErroreDB("Asta evento: la percentuale deve essere tra 1 e 100."); return; }
+        if (r.oggetto) {
+          if (!(perc >= 1 && perc <= 100)) { setErroreDB("Asta evento: indica la percentuale devoluta, tra 1 e 100."); return; }
+          if (!r.beneficiario.trim()) { setErroreDB("Asta evento: indica a chi va la beneficenza."); return; }
+        }
         if (altra) {
           const { error: e0 } = await getSB().from("auctions").update({ evento_attivo: false }).eq("id", altra.id);
           if (e0) { setErroreDB("Asta evento: " + e0.message); return; }
           setAste(p => p.map(x => x.id === altra.id ? { ...x, evento: false } : x));
         }
-        modifica = { evento_attivo: true, evento_etichetta: r.etichetta.trim(), evento_beneficiario: r.beneficiario.trim() || null, evento_percentuale: r.percentuale ? perc : null };
+        modifica = { evento_attivo: true, evento_etichetta: r.etichetta.trim(), evento_oggetto: r.oggetto || null, evento_beneficiario: r.oggetto ? r.beneficiario.trim() : null, evento_percentuale: r.oggetto ? perc : null };
       }
       const { data, error } = await getSB().from("auctions").update(modifica).eq("id", a.id).select().single();
       if (error) { setErroreDB("Asta evento: " + error.message); return; }
@@ -18307,6 +18331,7 @@ function App() {
           eventoEtichetta: a.evento_etichetta || "",
           eventoBeneficiario: a.evento_beneficiario || "",
           eventoPercentuale: a.evento_percentuale || null,
+          eventoOggetto: a.evento_oggetto || "",
           cond: a.condizioni,
           desc: a.descrizione,
           price: perAsta[a.id] ? Number(perAsta[a.id].migliore) : a.prezzo_base,
