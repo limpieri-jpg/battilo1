@@ -2448,6 +2448,11 @@ function DetailModal({
       setConsoleAperta(true);
     }
   }, [statoGara, puoConsole]);
+  // Chi guarda il lotto di una gara dal vivo risulta "collegato" nella consolle del banco
+  useEffect(() => {
+    if (!garaConsole || !user?.id || sonoVenditore) return;
+    return entraInGara(item.id, user.id);
+  }, [item.id, user?.id, garaConsole, sonoVenditore]);
   // Iscrizioni: mai a gara iniziata, mai oltre il termine pubblicato.
   // Lo decide il server; qui si legge solo per mostrarlo.
   const [iscr, setIscr] = useState({ aperte: true, termine: item.termineIscrizioni || null, motivo: null });
@@ -8581,6 +8586,11 @@ function SchedaGara({
     if (!window.supabase) return;
     getSB().auth.getUser().then(({ data }) => setUtenteId(data?.user?.id || null));
   }, []);
+  React.useEffect(() => {
+    if (isOperatore || mode === "pubblica" || !utenteId) return;
+    return entraInGara(asta.id, utenteId);
+  }, [asta.id, utenteId, isOperatore, mode]);
+  const collegati = usePresenzeGara(asta.id, isOperatore && garaLive);
   const mappaChat = righe => (righe || []).map(m => ({
     id: m.id,
     tipo: m.tipo === "pubblico" ? "operatore" : m.tipo === "privato_op" ? "operatore-privato" : "utente",
@@ -9657,11 +9667,12 @@ function SchedaGara({
     style: {
       fontFamily: "monospace"
     }
-  }, p.codice || p.id), /*#__PURE__*/React.createElement("span", {
-    style: {
-      color: (p.canale || p.tipo) === "presenza" ? "#3aaa78" : "#6aabdf"
-    }
-  }, (p.canale || p.tipo) === "presenza" ? "🏛 Sala" : "🌐 Remoto"), /*#__PURE__*/React.createElement(StatoCauzione, { p: p }))), /*#__PURE__*/React.createElement("div", {
+  }, p.codice || p.id), (p.canale || p.tipo) === "presenza" ? /*#__PURE__*/React.createElement("span", {
+    style: { color: "#3aaa78" }
+  }, "🏛 Sala") : /*#__PURE__*/React.createElement("span", {
+    title: collegati.has(p.id) ? "Collegato adesso: ha aperto il lotto o la consolle" : "Non collegato in questo momento",
+    style: { color: collegati.has(p.id) ? "#3aaa78" : "#e05c4e", fontWeight: 600 }
+  }, "🌐 Online"), /*#__PURE__*/React.createElement(StatoCauzione, { p: p }))), /*#__PURE__*/React.createElement("div", {
     style: {
       textAlign: "right"
     }
@@ -9722,7 +9733,8 @@ function SchedaGara({
       width: "8px",
       height: "8px",
       borderRadius: "50%",
-      background: (p.presente || p.attivo) ? "#3aaa78" : "rgba(253,250,246,.2)",
+      background: (p.canale || p.tipo) === "presenza" ? ((p.presente || p.attivo) ? "#3aaa78" : "rgba(253,250,246,.2)") : (collegati.has(p.id) ? "#3aaa78" : "#e05c4e"),
+      boxShadow: (p.canale || p.tipo) !== "presenza" && collegati.has(p.id) ? "0 0 6px rgba(58,170,120,.8)" : "none",
       marginLeft: "auto",
       marginTop: ".25rem"
     }
@@ -13741,6 +13753,38 @@ function SceltaIvaPrezzo({
 // scheda del lotto quando l'operatore avvia la gara; il tasto "Entra
 // in gara" resta per riaprirla se non parte o se l'utente l'ha chiusa.
 
+// Presenza in diretta: chi ha aperto il lotto o la consolle risulta "collegato" al banco
+const _presenzeGara = {};
+function entraInGara(auctionId, userId) {
+  if (!window.supabase || !auctionId || !userId || String(auctionId).length < 20) return () => {};
+  const k = auctionId + "|" + userId;
+  let e = _presenzeGara[k];
+  if (!e) {
+    e = { n: 0, ch: getSB().channel("presenza-gara-" + auctionId, { config: { presence: { key: userId } } }) };
+    e.ch.subscribe(st => { if (st === "SUBSCRIBED") e.ch.track({ user_id: userId, dal: new Date().toISOString() }); });
+    _presenzeGara[k] = e;
+  }
+  e.n++;
+  return () => {
+    e.n--;
+    if (e.n <= 0) { try { e.ch.untrack(); } catch (_) {} getSB().removeChannel(e.ch); delete _presenzeGara[k]; }
+  };
+}
+function usePresenzeGara(auctionId, attivo) {
+  const [collegati, setCollegati] = React.useState(() => new Set());
+  React.useEffect(() => {
+    if (!attivo || !window.supabase || !auctionId || String(auctionId).length < 20) return;
+    const ch = getSB().channel("presenza-gara-" + auctionId, { config: { presence: { key: "banco-" + Math.random().toString(36).slice(2) } } });
+    ch.on("presence", { event: "sync" }, () => {
+      const st = ch.presenceState();
+      const ids = new Set();
+      Object.values(st).forEach(l => (l || []).forEach(m => { if (m.user_id) ids.add(m.user_id); }));
+      setCollegati(ids);
+    }).subscribe();
+    return () => { getSB().removeChannel(ch); };
+  }, [auctionId, attivo]);
+  return collegati;
+}
 // Avviso pubblico di cambio stato della gara (avvio, pausa, chiusura), mandato dal
 // database a chiunque guardi il lotto: la riga della sessione resta riservata al banco.
 const _ascoltiGara = {};
