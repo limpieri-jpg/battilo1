@@ -8288,9 +8288,9 @@ function BottoneAbilita({
         marginLeft: ".3rem",
         borderRadius: "2px",
         cursor: "pointer",
-        background: "transparent",
-        border: "1px solid rgba(253,250,246,.18)",
-        color: "rgba(253,250,246,.45)",
+        background: "rgba(58,170,120,.16)",
+        border: "1px solid rgba(58,170,120,.45)",
+        color: "#3aaa78",
         fontFamily: "'DM Sans',sans-serif",
         whiteSpace: "nowrap"
       }
@@ -8306,13 +8306,13 @@ function BottoneAbilita({
       marginLeft: ".3rem",
       borderRadius: "2px",
       cursor: "pointer",
-      background: manca > 0 ? "rgba(224,92,78,.14)" : "rgba(58,170,120,.16)",
-      border: "1px solid " + (manca > 0 ? "rgba(224,92,78,.4)" : "rgba(58,170,120,.4)"),
-      color: manca > 0 ? "#e05c4e" : "#3aaa78",
+      background: "rgba(224,92,78,.14)",
+      border: "1px solid rgba(224,92,78,.45)",
+      color: "#e05c4e",
       fontFamily: "'DM Sans',sans-serif",
       whiteSpace: "nowrap"
     }
-  }, manca > 0 ? "⚠ Abilita" : "✓ Abilita");
+  }, manca > 0 ? "⚠ Abilita" : "Abilita");
 }
 
 
@@ -8914,7 +8914,9 @@ function SchedaGara({
   const apriPannello = () => { window.location.href = window.location.href.split("?")[0] + "?admin"; };
   return /*#__PURE__*/React.createElement("div", {
     style: {
-      minHeight: "100vh",
+      // altezza fissa: timer a sinistra e pannello del banco a destra scorrono ciascuno per conto proprio
+      height: "100vh",
+      overflow: "hidden",
       background: "#0D0C0A",
       color: "#FDFAF6",
       fontFamily: "'DM Sans',sans-serif",
@@ -9003,6 +9005,7 @@ function SchedaGara({
   }, "✕ Torna alla scheda"))), /*#__PURE__*/React.createElement("div", {
     style: {
       flex: 1,
+      minHeight: 0,
       display: "flex",
       overflow: "hidden"
     }
