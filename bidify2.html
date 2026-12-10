@@ -18168,6 +18168,7 @@ function App() {
   const cats = ["Tutto", ...categorieVendita().filter(c => c !== "Altro"), "Lotto"];
   const [area, setArea] = useState("");
   const [sottoF, setSottoF] = useState("");
+  const [menuCat, setMenuCat] = useState(null);
   const filteredItems = items.filter(i => {
     const mf = filter === "Tutto" || (filter === "Lotto" ? i.lot : i.cat === filter && (!sottoF || i.sottocat === sottoF));
     const mq = i.title.toLowerCase().includes(q.toLowerCase()) || (i.citta || "").toLowerCase().includes(q.toLowerCase());
@@ -18406,15 +18407,30 @@ function App() {
     onChange: e => setQ(e.target.value)
   })), /*#__PURE__*/React.createElement("div", {
     className: "pills"
-  }, cats.map(c => /*#__PURE__*/React.createElement("button", {
+  }, cats.map(c => { const sub = sottocategorieDi(c); if (!sub.length) return /*#__PURE__*/React.createElement("button", {
     key: c,
     className: `pill ${filter === c ? "on" : ""}`,
     onClick: () => { setFilter(c); setSottoF(""); }
-  }, c)), sottocategorieDi(filter).length > 0 && /*#__PURE__*/React.createElement("div", {
-    style: { flexBasis: "100%", display: "flex", gap: ".35rem", flexWrap: "wrap", alignItems: "center", marginTop: ".15rem" }
-  }, /*#__PURE__*/React.createElement("span", { style: { fontSize: ".72rem", color: "var(--muted)", marginRight: ".2rem" } }, filter + " ›"), ["", ...sottocategorieDi(filter)].map(c => /*#__PURE__*/React.createElement("button", {
-    key: c || "tutte", className: `pill ${sottoF === c ? "on" : ""}`, style: { fontSize: ".72rem", padding: ".25rem .7rem" }, onClick: () => setSottoF(c)
-  }, c || "Tutte"))), /*#__PURE__*/React.createElement(SceltaArea, {
+  }, c);
+    return /*#__PURE__*/React.createElement("span", {
+      key: c, style: { position: "relative", display: "inline-block" },
+      onMouseEnter: () => setMenuCat(c), onMouseLeave: () => setMenuCat(null)
+    }, /*#__PURE__*/React.createElement("button", {
+      className: `pill ${filter === c ? "on" : ""}`,
+      onClick: () => { setFilter(c); setSottoF(""); setMenuCat(menuCat === c ? null : c); }
+    }, filter === c && sottoF ? c + " › " + sottoF : c, /*#__PURE__*/React.createElement("span", { style: { fontSize: ".6rem", marginLeft: ".3rem", opacity: .7 } }, "▾")),
+    menuCat === c && /*#__PURE__*/React.createElement("div", {
+      style: { position: "absolute", top: "100%", left: 0, zIndex: 60, paddingTop: ".3rem" }
+    }, /*#__PURE__*/React.createElement("div", {
+      style: { background: "#fff", border: "1px solid var(--border)", borderRadius: "6px", boxShadow: "0 8px 24px rgba(0,0,0,.14)", padding: ".3rem 0", minWidth: "170px" }
+    }, ["", ...sub].map(x => /*#__PURE__*/React.createElement("button", {
+      key: x || "tutte", type: "button",
+      onClick: e => { e.stopPropagation(); setFilter(c); setSottoF(x); setMenuCat(null); },
+      onMouseEnter: e => e.currentTarget.style.background = "rgba(200,133,42,.1)",
+      onMouseLeave: e => e.currentTarget.style.background = "transparent",
+      style: { display: "block", width: "100%", textAlign: "left", background: "transparent", border: "none", padding: ".42rem .9rem", fontSize: ".78rem", cursor: "pointer", color: filter === c && sottoF === x ? "var(--amber)" : "#1C1A17", fontWeight: filter === c && sottoF === x ? 600 : 400, whiteSpace: "nowrap" }
+    }, x || "Tutto in " + c)))));
+  }), /*#__PURE__*/React.createElement(SceltaArea, {
     area: area, setArea: setArea, items: items
   })))), /*#__PURE__*/React.createElement("main", {
     className: "main"
