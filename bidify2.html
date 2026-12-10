@@ -8607,6 +8607,22 @@ function SchedaGara({
   }, [asta.id, garaLive, ricaricaChat]);
 
   const avviaGara = async () => {
+    // Prima partenza: avvisa se qualcuno è iscritto ma non può offrire
+    const inPausaOra = liveTimer ? cdServer.inPausa : false;
+    if (isOperatore && !inPausaOra) {
+      const nonAbil = partecipanti.filter(p => p.puoOffrire === false);
+      if (nonAbil.length) {
+        const elenco = nonAbil.map(p => "• " + p.nome + " (" + (p.codice || "—") + ")" + (p.manca > 0 ? " — mancano € " + Number(p.manca).toLocaleString("it") + " di cauzione" : " — da abilitare")).join("\n");
+        const ok = await chiediDialogo({
+          titolo: "⚠ " + nonAbil.length + (nonAbil.length === 1 ? " partecipante non è abilitato" : " partecipanti non sono abilitati"),
+          testo: "Se avvii adesso non potranno fare offerte:\n\n" + elenco + "\n\nPuoi tornare indietro e premere «✓ Abilita» sulle loro righe, oppure avviare lo stesso.",
+          confermaTesto: "Avvia lo stesso",
+          annullaTesto: "Torna indietro",
+          pericolo: true
+        });
+        if (!ok) return;
+      }
+    }
     if (!liveTimer) { cdLocale.start(); return; }
     const { error } = await getSB().rpc("avvia_gara", {
       p_auction: asta.id, p_secondi: durataSec
