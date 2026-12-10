@@ -2328,7 +2328,9 @@ function MieVendite() {
 function DetailModal({
   item,
   user,
-  onClose
+  onClose,
+  onAccedi,
+  onRegistrati
 }) {
   const [bv, setBv] = useState("");
   const [bidOk, setBidOk] = useState(false);
@@ -2384,6 +2386,8 @@ function DetailModal({
   }, [liveDB, leggiIscr]);
   const iscrittoGia = cauzioneStato === "attesa" || cauzioneStato === "versata";
   const iscrizioniChiuse = liveDB && !iscr.aperte && !iscrittoGia;
+  // Offerte, gara e acquisto subito: solo a chi ha fatto l'accesso, e non a iscrizioni chiuse per chi non è iscritto
+  const puoPartecipare = !!user?.id && (sonoVenditore || !iscrizioniChiuse);
 
   const ricaricaOfferte = React.useCallback(async () => {
     if (!liveDB) return;
@@ -2988,14 +2992,19 @@ function DetailModal({
       fontFamily: "'DM Sans',sans-serif",
       letterSpacing: ".05em"
     }
-  }, cauzioneOk ? "✓ Cauzione versata" : cauzioneStato === "attesa" ? "⏳ Cauzione in verifica" : iscrizioniChiuse ? "🔒 Iscrizioni chiuse" : "💳 Versa cauzione e partecipa"))), garaConsole && statoAsta !== "aggiudicata" && /*#__PURE__*/React.createElement(TastoEntraInGara, {
+  }, cauzioneOk ? "✓ Cauzione versata" : cauzioneStato === "attesa" ? "⏳ Cauzione in verifica" : iscrizioniChiuse ? "🔒 Iscrizioni chiuse" : "💳 Versa cauzione e partecipa"))), !user?.id && !astaChiusa && /*#__PURE__*/React.createElement("div", {
+    style: { marginTop: ".9rem", padding: ".9rem 1rem", background: "rgba(200,133,42,.07)", border: "1px solid rgba(200,133,42,.3)", borderRadius: "3px", textAlign: "center" }
+  }, /*#__PURE__*/React.createElement("div", { style: { fontSize: ".86rem", marginBottom: ".6rem", lineHeight: 1.5 } }, "🔒 Per fare offerte", item.buyNow ? " o acquistare subito" : "", " devi essere registrato e aver fatto l'accesso."),
+    /*#__PURE__*/React.createElement("div", { style: { display: "flex", gap: ".5rem", justifyContent: "center", flexWrap: "wrap" } },
+      onAccedi && /*#__PURE__*/React.createElement("button", { className: "btn-ghost", onClick: onAccedi }, "Accedi"),
+      onRegistrati && /*#__PURE__*/React.createElement("button", { className: "btn-primary", onClick: onRegistrati }, "Registrati gratis"))), puoPartecipare && garaConsole && statoAsta !== "aggiudicata" && /*#__PURE__*/React.createElement(TastoEntraInGara, {
     stato: statoGara,
     cauzioneOk: puoConsole,
     onApri: () => setConsoleAperta(true)
   }), consoleAperta && puoConsole && /*#__PURE__*/React.createElement(ConsoleGaraOverlay, {
     item: sonoVenditore ? { ...item, sonoVenditore: true } : item,
     onChiudi: () => setConsoleAperta(false)
-  }), !sonoVenditore && !astaChiusa && /*#__PURE__*/React.createElement("div", {
+  }), puoPartecipare && !sonoVenditore && !astaChiusa && /*#__PURE__*/React.createElement("div", {
     className: "bform"
   }, /*#__PURE__*/React.createElement("input", {
     className: "bin",
@@ -3022,7 +3031,7 @@ function DetailModal({
     item: item,
     user: user,
     migliore: bestBid
-  }), item.buyNow && !sonoVenditore && nOfferenti < 2 && statoAsta !== "aggiudicata" && /*#__PURE__*/React.createElement("div", {
+  }), puoPartecipare && item.buyNow && !sonoVenditore && nOfferenti < 2 && statoAsta !== "aggiudicata" && /*#__PURE__*/React.createElement("div", {
     style: {
       marginTop: ".8rem",
       background: "rgba(45,106,79,.06)",
@@ -3075,6 +3084,7 @@ function DetailModal({
     },
     onClick: e => {
       e.stopPropagation();
+      if (!user?.id) { chiediDialogo({ titolo: "Accesso richiesto", testo: "Per acquistare devi essere registrato e aver fatto l'accesso.", confermaTesto: "Ho capito" }); return; }
       setBuyNowModal(true);
     }
   }, "⚡ Acquista subito"))))))), modalCauzione && /*#__PURE__*/React.createElement(ModalCauzione, {
@@ -18817,7 +18827,9 @@ function App() {
   }, /*#__PURE__*/React.createElement("span", null, "© 2027 Procedure Gestite e Servizi S.r.l. (Pro.Ges.S.) · C.F. e P.IVA 03546380134 · REA LC-319816 · Via Giuseppe Parini 29, 23900 Lecco"), /*#__PURE__*/React.createElement("span", null, "Bidify · Piattaforma di aste tra privati"))), /*#__PURE__*/React.createElement(PagineSito, null), selItem && /*#__PURE__*/React.createElement(DetailModal, {
     item: selItem,
     user: user,
-    onClose: () => setSelItem(null)
+    onClose: () => setSelItem(null),
+    onAccedi: () => { setSelItem(null); setShowLogin(true); },
+    onRegistrati: () => { setSelItem(null); setShowReg(true); }
   }), showReg && /*#__PURE__*/React.createElement(RegisterModal, {
     onClose: () => setShowReg(false),
     onSuccess: handleRegister
