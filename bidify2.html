@@ -9406,7 +9406,9 @@ function SchedaGara({
     onInvia: inviaDaUtente
   }), isOperatore && /*#__PURE__*/React.createElement("div", {
     style: {
-      width: "clamp(480px, 44vw, 680px)",
+      // pannello del banco: largo e con caratteri più grandi (zoom scala anche la larghezza)
+      width: "clamp(400px, 37vw, 570px)",
+      zoom: 1.2,
       flexShrink: 0,
       borderLeft: "1px solid rgba(200,133,42,.2)",
       background: "#161410",
