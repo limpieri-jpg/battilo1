@@ -1313,6 +1313,47 @@ function CD({
 }
 
 /* ─── ITEM CARD ─── */
+// Province italiane: sigla -> [nome, regione]
+const PROVINCE = {
+  AG:["Agrigento","Sicilia"],AL:["Alessandria","Piemonte"],AN:["Ancona","Marche"],AO:["Aosta","Valle d'Aosta"],AP:["Ascoli Piceno","Marche"],AQ:["L'Aquila","Abruzzo"],AR:["Arezzo","Toscana"],AT:["Asti","Piemonte"],AV:["Avellino","Campania"],
+  BA:["Bari","Puglia"],BG:["Bergamo","Lombardia"],BI:["Biella","Piemonte"],BL:["Belluno","Veneto"],BN:["Benevento","Campania"],BO:["Bologna","Emilia-Romagna"],BR:["Brindisi","Puglia"],BS:["Brescia","Lombardia"],BT:["Barletta-Andria-Trani","Puglia"],BZ:["Bolzano","Trentino-Alto Adige"],
+  CA:["Cagliari","Sardegna"],CB:["Campobasso","Molise"],CE:["Caserta","Campania"],CH:["Chieti","Abruzzo"],CL:["Caltanissetta","Sicilia"],CN:["Cuneo","Piemonte"],CO:["Como","Lombardia"],CR:["Cremona","Lombardia"],CS:["Cosenza","Calabria"],CT:["Catania","Sicilia"],CZ:["Catanzaro","Calabria"],
+  EN:["Enna","Sicilia"],FC:["Forlì-Cesena","Emilia-Romagna"],FE:["Ferrara","Emilia-Romagna"],FG:["Foggia","Puglia"],FI:["Firenze","Toscana"],FM:["Fermo","Marche"],FR:["Frosinone","Lazio"],
+  GE:["Genova","Liguria"],GO:["Gorizia","Friuli-Venezia Giulia"],GR:["Grosseto","Toscana"],IM:["Imperia","Liguria"],IS:["Isernia","Molise"],KR:["Crotone","Calabria"],
+  LC:["Lecco","Lombardia"],LE:["Lecce","Puglia"],LI:["Livorno","Toscana"],LO:["Lodi","Lombardia"],LT:["Latina","Lazio"],LU:["Lucca","Toscana"],
+  MB:["Monza e Brianza","Lombardia"],MC:["Macerata","Marche"],ME:["Messina","Sicilia"],MI:["Milano","Lombardia"],MN:["Mantova","Lombardia"],MO:["Modena","Emilia-Romagna"],MS:["Massa-Carrara","Toscana"],MT:["Matera","Basilicata"],
+  NA:["Napoli","Campania"],NO:["Novara","Piemonte"],NU:["Nuoro","Sardegna"],OR:["Oristano","Sardegna"],
+  PA:["Palermo","Sicilia"],PC:["Piacenza","Emilia-Romagna"],PD:["Padova","Veneto"],PE:["Pescara","Abruzzo"],PG:["Perugia","Umbria"],PI:["Pisa","Toscana"],PN:["Pordenone","Friuli-Venezia Giulia"],PO:["Prato","Toscana"],PR:["Parma","Emilia-Romagna"],PT:["Pistoia","Toscana"],PU:["Pesaro e Urbino","Marche"],PV:["Pavia","Lombardia"],PZ:["Potenza","Basilicata"],
+  RA:["Ravenna","Emilia-Romagna"],RC:["Reggio Calabria","Calabria"],RE:["Reggio Emilia","Emilia-Romagna"],RG:["Ragusa","Sicilia"],RI:["Rieti","Lazio"],RM:["Roma","Lazio"],RN:["Rimini","Emilia-Romagna"],RO:["Rovigo","Veneto"],
+  SA:["Salerno","Campania"],SI:["Siena","Toscana"],SO:["Sondrio","Lombardia"],SP:["La Spezia","Liguria"],SR:["Siracusa","Sicilia"],SS:["Sassari","Sardegna"],SU:["Sud Sardegna","Sardegna"],SV:["Savona","Liguria"],
+  TA:["Taranto","Puglia"],TE:["Teramo","Abruzzo"],TN:["Trento","Trentino-Alto Adige"],TO:["Torino","Piemonte"],TP:["Trapani","Sicilia"],TR:["Terni","Umbria"],TS:["Trieste","Friuli-Venezia Giulia"],TV:["Treviso","Veneto"],
+  UD:["Udine","Friuli-Venezia Giulia"],VA:["Varese","Lombardia"],VB:["Verbano-Cusio-Ossola","Piemonte"],VC:["Vercelli","Piemonte"],VE:["Venezia","Veneto"],VI:["Vicenza","Veneto"],VR:["Verona","Veneto"],VT:["Viterbo","Lazio"],VV:["Vibo Valentia","Calabria"]
+};
+const REGIONI = [...new Set(Object.values(PROVINCE).map(p => p[1]))].sort((a, b) => a.localeCompare(b, "it"));
+const provinceOrdinate = () => Object.entries(PROVINCE).sort((a, b) => a[1][0].localeCompare(b[1][0], "it"));
+const testoUbicazione = it => {
+  if (!it || !it.citta) return "";
+  return it.citta + (it.provincia ? " (" + it.provincia + ")" : "") + (it.cat === "Immobili" && it.zona ? " · " + it.zona : "");
+};
+const inArea = (it, area) => {
+  if (!area) return true;
+  if (area.startsWith("P:")) return it.provincia === area.slice(2);
+  if (area.startsWith("R:")) return !!(it.provincia && PROVINCE[it.provincia] && PROVINCE[it.provincia][1] === area.slice(2));
+  return true;
+};
+function SceltaArea({ area, setArea, items }) {
+  const conta = a => items.filter(i => inArea(i, a)).length;
+  return /*#__PURE__*/React.createElement("select", {
+    value: area,
+    onChange: e => setArea(e.target.value),
+    "aria-label": "Zona",
+    style: { padding: ".42rem .6rem", border: "1px solid var(--border)", borderRadius: "20px", background: "#fff", fontSize: ".78rem", color: "var(--char)", fontFamily: "inherit", cursor: "pointer", maxWidth: "220px" }
+  }, /*#__PURE__*/React.createElement("option", { value: "" }, "📍 Tutta Italia"),
+  REGIONI.map(r => /*#__PURE__*/React.createElement("optgroup", { key: r, label: r },
+    /*#__PURE__*/React.createElement("option", { value: "R:" + r }, "Tutta la regione" + (conta("R:" + r) ? " (" + conta("R:" + r) + ")" : "")),
+    Object.entries(PROVINCE).filter(([, p]) => p[1] === r).sort((a, b) => a[1][0].localeCompare(b[1][0], "it")).map(([sg, p]) => /*#__PURE__*/React.createElement("option", { key: sg, value: "P:" + sg }, p[0] + " (" + sg + ")" + (conta("P:" + sg) ? " · " + conta("P:" + sg) : ""))))));
+}
+
 function ItemCard({
   item,
   onClick
@@ -1351,7 +1392,9 @@ function ItemCard({
     className: "ccat"
   }, item.cat), /*#__PURE__*/React.createElement("div", {
     className: "ctitle"
-  }, item.title), /*#__PURE__*/React.createElement("div", {
+  }, item.title), item.citta && /*#__PURE__*/React.createElement("div", {
+    style: { fontSize: ".72rem", color: "var(--muted)", margin: "-.15rem 0 .45rem" }
+  }, "📍 ", item.citta, item.provincia ? " (" + item.provincia + ")" : ""), /*#__PURE__*/React.createElement("div", {
     className: "cmeta"
   }, /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("div", {
     className: "plbl"
@@ -2694,7 +2737,9 @@ function DetailModal({
     className: "mcat"
   }, item.cat), /*#__PURE__*/React.createElement("div", {
     className: "mtitle"
-  }, item.title), /*#__PURE__*/React.createElement("span", {
+  }, item.title), item.citta && /*#__PURE__*/React.createElement("div", {
+    style: { fontSize: ".84rem", color: "var(--muted)", margin: ".2rem 0 .45rem" }
+  }, "📍 ", testoUbicazione(item)), /*#__PURE__*/React.createElement("span", {
     className: "mcond"
   }, item.cond), /*#__PURE__*/React.createElement("div", {
     style: {
@@ -3975,6 +4020,9 @@ function SellModal({
     cat: "Arte",
     cond: "Ottimo",
     desc: "",
+    citta: "",
+    provincia: "",
+    zona: "",
     base: "",
     reserve: "",
     start: "",
@@ -4083,6 +4131,9 @@ function SellModal({
         titolo: f.title.trim(),
         descrizione: f.desc.trim(),
         categoria: f.cat,
+        citta: f.citta.trim(),
+        provincia: f.provincia,
+        zona: f.cat === "Immobili" && f.zona.trim() ? f.zona.trim() : null,
         condizioni: f.cond,
         tipo_asta: f.auctionType,
         prezzo_base: parseFloat(f.base) || 0,
@@ -4143,8 +4194,20 @@ function SellModal({
     }
   };
   const royaltyEst = f.base ? (parseFloat(f.base) * getRoyalty(f.cat, f.base) / 100).toFixed(2) : null;
+  React.useEffect(() => {
+    if (!window.supabase || !user?.id) return;
+    getSB().from("profiles").select("citta, provincia").eq("id", user.id).maybeSingle().then(({ data }) => {
+      if (!data) return;
+      let pr = String(data.provincia || "").trim();
+      if (!PROVINCE[pr.toUpperCase()]) {
+        const t = Object.entries(PROVINCE).find(([, p]) => p[0].toLowerCase() === pr.toLowerCase());
+        pr = t ? t[0] : "";
+      } else pr = pr.toUpperCase();
+      setF(p => ({ ...p, citta: p.citta || data.citta || "", provincia: p.provincia || pr }));
+    });
+  }, [user?.id]);
   const canNext = () => {
-    if (step === 0) return f.title.trim() && f.desc.trim() && f.provenance;
+    if (step === 0) return f.title.trim() && f.desc.trim() && f.provenance && f.citta.trim() && f.provincia;
     if (step === 1) return f.photos.length >= 1 || f.photoService !== "self";
     if (step === 2) return (!f.termineIscr || !f.start || f.termineIscr <= f.start) && f.base && f.reserve && parseFloat(f.reserve) >= parseFloat(f.base) && f.start && (f.auctionType !== "asincrona" || f.end) && f.terms && f.comm && (!f.buyNow || f.buyNowPrice) && (!f.buyNow || !f.buyNowPrice || parseFloat(f.buyNowPrice) >= parseFloat(f.reserve)) && (f.cat !== "Immobili" || parseInt(f.saldoGiorni, 10) >= 1) && (f.cat !== "Immobili" || !!f.classeEnergetica);
     return true;
@@ -4240,6 +4303,36 @@ function SellModal({
   }, ["Ottimo", "Buono", "Discreto", "Da restaurare"].map(c => /*#__PURE__*/React.createElement("option", {
     key: c
   }, c))))), /*#__PURE__*/React.createElement("div", {
+    className: "frow"
+  }, /*#__PURE__*/React.createElement("div", {
+    className: "fg"
+  }, /*#__PURE__*/React.createElement("label", {
+    className: "fl"
+  }, "Città dove si trova il bene *"), /*#__PURE__*/React.createElement("input", {
+    className: "fi",
+    placeholder: "Es. Lecco",
+    value: f.citta,
+    onChange: e => upd("citta", e.target.value)
+  })), /*#__PURE__*/React.createElement("div", {
+    className: "fg"
+  }, /*#__PURE__*/React.createElement("label", {
+    className: "fl"
+  }, "Provincia *"), /*#__PURE__*/React.createElement("select", {
+    className: "fi",
+    value: f.provincia,
+    onChange: e => upd("provincia", e.target.value)
+  }, /*#__PURE__*/React.createElement("option", { value: "" }, "Scegli…"), provinceOrdinate().map(([sg, p]) => /*#__PURE__*/React.createElement("option", { key: sg, value: sg }, p[0] + " (" + sg + ")"))))), f.cat === "Immobili" && /*#__PURE__*/React.createElement("div", {
+    className: "fg"
+  }, /*#__PURE__*/React.createElement("label", {
+    className: "fl"
+  }, "Via o zona (senza numero civico)"), /*#__PURE__*/React.createElement("input", {
+    className: "fi",
+    placeholder: "Es. Via Parini oppure quartiere Acquate",
+    value: f.zona,
+    onChange: e => upd("zona", e.target.value), onBlur: e => upd("zona", e.target.value.replace(/,?\s*(n\.?|n°)?\s*\d+\s*[a-zA-Z]?(\/\w+)?\s*$/i, "").trim())
+  })), /*#__PURE__*/React.createElement("div", {
+    style: { fontSize: ".7rem", color: "var(--muted)", margin: "-.3rem 0 .9rem", lineHeight: 1.45 }
+  }, "Sulla scheda pubblica si vedono solo città e provincia", f.cat === "Immobili" ? " (e la via o zona, senza numero civico)" : "", ". L'indirizzo lo comunichi tu all'aggiudicatario quando vi mettete in contatto."), /*#__PURE__*/React.createElement("div", {
     className: "fg"
   }, /*#__PURE__*/React.createElement("label", {
     className: "fl"
@@ -9385,6 +9478,9 @@ const astaDaDB = a => ({
   auctionType: a.tipo_asta === "sincrona_mista" ? "mista" : a.tipo_asta,
   descrizione: a.descrizione || "",
   categoria: a.categoria || "Altro",
+  citta: a.citta || "",
+  provincia: a.provincia || "",
+  zona: a.zona || "",
   condizioni: a.condizioni || "Ottimo",
   prezzoBase: a.prezzo_base,
   prezzoRiserva: null,   // letto da riserva_gestore all'apertura della scheda
@@ -9515,6 +9611,9 @@ function ItemsTab() {
       titolo: (editF.title || "").trim(),
       descrizione: (editF.descrizione || "").trim(),
       categoria: editF.categoria,
+      citta: (editF.citta || "").trim() || null,
+      provincia: editF.provincia || null,
+      zona: editF.categoria === "Immobili" && (editF.zona || "").trim() ? editF.zona.trim() : null,
       condizioni: editF.condizioni,
       prezzo_base: base,
       incremento_min: parseFloat(editF.incrementoMin) || 10,
@@ -9783,6 +9882,13 @@ function ItemsTab() {
   }, /*#__PURE__*/React.createElement("label", { className: "afl" }, "Categoria"), /*#__PURE__*/React.createElement("select", { className: "afi", value: editF.categoria || "Altro", onChange: e => upd("categoria", e.target.value) }, categorieAdmin().map(c => /*#__PURE__*/React.createElement("option", { key: c, value: c }, c)))), /*#__PURE__*/React.createElement("div", {
     className: "afg"
   }, /*#__PURE__*/React.createElement("label", { className: "afl" }, "Condizioni"), /*#__PURE__*/React.createElement("select", { className: "afi", value: editF.condizioni || "Ottimo", onChange: e => upd("condizioni", e.target.value) }, CONDIZIONI_ASTA.map(c => /*#__PURE__*/React.createElement("option", { key: c, value: c }, c)))), /*#__PURE__*/React.createElement("div", {
+    className: "afg"
+  }, /*#__PURE__*/React.createElement("label", { className: "afl" }, "Città del bene"), /*#__PURE__*/React.createElement("input", { className: "afi", type: "text", value: editF.citta || "", onChange: e => upd("citta", e.target.value) })), /*#__PURE__*/React.createElement("div", {
+    className: "afg"
+  }, /*#__PURE__*/React.createElement("label", { className: "afl" }, "Provincia"), /*#__PURE__*/React.createElement("select", { className: "afi", value: editF.provincia || "", onChange: e => upd("provincia", e.target.value) }, /*#__PURE__*/React.createElement("option", { value: "" }, "—"), provinceOrdinate().map(([sg, p]) => /*#__PURE__*/React.createElement("option", { key: sg, value: sg }, p[0] + " (" + sg + ")")))), editF.categoria === "Immobili" && /*#__PURE__*/React.createElement("div", {
+    className: "afg",
+    style: { gridColumn: "1/-1" }
+  }, /*#__PURE__*/React.createElement("label", { className: "afl" }, "Via o zona (senza numero civico)"), /*#__PURE__*/React.createElement("input", { className: "afi", type: "text", value: editF.zona || "", onChange: e => upd("zona", e.target.value), onBlur: e => upd("zona", e.target.value.replace(/,?\s*(n\.?|n°)?\s*\d+\s*[a-zA-Z]?(\/\w+)?\s*$/i, "").trim()) })), /*#__PURE__*/React.createElement("div", {
     className: "afg"
   }, /*#__PURE__*/React.createElement("label", { className: "afl" }, "Prezzo base (€)"), /*#__PURE__*/React.createElement("input", { className: "afi", type: "number", value: editF.prezzoBase ?? "", onChange: e => upd("prezzoBase", e.target.value) })), /*#__PURE__*/React.createElement("div", {
     className: "afg"
@@ -17463,6 +17569,9 @@ function App() {
           id: a.id,
           aggiudicato: a.status === "aggiudicata",
           title: a.titolo,
+          citta: a.citta || "",
+          provincia: a.provincia || "",
+          zona: a.zona || "",
           cat: a.categoria,
           cond: a.condizioni,
           desc: a.descrizione,
@@ -17681,10 +17790,11 @@ function App() {
   };
   useCategorie();
   const cats = ["Tutto", ...categorieVendita().filter(c => c !== "Altro"), "Lotto"];
+  const [area, setArea] = useState("");
   const filteredItems = items.filter(i => {
     const mf = filter === "Tutto" || (filter === "Lotto" ? i.lot : i.cat === filter);
-    const mq = i.title.toLowerCase().includes(q.toLowerCase());
-    return mf && mq;
+    const mq = i.title.toLowerCase().includes(q.toLowerCase()) || (i.citta || "").toLowerCase().includes(q.toLowerCase());
+    return mf && mq && inArea(i, area);
   });
   if (page === "adminlogin") return /*#__PURE__*/React.createElement("div", {
     style: {
@@ -17923,7 +18033,9 @@ function App() {
     key: c,
     className: `pill ${filter === c ? "on" : ""}`,
     onClick: () => setFilter(c)
-  }, c))))), /*#__PURE__*/React.createElement("main", {
+  }, c)), /*#__PURE__*/React.createElement(SceltaArea, {
+    area: area, setArea: setArea, items: items
+  })))), /*#__PURE__*/React.createElement("main", {
     className: "main"
   }, user && /*#__PURE__*/React.createElement("div", {
     className: "welc"
