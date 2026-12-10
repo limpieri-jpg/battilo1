@@ -1253,6 +1253,61 @@ function HostDialoghi() {
 }
 
 
+/* ─── ASTA EVENTO (riquadro in alto della home) ─── */
+function inizioEvento(it) {
+  if (it.auctionType === "mista" && it.mistaData) return new Date(it.mistaData + "T" + (it.mistaOra || "00:00"));
+  return it.dataInizio ? new Date(it.dataInizio) : null;
+}
+function eventoAncoraAperto(it, ora) {
+  if (!it || it.aggiudicato) return false;
+  if (it.statusDB && !["attiva", "approvata"].includes(it.statusDB)) return false;
+  if (it.dataFine && new Date(it.dataFine).getTime() <= ora) return false;
+  return true;
+}
+function tempoMancante(ms) {
+  const min = Math.max(0, Math.floor(ms / 60000));
+  const g = Math.floor(min / 1440), h = Math.floor(min % 1440 / 60), m = min % 60;
+  if (g > 0) return g + (g === 1 ? " giorno " : " giorni ") + h + " h";
+  if (h > 0) return h + " h " + m + " min";
+  return m + " min";
+}
+function RiquadroEvento({ item, onApri }) {
+  const [ora, setOra] = React.useState(() => Date.now());
+  React.useEffect(() => { const t = setInterval(() => setOra(Date.now()), 20000); return () => clearInterval(t); }, []);
+  const inizio = inizioEvento(item);
+  const fine = item.dataFine ? new Date(item.dataFine) : null;
+  let tempo = null;
+  if (inizio && inizio.getTime() > ora) tempo = ["Inizia tra", tempoMancante(inizio.getTime() - ora), inizio];
+  else if (fine && fine.getTime() > ora) tempo = ["Termina tra", tempoMancante(fine.getTime() - ora), fine];
+  const offerte = item.bids > 0;
+  const quando = d => d.toLocaleDateString("it", { weekday: "long", day: "numeric", month: "long" }) + " alle " + d.toLocaleTimeString("it", { hour: "2-digit", minute: "2-digit" });
+  return /*#__PURE__*/React.createElement("div", {
+    className: "hbox hbox-evento",
+    style: { padding: 0, overflow: "hidden", cursor: "pointer", borderColor: "rgba(232,201,122,.45)" },
+    onClick: onApri
+  }, /*#__PURE__*/React.createElement("div", { style: { position: "relative" } },
+    /*#__PURE__*/React.createElement("img", { src: item.img, alt: item.title, style: { display: "block", width: "100%", height: "190px", objectFit: "cover" } }),
+    /*#__PURE__*/React.createElement("span", {
+      style: { position: "absolute", top: ".8rem", left: ".8rem", background: "#E8C97A", color: "#1a1410", fontSize: ".68rem", fontWeight: 700, letterSpacing: ".08em", textTransform: "uppercase", padding: ".32rem .7rem", borderRadius: "2px" }
+    }, "🎗 ", item.eventoEtichetta || "Asta evento")),
+    /*#__PURE__*/React.createElement("div", { style: { padding: "1.2rem 1.4rem 1.4rem" } },
+      /*#__PURE__*/React.createElement("div", { style: { fontFamily: "'Cormorant Garamond',serif", fontSize: "1.45rem", color: "var(--warm)", lineHeight: 1.2 } }, item.title),
+      item.eventoBeneficiario && /*#__PURE__*/React.createElement("div", { style: { marginTop: ".55rem", fontSize: ".8rem", color: "#E8C97A", lineHeight: 1.45 } },
+        "❤ ", item.eventoPercentuale ? "Il " + item.eventoPercentuale + "% del ricavato" : "Il ricavato", " va a ", /*#__PURE__*/React.createElement("strong", null, item.eventoBeneficiario)),
+      /*#__PURE__*/React.createElement("div", { style: { display: "flex", gap: "1.5rem", marginTop: "1rem", flexWrap: "wrap" } },
+        /*#__PURE__*/React.createElement("div", null,
+          /*#__PURE__*/React.createElement("div", { style: { fontSize: ".68rem", color: "rgba(253,250,246,.5)", textTransform: "uppercase", letterSpacing: ".06em" } }, offerte ? "Offerta attuale" : "Prezzo base"),
+          /*#__PURE__*/React.createElement("div", { style: { fontFamily: "'Cormorant Garamond',serif", fontSize: "1.5rem", color: "var(--warm)" } }, "€ ", Number(item.bestBid || item.price || 0).toLocaleString("it"))),
+        tempo && /*#__PURE__*/React.createElement("div", { title: quando(tempo[2]) },
+          /*#__PURE__*/React.createElement("div", { style: { fontSize: ".68rem", color: "rgba(253,250,246,.5)", textTransform: "uppercase", letterSpacing: ".06em" } }, tempo[0]),
+          /*#__PURE__*/React.createElement("div", { style: { fontFamily: "'Cormorant Garamond',serif", fontSize: "1.5rem", color: "var(--warm)" } }, tempo[1]))),
+      /*#__PURE__*/React.createElement("button", {
+        className: "bhf",
+        style: { marginTop: "1.1rem", width: "100%" },
+        onClick: e => { e.stopPropagation(); onApri(); }
+      }, "Partecipa all'asta →")));
+}
+
 /* ─── COUNTDOWN ─── */
 function useCD(init) {
   const [s, setS] = useState(init);
@@ -9728,6 +9783,10 @@ const astaDaDB = a => ({
   foto: (a.foto_urls && a.foto_urls[0]) || null,
   sellerId: a.seller_id,
   evidenza: !!a.in_evidenza,
+  evento: !!a.evento_attivo,
+  eventoEtichetta: a.evento_etichetta || "",
+  eventoBeneficiario: a.evento_beneficiario || "",
+  eventoPercentuale: a.evento_percentuale || null,
   title: a.titolo,
   seller: a.venditore_nome || "—",
   sentAt: a.created_at ? new Date(a.created_at).toLocaleDateString("it") : "—",
@@ -10042,7 +10101,43 @@ function ItemsTab() {
       if (error) { setErroreDB("In evidenza: " + error.message); return; }
       setAste(p => p.map(x => x.id === a.id ? astaDaDB(data) : x));
     }
-  }, a.evidenza ? "★ In evidenza" : "☆ Evidenzia"), a.status !== "rejected" && /*#__PURE__*/React.createElement("button", {
+  }, a.evidenza ? "★ In evidenza" : "☆ Evidenzia"), /*#__PURE__*/React.createElement("button", {
+    className: "bag",
+    title: a.evento ? "Togli dal riquadro in alto della home" : "Mostra questo lotto nel riquadro in alto della home, al posto di Come funziona",
+    style: { fontSize: ".7rem", padding: ".32rem .75rem", borderColor: a.evento ? "#E8C97A" : undefined, color: a.evento ? "#E8C97A" : undefined },
+    onClick: async () => {
+      let modifica;
+      if (a.evento) {
+        const r = await chiediDialogo({ titolo: "Asta evento", testo: "«" + a.title + "» è l'asta evento in home. Vuoi toglierla dal riquadro? Al suo posto tornerà «Come funziona».", confermaTesto: "Togli dal riquadro" });
+        if (!r) return;
+        modifica = { evento_attivo: false };
+      } else {
+        const altra = aste.find(x => x.evento && x.id !== a.id);
+        const r = await chiediDialogo({
+          titolo: "Asta evento",
+          testo: "Il lotto comparirà nel riquadro in alto della home al posto di «Come funziona». Quando l'asta finisce, il riquadro torna da solo su «Come funziona»." + (altra ? " Prenderà il posto di «" + altra.title + "»." : ""),
+          campi: [
+            { nome: "etichetta", etichetta: "Etichetta", valore: a.eventoEtichetta || "Asta di beneficenza", obbligatorio: true, suggerimento: "Es. Asta di beneficenza, Asta del lancio, Asta Super" },
+            { nome: "beneficiario", etichetta: "A chi va il ricavato (solo beneficenza)", valore: a.eventoBeneficiario, suggerimento: "Es. Croce Rossa Italiana – Comitato di Lecco. Lascia vuoto se non è beneficenza" },
+            { nome: "percentuale", etichetta: "Percentuale devoluta (%)", valore: a.eventoPercentuale || "", tipo: "number", suggerimento: "Es. 100. Lascia vuoto se non è beneficenza" }
+          ],
+          confermaTesto: "Metti nel riquadro"
+        });
+        if (!r) return;
+        const perc = parseInt(r.percentuale, 10);
+        if (r.percentuale && !(perc >= 1 && perc <= 100)) { setErroreDB("Asta evento: la percentuale deve essere tra 1 e 100."); return; }
+        if (altra) {
+          const { error: e0 } = await getSB().from("auctions").update({ evento_attivo: false }).eq("id", altra.id);
+          if (e0) { setErroreDB("Asta evento: " + e0.message); return; }
+          setAste(p => p.map(x => x.id === altra.id ? { ...x, evento: false } : x));
+        }
+        modifica = { evento_attivo: true, evento_etichetta: r.etichetta.trim(), evento_beneficiario: r.beneficiario.trim() || null, evento_percentuale: r.percentuale ? perc : null };
+      }
+      const { data, error } = await getSB().from("auctions").update(modifica).eq("id", a.id).select().single();
+      if (error) { setErroreDB("Asta evento: " + error.message); return; }
+      setAste(p => p.map(x => x.id === a.id ? astaDaDB(data) : x));
+    }
+  }, a.evento ? "🎗 Asta evento" : "🎗 Evento"), a.status !== "rejected" && /*#__PURE__*/React.createElement("button", {
     className: "bag",
     style: {
       color: "#e05c4e",
@@ -18086,6 +18181,10 @@ function App() {
   // il database: anche solo per un istante al caricamento fanno credere
   // che ci siano aste che non esistono.
   const [items, setItems] = useState(() => window.supabase ? [] : ITEMS);
+  // Asta evento: occupa il riquadro in alto finché è aperta, poi torna «Come funziona»
+  const [oraHome, setOraHome] = useState(() => Date.now());
+  useEffect(() => { const t = setInterval(() => setOraHome(Date.now()), 30000); return () => clearInterval(t); }, []);
+  const astaEvento = items.find(it => it.evento && eventoAncoraAperto(it, oraHome)) || null;
   const [loadingAuctions, setLoadingAuctions] = useState(() => !!window.supabase);
   // Visite ai lotti: una per lotto e per sessione del browser
   React.useEffect(() => {
@@ -18204,6 +18303,10 @@ function App() {
           cat: a.categoria,
           sottocat: a.sottocategoria || "",
           evidenza: !!a.in_evidenza,
+          evento: !!a.evento_attivo,
+          eventoEtichetta: a.evento_etichetta || "",
+          eventoBeneficiario: a.evento_beneficiario || "",
+          eventoPercentuale: a.evento_percentuale || null,
           cond: a.condizioni,
           desc: a.descrizione,
           price: perAsta[a.id] ? Number(perAsta[a.id].migliore) : a.prezzo_base,
@@ -18227,6 +18330,7 @@ function App() {
           seller: a.venditore_nome || "—",
           sellerId: a.seller_id,
           termineIscrizioni: a.termine_iscrizioni || a.data_inizio || null,
+          dataInizio: a.data_inizio || null,
           buyNow: a.buy_now,
           buyNowPrice: a.buy_now_prezzo,
           mistaSede: a.mista_sede,
@@ -18616,7 +18720,10 @@ function App() {
   }, "Esplora le aste"), /*#__PURE__*/React.createElement("button", {
     className: "bho",
     onClick: () => user?.isSeller ? setShowSell(true) : setShowReg(true)
-  }, "Metti in vendita →"))), /*#__PURE__*/React.createElement("div", {
+  }, "Metti in vendita →"))), astaEvento ? /*#__PURE__*/React.createElement(RiquadroEvento, {
+    item: astaEvento,
+    onApri: () => setSelItem(astaEvento)
+  }) : /*#__PURE__*/React.createElement("div", {
     className: "hbox"
   }, /*#__PURE__*/React.createElement("h3", null, "Come funziona"), [
     ["1", "Iscriviti e completa il profilo", "Registrazione gratuita, con documento d'identità per partecipare alle aste."],
