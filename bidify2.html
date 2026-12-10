@@ -9657,6 +9657,7 @@ function SchedaGara({
       color: "rgba(253,250,246,.5)"
     }
   }, p.offerta != null ? "€ " + p.offerta.toLocaleString("it") : "—"), !p.presente && p.id && garaLive && /*#__PURE__*/React.createElement("button", {
+    title: "Il partecipante si è presentato di persona: registra il documento e assegna il numero di sala",
     onClick: async () => {
       const d = await chiediDialogo({
         titolo: "Registra la presenza in sala",
@@ -9677,13 +9678,13 @@ function SchedaGara({
       marginTop: ".2rem",
       borderRadius: "2px",
       cursor: "pointer",
-      background: "rgba(58,170,120,.14)",
-      border: "1px solid rgba(58,170,120,.35)",
-      color: "#3aaa78",
+      background: "transparent",
+      border: "1px dashed rgba(253,250,246,.3)",
+      color: "rgba(253,250,246,.65)",
       fontFamily: "'DM Sans',sans-serif",
       whiteSpace: "nowrap"
     }
-  }, "🏛 In sala"), (Number(p.manca || 0) > 0 || p.richiesta == null) && p.id && garaLive && /*#__PURE__*/React.createElement("button", {
+  }, "＋ Segna arrivato in sala"), (Number(p.manca || 0) > 0 || p.richiesta == null) && p.id && garaLive && /*#__PURE__*/React.createElement("button", {
     onClick: () => registraCauzioneBanco(p.id, p.nome),
     title: "Prendi in carico la cauzione consegnata al banco",
     style: {
@@ -13003,7 +13004,7 @@ async function stampaDocumentoGara(auctionId, tipo) {
   const dd = v => v ? new Date(v).toLocaleDateString("it-IT", { day: "numeric", month: "long", year: "numeric" }) : "—";
   const ora = v => v ? new Date(v).toLocaleTimeString("it-IT", { hour: "2-digit", minute: "2-digit" }) : "—";
   const ind = s => String(s || "").replace(/\s*\(\)\s*$/, "").replace(/^,\s*/, "") || "—";
-  const L = r.lotto || {}, A = L.aggiudicatario || null, V = L.venditore || {}, S = r.sessione || {}, P = r.partecipanti || [], O = r.offerte || [];
+  const L = r.lotto || {}, A = L.aggiudicatario || null, V = L.venditore || {}, S = r.sessione || {}, P = r.partecipanti || [], O = r.offerte || [], C = r.chat || [];
   const tipi = { sincrona: "asta sincrona online", asincrona: "asta asincrona online (a tempo)", mista: "asta mista, in sala e online", sincrona_mista: "asta mista, in sala e online" };
   const modalita = tipi[L.tipo_asta] || L.tipo_asta || "—";
   const gestore = (r.gestore && (r.gestore.intestatario || r.gestore.intestatario_conto)) || "Procedure Gestite e Servizi S.r.l.";
@@ -13050,9 +13051,11 @@ async function stampaDocumentoGara(auctionId, tipo) {
       "<h2>1. Dati del lotto e della gara</h2>" + datiLotto(true) +
       "<h2>2. Partecipanti (" + P.length + ")</h2>" + (P.length ? "<table><tr><th>N.</th><th>Partecipante</th><th>C.F./P.IVA</th><th>Canale</th><th>Documento</th><th>Iscritto il</th><th class='n'>Cauzione</th><th>Abilitato</th></tr>" +
         P.map(p => "<tr><td>" + h(p.etichetta) + "</td><td>" + h(p.nome) + "</td><td>" + h(p.cf || "—") + "</td><td>" + canale(p.canale) + "</td><td>" + h(p.documento || "—") + "</td><td>" + dt(p.registrato_at) + "</td><td class='n'>" + (p.cauzione_importo != null ? eu(p.cauzione_importo) + "<br><small>" + h(p.cauzione_metodo || "") + " · " + h(stCau[p.cauzione_stato] || p.cauzione_stato || "") + "</small>" : "—") + "</td><td>" + (p.abilitato ? "sì" + (p.abilitato_at ? "<br><small>" + dt(p.abilitato_at) + "</small>" : "") : "no") + "</td></tr>").join("") + "</table>" : "<p>Nessun partecipante iscritto.</p>") +
-      "<h2>3. Cronologia delle offerte (" + O.length + ")</h2>" + (O.length ? "<table><tr><th>#</th><th>Data e ora</th><th>Offerente</th><th>Canale</th><th class='n'>Importo</th><th>Esito</th></tr>" +
-        O.map((o, i) => "<tr" + (o.status === "annullata" ? " style='color:#888;text-decoration:line-through'" : "") + "><td>" + (i + 1) + "</td><td>" + dt(o.at) + "</td><td>" + h(o.etichetta) + " — " + h(o.nome) + (o.inserita_da ? "<br><small>inserita dal banco: " + h(o.inserita_da) + "</small>" : "") + (o.nota ? "<br><small>nota: " + h(o.nota) + "</small>" : "") + "</td><td>" + ({ presenza: "Sala", remoto: "Online", automatica: "Automatica" }[o.tipo] || h(o.tipo)) + "</td><td class='n'>" + eu(o.importo) + "</td><td>" + h(o.status) + "</td></tr>").join("") + "</table>" : "<p>Nessuna offerta registrata.</p>") +
-      "<h2>4. Esito</h2>" + (A && L.prezzo_aggiudicazione != null
+      "<h2>3. Cronologia delle offerte (" + O.length + ")</h2>" + (O.length ? "<table><tr><th>#</th><th>Data e ora</th><th>Offerente</th><th>Canale</th><th>IP di provenienza</th><th class='n'>Importo</th><th>Esito</th></tr>" +
+        O.map((o, i) => "<tr" + (o.status === "annullata" ? " style='color:#888;text-decoration:line-through'" : "") + "><td>" + (i + 1) + "</td><td>" + dt(o.at) + "</td><td>" + h(o.etichetta) + " — " + h(o.nome) + (o.inserita_da ? "<br><small>inserita dal banco: " + h(o.inserita_da) + "</small>" : "") + (o.nota ? "<br><small>nota: " + h(o.nota) + "</small>" : "") + "</td><td>" + ({ presenza: "Sala", remoto: "Online", automatica: "Automatica" }[o.tipo] || h(o.tipo)) + "</td><td>" + (o.ip ? h(o.ip) + (o.inserita_da || o.tipo === "presenza" ? "<br><small>postazione del banco</small>" : o.tipo === "automatica" ? "<br><small>offerta automatica</small>" : "") : "<small>non registrato</small>") + "</td><td class='n'>" + eu(o.importo) + "</td><td>" + h(o.status) + "</td></tr>").join("") + "</table>" : "<p>Nessuna offerta registrata.</p>") +
+      "<h2>4. Messaggi in chat (" + C.length + ")</h2>" + (C.length ? "<table><tr><th>Data e ora</th><th>Da</th><th>A</th><th>Messaggio</th><th>IP</th></tr>" +
+        C.map(m => "<tr><td>" + dt(m.at) + "</td><td>" + h(m.mittente) + "</td><td>" + (m.destinatario ? h(m.destinatario) : m.tipo === "utente" ? "Banco" : "Tutti") + "</td><td>" + h(m.testo) + "</td><td>" + (m.ip ? h(m.ip) : "<small>non registrato</small>") + "</td></tr>").join("") + "</table>" : "<p>Nessun messaggio in chat.</p>") +
+      "<h2>5. Esito</h2>" + (A && L.prezzo_aggiudicazione != null
         ? "<div class='esito'>Aggiudicato a <strong>" + h(A.nome) + "</strong> (" + h(A.etichetta || ("cod. " + A.codice)) + ") per <strong>" + eu(L.prezzo_aggiudicazione) + "</strong> il " + dt(L.data_aggiudicazione) + ".</div>"
         : "<p>Stato del lotto: <strong>" + h(L.status) + "</strong>. Nessuna aggiudicazione registrata.</p>") +
       "<div class='firme'><div>Il banditore / operatore<br>" + h(S.operatore || "") + "</div></div>";
