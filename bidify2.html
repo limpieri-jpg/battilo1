@@ -4011,6 +4011,40 @@ function RegisterModal({
 
 /* ─── SELL MODAL ─── */
 const SELL_STEPS = ["Oggetto", "Foto", "Asta & Pagamento", "Anteprima"];
+// Disponibilità della sala per le aste miste: giorni e orari da Impostazioni
+const GIORNI_SETT = ["", "Lunedì", "Martedì", "Mercoledì", "Giovedì", "Venerdì", "Sabato", "Domenica"];
+let SALA_GIORNI = null; // [{giorno, inizio, fine, lotti, max_lotti, libero}]
+const mistaValida = (data, ora) => {
+  if (!data || !ora) return false;
+  if (SALA_GIORNI) return SALA_GIORNI.some(g => g.giorno === data && ora >= g.inizio && ora <= g.fine);
+  return new Date(data + "T12:00:00").getDay() === 6 && ora >= "09:00" && ora <= "12:30";
+};
+const fasciaDi = data => (SALA_GIORNI || []).find(g => g.giorno === data);
+function SalaDisponibile({ scelto, onScegli }) {
+  const [giorni, setGiorni] = React.useState(null);
+  React.useEffect(() => {
+    if (!window.supabase) { setGiorni([]); return; }
+    getSB().rpc("sala_disponibilita", { p_settimane: 12 }).then(({ data }) => { SALA_GIORNI = data || []; setGiorni(SALA_GIORNI); });
+  }, []);
+  if (giorni === null) return /*#__PURE__*/React.createElement("div", { style: { fontSize: ".74rem", color: "var(--muted)" } }, "Controllo la disponibilità della sala…");
+  if (!giorni.length) return /*#__PURE__*/React.createElement("div", { style: { fontSize: ".74rem", color: "#b3261e", marginBottom: ".8rem" } }, "Al momento non ci sono date disponibili per la sala.");
+  return /*#__PURE__*/React.createElement("div", { style: { marginBottom: ".9rem" } },
+    /*#__PURE__*/React.createElement("div", { className: "fl", style: { marginBottom: ".4rem" } }, "Disponibilità della sala — scegli la data"),
+    /*#__PURE__*/React.createElement("div", { style: { display: "flex", flexWrap: "wrap", gap: ".4rem" } },
+      giorni.map(g => {
+        const d = new Date(g.giorno + "T12:00:00");
+        const lab = d.toLocaleDateString("it", { weekday: "short", day: "2-digit", month: "short" });
+        const sel = scelto === g.giorno;
+        return /*#__PURE__*/React.createElement("button", {
+          key: g.giorno + g.inizio, type: "button", disabled: !g.libero,
+          onClick: () => onScegli(g.giorno, g.inizio, g.fine),
+          title: g.libero ? (g.max_lotti - g.lotti) + " posti lotto liberi" : "Sala al completo",
+          style: { padding: ".4rem .6rem", borderRadius: "3px", cursor: g.libero ? "pointer" : "not-allowed", fontSize: ".74rem", lineHeight: 1.3, textAlign: "center",
+            border: "1px solid " + (sel ? "#2d6a4f" : g.libero ? "rgba(45,106,79,.35)" : "rgba(180,40,40,.3)"),
+            background: sel ? "#2d6a4f" : g.libero ? "#fff" : "rgba(180,40,40,.06)", color: sel ? "#fff" : g.libero ? "#2d6a4f" : "#b3261e" }
+        }, lab, /*#__PURE__*/React.createElement("br"), /*#__PURE__*/React.createElement("span", { style: { fontSize: ".64rem", opacity: .85 } }, g.inizio + "–" + g.fine + " · " + (g.libero ? (g.max_lotti - g.lotti) + " posti" : "completa")));
+      })));
+}
 function SellModal({
   user,
   onClose
@@ -4210,7 +4244,7 @@ function SellModal({
   const canNext = () => {
     if (step === 0) return f.title.trim() && f.desc.trim() && f.provenance && f.citta.trim() && f.provincia;
     if (step === 1) return f.photos.length >= 1 || f.photoService !== "self";
-    if (step === 2) return (!f.termineIscr || !f.start || f.termineIscr <= f.start) && f.base && f.reserve && parseFloat(f.reserve) >= parseFloat(f.base) && f.start && (f.auctionType !== "asincrona" || f.end) && f.terms && f.comm && (!f.buyNow || f.buyNowPrice) && (!f.buyNow || !f.buyNowPrice || parseFloat(f.buyNowPrice) >= parseFloat(f.reserve)) && (f.cat !== "Immobili" || parseInt(f.saldoGiorni, 10) >= 1) && (f.cat !== "Immobili" || !!f.classeEnergetica);
+    if (step === 2) return (f.auctionType !== "mista" || mistaValida(f.mistaData, f.mistaOra)) && (!f.termineIscr || !f.start || f.termineIscr <= f.start) && f.base && f.reserve && parseFloat(f.reserve) >= parseFloat(f.base) && f.start && (f.auctionType !== "asincrona" || f.end) && f.terms && f.comm && (!f.buyNow || f.buyNowPrice) && (!f.buyNow || !f.buyNowPrice || parseFloat(f.buyNowPrice) >= parseFloat(f.reserve)) && (f.cat !== "Immobili" || parseInt(f.saldoGiorni, 10) >= 1) && (f.cat !== "Immobili" || !!f.classeEnergetica);
     return true;
   };
   if (step === 4) return /*#__PURE__*/React.createElement("div", {
@@ -4899,7 +4933,12 @@ function SellModal({
       color: "#3aaa78",
       marginBottom: ".85rem"
     }
-  }, "🏛️ Parametri sincrona mista"), /*#__PURE__*/React.createElement("div", {
+  }, "🏛️ Parametri sincrona mista"), /*#__PURE__*/React.createElement(SalaDisponibile, {
+    scelto: f.mistaData,
+    onScegli: (g, ini, fin) => { const o = f.mistaOra && f.mistaOra >= ini && f.mistaOra <= fin ? f.mistaOra : ini; upd("mistaData", g); upd("mistaOra", o); upd("start", g + "T" + o); }
+  }), f.mistaData && !mistaValida(f.mistaData, f.mistaOra) && /*#__PURE__*/React.createElement("div", {
+    style: { fontSize: ".74rem", color: "#b3261e", margin: "-.3rem 0 .7rem" }
+  }, fasciaDi(f.mistaData) ? "Quel giorno la sala è disponibile con inizio fra le " + fasciaDi(f.mistaData).inizio + " e le " + fasciaDi(f.mistaData).fine + "." : "In quel giorno la sala non è disponibile: scegli una delle date proposte."), /*#__PURE__*/React.createElement("div", {
     style: {
       display: "grid",
       gridTemplateColumns: "1fr 1fr",
@@ -14473,6 +14512,13 @@ function AdminPanel({
   // Le coordinate di incasso vivono nel database: sono quelle che
   // il sito mostra a chi deve versare la cauzione.
   const [bancaStato, setBancaStato] = React.useState("");
+  const [salaMax, setSalaMax] = React.useState("");
+  const [salaStato, setSalaStato] = React.useState("");
+  const [salaFasce, setSalaFasce] = React.useState([]);
+  React.useEffect(() => {
+    if (!window.supabase) return;
+    getSB().from("impostazioni").select("sala_max_lotti, sala_fasce").limit(1).maybeSingle().then(({ data }) => { if (data) { setSalaMax(String(data.sala_max_lotti ?? "")); setSalaFasce(Array.isArray(data.sala_fasce) ? data.sala_fasce : []); } });
+  }, []);
   React.useEffect(() => {
     if (!window.supabase) return;
     getSB().from("impostazioni")
@@ -15666,6 +15712,42 @@ function AdminPanel({
         accentColor: "var(--amber)"
       }
     }), "Abilita i servizi fotografici nella piattaforma"))
+  }, {
+    key: "sala",
+    icon: "🏛️",
+    label: "Sala aste — giorni, orari e capienza",
+    summary: (salaFasce.length ? salaFasce.map(x => GIORNI_SETT[x.giorno] + " " + x.inizio + "–" + x.fine).join(", ") : "nessun giorno") + " · massimo " + (salaMax || "—") + " lotti al giorno",
+    content: /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement("p", {
+      style: { fontSize: ".78rem", color: "rgba(253,250,246,.45)", lineHeight: 1.75, marginBottom: "1rem" }
+    }, "I venditori possono fissare un'asta mista solo nei giorni e negli orari indicati qui, e solo se quel giorno la sala non è già al completo. Tu, dall'admin, puoi fissarla anche fuori da queste regole."), salaFasce.map((x, i) => /*#__PURE__*/React.createElement("div", {
+      key: i, style: { display: "flex", alignItems: "flex-end", gap: ".6rem", marginBottom: ".6rem", flexWrap: "wrap" }
+    }, /*#__PURE__*/React.createElement("div", { className: "afg" }, /*#__PURE__*/React.createElement("label", { className: "afl" }, "Giorno"), /*#__PURE__*/React.createElement("select", {
+      className: "afi", value: x.giorno, onChange: e => setSalaFasce(p => p.map((y, j) => j === i ? { ...y, giorno: parseInt(e.target.value, 10) } : y))
+    }, [1, 2, 3, 4, 5, 6, 7].map(g => /*#__PURE__*/React.createElement("option", { key: g, value: g }, GIORNI_SETT[g])))), /*#__PURE__*/React.createElement("div", { className: "afg" }, /*#__PURE__*/React.createElement("label", { className: "afl" }, "Inizio gare dalle"), /*#__PURE__*/React.createElement("input", {
+      className: "afi", type: "time", value: x.inizio, onChange: e => setSalaFasce(p => p.map((y, j) => j === i ? { ...y, inizio: e.target.value } : y))
+    })), /*#__PURE__*/React.createElement("div", { className: "afg" }, /*#__PURE__*/React.createElement("label", { className: "afl" }, "alle"), /*#__PURE__*/React.createElement("input", {
+      className: "afi", type: "time", value: x.fine, onChange: e => setSalaFasce(p => p.map((y, j) => j === i ? { ...y, fine: e.target.value } : y))
+    })), /*#__PURE__*/React.createElement("button", {
+      className: "bag", style: { color: "#e07070" }, onClick: () => setSalaFasce(p => p.filter((y, j) => j !== i))
+    }, "✕ Togli"))), /*#__PURE__*/React.createElement("button", {
+      className: "bag", style: { marginBottom: "1rem" }, onClick: () => setSalaFasce(p => [...p, { giorno: 6, inizio: "09:00", fine: "12:30" }])
+    }, "+ Aggiungi un giorno"), /*#__PURE__*/React.createElement("div", {
+      style: { display: "flex", alignItems: "flex-end", gap: ".8rem", flexWrap: "wrap" }
+    }, /*#__PURE__*/React.createElement("div", { className: "afg" }, /*#__PURE__*/React.createElement("label", { className: "afl" }, "Lotti massimi per giorno"), /*#__PURE__*/React.createElement("input", {
+      className: "afi", type: "number", min: 1, style: { width: "120px" }, value: salaMax, onChange: e => setSalaMax(e.target.value)
+    })), /*#__PURE__*/React.createElement("button", {
+      className: "baf",
+      onClick: async () => {
+        const n = parseInt(salaMax, 10);
+        if (!(n > 0)) { setSalaStato("Indica un numero maggiore di zero."); return; }
+        if (salaFasce.some(x => !x.inizio || !x.fine || x.inizio > x.fine)) { setSalaStato("Controlla gli orari: l'inizio deve venire prima della fine."); return; }
+        const { error } = await getSB().from("impostazioni").update({ sala_max_lotti: n, sala_fasce: salaFasce, updated_at: new Date().toISOString() }).eq("id", true);
+        setSalaStato(error ? "Salvataggio non riuscito: " + error.message : "Salvato.");
+        setTimeout(() => setSalaStato(""), 4000);
+      }
+    }, "💾 Salva"), salaStato ? /*#__PURE__*/React.createElement("span", {
+      style: { fontSize: ".76rem", color: /non riuscit|Indica|Controlla/i.test(salaStato) ? "#e05c4e" : "#3aaa78" }
+    }, salaStato) : null))
   }, {
     key: "banca",
     icon: "🏦",
