@@ -4025,7 +4025,41 @@ const slotLiberi = (g, durata) => {
   return out;
 };
 const mistaValida = (sala, data, ora) => !!(sala && sala.giorno === data && ora && minuti(ora) >= minuti(sala.inizio) && minuti(ora) < minuti(sala.inizio) + sala.durata);
-function SalaPrenota({ valore, onCambia }) {
+// Calendario mensile: si possono cliccare solo i giorni in cui la sala è disponibile
+function MeseSala({ giorni, scelto, libero, onScegli }) {
+  const mappa = {}; giorni.forEach(x => { mappa[x.giorno] = x; });
+  const primo = giorni.length ? giorni[0].giorno : new Date().toISOString().slice(0, 10);
+  const ultimo = giorni.length ? giorni[giorni.length - 1].giorno : primo;
+  const [mese, setMese] = React.useState((scelto || primo).slice(0, 7));
+  const [y, m] = mese.split("-").map(Number);
+  const inizio = new Date(y, m - 1, 1, 12);
+  const vuoti = (inizio.getDay() + 6) % 7;
+  const nGiorni = new Date(y, m, 0).getDate();
+  const iso = d => y + "-" + String(m).padStart(2, "0") + "-" + String(d).padStart(2, "0");
+  const sposta = k => { const d = new Date(y, m - 1 + k, 1, 12); setMese(d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0")); };
+  const puoPrima = mese > primo.slice(0, 7), puoDopo = mese < ultimo.slice(0, 7);
+  const celle = []; for (let i = 0; i < vuoti; i++) celle.push(null); for (let d = 1; d <= nGiorni; d++) celle.push(d);
+  const nav = (txt, ok, k) => /*#__PURE__*/React.createElement("button", { type: "button", disabled: !ok, onClick: () => sposta(k), style: { border: "1px solid var(--border)", background: "#fff", borderRadius: "3px", padding: ".2rem .6rem", cursor: ok ? "pointer" : "not-allowed", opacity: ok ? 1 : .35 } }, txt);
+  return /*#__PURE__*/React.createElement("div", { style: { maxWidth: "340px", marginBottom: ".9rem", border: "1px solid var(--border)", borderRadius: "4px", padding: ".6rem", background: "#fff" } },
+    /*#__PURE__*/React.createElement("div", { style: { display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: ".5rem" } },
+      nav("◀", puoPrima, -1),
+      /*#__PURE__*/React.createElement("strong", { style: { fontSize: ".85rem", textTransform: "capitalize" } }, inizio.toLocaleDateString("it", { month: "long", year: "numeric" })),
+      nav("▶", puoDopo, 1)),
+    /*#__PURE__*/React.createElement("div", { style: { display: "grid", gridTemplateColumns: "repeat(7, 1fr)", gap: "3px", textAlign: "center" } },
+      ["L", "M", "M", "G", "V", "S", "D"].map((g, i) => /*#__PURE__*/React.createElement("div", { key: "h" + i, style: { fontSize: ".62rem", color: "var(--muted)", padding: ".15rem 0" } }, g)),
+      celle.map((d, i) => {
+        if (!d) return /*#__PURE__*/React.createElement("div", { key: "v" + i });
+        const x = mappa[iso(d)]; const lib = x && libero(x); const sel = scelto === iso(d);
+        return /*#__PURE__*/React.createElement("button", {
+          key: d, type: "button", disabled: !x || !lib, onClick: () => onScegli(iso(d)),
+          title: !x ? "Sala non disponibile" : lib ? "Fasce libere: clicca per scegliere" : "Sala al completo",
+          style: { padding: ".38rem 0", fontSize: ".78rem", borderRadius: "3px", border: "1px solid " + (sel ? "#2d6a4f" : x ? (lib ? "rgba(45,106,79,.45)" : "rgba(180,40,40,.35)") : "transparent"),
+            background: sel ? "#2d6a4f" : x ? (lib ? "rgba(45,106,79,.1)" : "rgba(180,40,40,.08)") : "transparent",
+            color: sel ? "#fff" : x ? (lib ? "#2d6a4f" : "#b3261e") : "#c9c2b8", fontWeight: x ? 700 : 400, cursor: x && lib ? "pointer" : "default" }
+        }, d);
+      })));
+}
+function SalaPrenota({ valore, onCambia, soloNuova }) {
   const [giorni, setGiorni] = React.useState(null);
   const [tar, setTar] = React.useState({ gratuita: true, tariffa_ora: 0 });
   const [giorno, setGiorno] = React.useState(valore ? valore.giorno : "");
@@ -4051,14 +4085,10 @@ function SalaPrenota({ valore, onCambia }) {
       background: attivo ? "#2d6a4f" : abil ? "#fff" : "rgba(180,40,40,.06)", color: attivo ? "#fff" : abil ? "#2d6a4f" : "#b3261e" }
   }, riga1, riga2 ? /*#__PURE__*/React.createElement("br") : null, riga2 ? /*#__PURE__*/React.createElement("span", { style: { fontSize: ".64rem", opacity: .85 } }, riga2) : null);
   return /*#__PURE__*/React.createElement("div", { style: { marginBottom: ".9rem" } },
-    /*#__PURE__*/React.createElement("div", { className: "fl", style: { marginBottom: ".4rem" } }, "1. Scegli il giorno della sala"),
-    /*#__PURE__*/React.createElement("div", { style: { display: "flex", flexWrap: "wrap", gap: ".4rem", marginBottom: ".8rem" } },
-      giorni.map(x => {
-        const liberi = slotLiberi(x, 60).length > 0 || (x.occupati || []).some(o => o.mio);
-        const lab = new Date(x.giorno + "T12:00:00").toLocaleDateString("it", { weekday: "short", day: "2-digit", month: "short" });
-        return chip(giorno === x.giorno, liberi, () => { setGiorno(x.giorno); onCambia(null); }, lab, x.apre + "–" + x.chiude + (liberi ? "" : " · piena"), x.giorno);
-      })),
-    g && miei.length > 0 && /*#__PURE__*/React.createElement(React.Fragment, null,
+    /*#__PURE__*/React.createElement("div", { className: "fl", style: { marginBottom: ".3rem" } }, "1. Scegli il giorno sul calendario"),
+    /*#__PURE__*/React.createElement("div", { style: { fontSize: ".72rem", color: "var(--muted)", marginBottom: ".5rem" } }, "La sala è disponibile solo nei giorni evidenziati (" + [...new Set(giorni.map(x => GIORNI_SETT[new Date(x.giorno + "T12:00:00").getDay() || 7].toLowerCase()))].join(", ") + ", " + [...new Set(giorni.map(x => x.apre + "–" + x.chiude))].join(" / ") + "). In verde i giorni con fasce libere, in rosso quelli al completo."),
+    /*#__PURE__*/React.createElement(MeseSala, { giorni, scelto: giorno, libero: x => slotLiberi(x, 60).length > 0 || (x.occupati || []).some(o => o.mio), onScegli: d => { setGiorno(d); onCambia(null); } }),
+    g && miei.length > 0 && !soloNuova && /*#__PURE__*/React.createElement(React.Fragment, null,
       /*#__PURE__*/React.createElement("div", { className: "fl", style: { marginBottom: ".4rem" } }, "Hai già prenotato la sala quel giorno: puoi metterci anche questo lotto"),
       /*#__PURE__*/React.createElement("div", { style: { display: "flex", flexWrap: "wrap", gap: ".4rem", marginBottom: ".8rem" } },
         miei.map(o => chip(valore && valore.id === o.id, true, () => onCambia({ giorno: g.giorno, inizio: o.inizio, durata: minuti(o.fine) - minuti(o.inizio), id: o.id }), "La tua: " + o.inizio + "–" + o.fine, null, o.id)))),
@@ -4120,6 +4150,50 @@ function CalendarioSala({ giorni, pren, onPrenota }) {
              /*#__PURE__*/React.createElement("span", { style: { overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" } }, p ? (p.venditore || "Prenotata") + " · " + p.lotti + (p.lotti === 1 ? " lotto" : " lotti") + (!p.gratuita ? (p.pagata_at ? " · ✓" : " · € da incassare") : "") : "libera"));
         }));
     }));
+}
+// Area personale: prenotazioni della sala del venditore, anche prima di caricare i lotti
+function MiePrenotazioniSala() {
+  const [righe, setRighe] = React.useState(null);
+  const [nuova, setNuova] = React.useState(false);
+  const [scelta, setScelta] = React.useState(null);
+  const [msg, setMsg] = React.useState({ t: "", ok: true });
+  const [busy, setBusy] = React.useState(false);
+  const carica = () => { if (!window.supabase) { setRighe([]); return; } getSB().rpc("mie_prenotazioni_sala").then(({ data }) => setRighe(data || [])); };
+  React.useEffect(carica, []);
+  if (righe === null) return null;
+  const titolo = /*#__PURE__*/React.createElement("div", { style: { fontSize: ".66rem", letterSpacing: ".1em", textTransform: "uppercase", color: "var(--muted)", margin: "1.6rem 0 .6rem" } }, "Le mie prenotazioni della sala");
+  const prenota = async () => {
+    if (!scelta) return;
+    setBusy(true); setMsg({ t: "", ok: true });
+    const { error } = await getSB().rpc("prenota_sala", { p_giorno: scelta.giorno, p_inizio: scelta.inizio, p_durata_min: scelta.durata });
+    setBusy(false);
+    if (error) { setMsg({ t: String(error.message).replace(/^[A-Z_]+:\s*/, ""), ok: false }); return; }
+    setMsg({ t: "Sala prenotata. Quando metti in vendita i lotti per l'asta mista, scegli questa prenotazione.", ok: true });
+    setNuova(false); setScelta(null); carica();
+  };
+  const annulla = async p => {
+    const d = await chiediDialogo({ titolo: "Annullare la prenotazione?", testo: "La sala del " + new Date(p.giorno + "T12:00:00").toLocaleDateString("it") + " " + p.inizio + "–" + p.fine + " torna libera.", confermaTesto: "Annulla prenotazione", pericolo: true });
+    if (!d) return;
+    const { error } = await getSB().rpc("annulla_prenotazione_sala", { p_id: p.id, p_motivo: "Annullata dal venditore" });
+    if (error) { setMsg({ t: p.lotti ? "Ci sono lotti collegati a questa prenotazione: per annullarla scrivici." : error.message, ok: false }); return; }
+    carica();
+  };
+  return /*#__PURE__*/React.createElement(React.Fragment, null, titolo,
+    righe.length === 0 && !nuova && /*#__PURE__*/React.createElement("div", { style: { fontSize: ".8rem", color: "var(--muted)", marginBottom: ".6rem" } }, "Nessuna prenotazione. Per un'asta mista (in sala e online) prenota la sala del giorno che preferisci."),
+    righe.map(p => /*#__PURE__*/React.createElement("div", {
+      key: p.id, style: { display: "flex", gap: ".8rem", alignItems: "center", flexWrap: "wrap", padding: ".55rem .7rem", border: "1px solid var(--border)", borderRadius: "3px", marginBottom: ".4rem", fontSize: ".82rem", opacity: p.stato === "annullata" ? .5 : 1 }
+    }, /*#__PURE__*/React.createElement("strong", { style: { textTransform: "capitalize" } }, new Date(p.giorno + "T12:00:00").toLocaleDateString("it", { weekday: "long", day: "numeric", month: "long" })),
+       /*#__PURE__*/React.createElement("span", null, p.inizio, "–", p.fine),
+       /*#__PURE__*/React.createElement("span", { style: { color: "var(--muted)" } }, p.lotti, p.lotti === 1 ? " lotto" : " lotti"),
+       /*#__PURE__*/React.createElement("span", { style: { color: "var(--muted)", flex: 1 } }, p.gratuita ? "gratuita" : "€ " + Number(p.costo).toLocaleString("it", { minimumFractionDigits: 2 }) + (p.pagata_at ? " · pagata" : " · da pagare in sala")),
+       p.stato === "annullata" ? /*#__PURE__*/React.createElement("span", null, "annullata") : p.lotti === 0 && /*#__PURE__*/React.createElement("button", { className: "btn-ghost", style: { fontSize: ".72rem", padding: ".3rem .7rem" }, onClick: () => annulla(p) }, "Annulla"))),
+    !nuova ? /*#__PURE__*/React.createElement("button", { className: "btn-ghost", style: { fontSize: ".78rem", marginTop: ".3rem" }, onClick: () => { setNuova(true); setMsg({ t: "", ok: true }); } }, "+ Prenota la sala")
+      : /*#__PURE__*/React.createElement("div", { style: { border: "1px solid var(--border)", borderRadius: "4px", padding: "1rem", marginTop: ".4rem", background: "rgba(45,106,79,.03)" } },
+          /*#__PURE__*/React.createElement(SalaPrenota, { valore: scelta, onCambia: setScelta, soloNuova: true }),
+          /*#__PURE__*/React.createElement("div", { style: { display: "flex", gap: ".6rem", marginTop: ".6rem" } },
+            /*#__PURE__*/React.createElement("button", { className: "btn-primary", disabled: !scelta || busy, onClick: prenota }, busy ? "Prenoto…" : "Conferma prenotazione"),
+            /*#__PURE__*/React.createElement("button", { className: "btn-ghost", onClick: () => { setNuova(false); setScelta(null); } }, "Chiudi"))),
+    msg.t && /*#__PURE__*/React.createElement("div", { style: { fontSize: ".78rem", marginTop: ".5rem", color: msg.ok ? "#1e7a3c" : "#b3261e" } }, msg.t));
 }
 function SellModal({
   user,
@@ -17486,7 +17560,7 @@ function ProfileModal({
   }, "Le mie aste"), /*#__PURE__*/React.createElement(MieAste, {
     userId: base.id || user?.id,
     email: user?.email
-  }), /*#__PURE__*/React.createElement(MieVendite, null), /*#__PURE__*/React.createElement(MieiAcquisti, null), /*#__PURE__*/React.createElement("div", {
+  }), /*#__PURE__*/React.createElement(MieVendite, null), /*#__PURE__*/React.createElement(MiePrenotazioniSala, null), /*#__PURE__*/React.createElement(MieiAcquisti, null), /*#__PURE__*/React.createElement("div", {
     style: {
       fontSize: ".66rem",
       letterSpacing: ".1em",
