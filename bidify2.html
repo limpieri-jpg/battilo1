@@ -1313,8 +1313,8 @@ function RiquadroEvento({ item, onApri }) {
     /*#__PURE__*/React.createElement("img", { src: item.img, alt: item.title, style: { display: "block", width: "100%", height: "170px", objectFit: "cover" } }),
     /*#__PURE__*/React.createElement("div", { style: { padding: "1.2rem 1.4rem 1.4rem" } },
       /*#__PURE__*/React.createElement("div", { style: { fontFamily: "'Cormorant Garamond',serif", fontSize: "1.45rem", color: "var(--warm)", lineHeight: 1.2 } }, item.title),
-      fraseBeneficenza(item) && /*#__PURE__*/React.createElement("div", { style: { marginTop: ".7rem", fontSize: ".82rem", color: "#E8C97A", lineHeight: 1.45, padding: ".55rem .7rem", border: "1px solid rgba(232,201,122,.35)", borderRadius: "3px", background: "rgba(232,201,122,.07)", textAlign: "justify", hyphens: "auto", display: "flex", gap: ".45rem", alignItems: "flex-start" }, lang: "it" },
-        /*#__PURE__*/React.createElement("span", { style: { fontSize: "1.3em", lineHeight: 1, flex: "0 0 auto", paddingTop: ".05em" } }, "❤"), /*#__PURE__*/React.createElement("div", { style: { flex: "1 1 auto", minWidth: 0 } }, fraseBeneficenza(item)[0], /*#__PURE__*/React.createElement("strong", { style: { display: "block", marginTop: ".15rem" } }, fraseBeneficenza(item)[1]))),
+      fraseBeneficenza(item) && /*#__PURE__*/React.createElement("div", { style: { marginTop: ".7rem", fontSize: ".82rem", color: "#E8C97A", lineHeight: 1.45, padding: ".55rem .7rem", border: "1px solid rgba(232,201,122,.35)", borderRadius: "3px", background: "rgba(232,201,122,.07)", textAlign: "justify", hyphens: "auto", display: "flex", gap: ".45rem", alignItems: "center" }, lang: "it" },
+        /*#__PURE__*/React.createElement("span", { style: { fontSize: "1.3em", lineHeight: 1, flex: "0 0 auto" } }, "❤"), /*#__PURE__*/React.createElement("div", { style: { flex: "1 1 auto", minWidth: 0 } }, fraseBeneficenza(item)[0], /*#__PURE__*/React.createElement("strong", { style: { display: "block", marginTop: ".15rem" } }, fraseBeneficenza(item)[1]))),
       /*#__PURE__*/React.createElement("div", { style: { display: "flex", gap: "1.5rem", marginTop: "1rem", flexWrap: "wrap" } },
         /*#__PURE__*/React.createElement("div", null,
           /*#__PURE__*/React.createElement("div", { style: { fontSize: ".68rem", color: "rgba(253,250,246,.5)", textTransform: "uppercase", letterSpacing: ".06em" } }, offerte ? "Offerta attuale" : "Prezzo base"),
@@ -2823,7 +2823,7 @@ function DetailModal({
   }, "📍 ", testoUbicazione(item)), item.evento && /*#__PURE__*/React.createElement("div", {
     style: { margin: ".5rem 0 .6rem", padding: ".6rem .85rem", background: "linear-gradient(90deg,rgba(200,133,42,.14),rgba(232,201,122,.1))", border: "1px solid rgba(200,133,42,.45)", borderRadius: "3px" }
   }, /*#__PURE__*/React.createElement("div", { style: { fontSize: ".86rem", fontWeight: 800, letterSpacing: ".1em", textTransform: "uppercase", color: "#9a6414" } }, "🎗 ", item.eventoEtichetta || "Asta evento"),
-    fraseBeneficenza(item) && /*#__PURE__*/React.createElement("div", { style: { fontSize: ".82rem", marginTop: ".25rem", lineHeight: 1.45, textAlign: "justify", hyphens: "auto", display: "flex", gap: ".45rem", alignItems: "flex-start" }, lang: "it" }, /*#__PURE__*/React.createElement("span", { style: { fontSize: "1.3em", lineHeight: 1, flex: "0 0 auto", paddingTop: ".05em", color: "#c0392b" } }, "❤"), /*#__PURE__*/React.createElement("div", { style: { flex: "1 1 auto", minWidth: 0 } }, fraseBeneficenza(item)[0], /*#__PURE__*/React.createElement("strong", { style: { display: "block", marginTop: ".15rem" } }, fraseBeneficenza(item)[1])))), /*#__PURE__*/React.createElement("span", {
+    fraseBeneficenza(item) && /*#__PURE__*/React.createElement("div", { style: { fontSize: ".82rem", marginTop: ".25rem", lineHeight: 1.45, textAlign: "justify", hyphens: "auto", display: "flex", gap: ".45rem", alignItems: "center" }, lang: "it" }, /*#__PURE__*/React.createElement("span", { style: { fontSize: "1.3em", lineHeight: 1, flex: "0 0 auto", color: "#c0392b" } }, "❤"), /*#__PURE__*/React.createElement("div", { style: { flex: "1 1 auto", minWidth: 0 } }, fraseBeneficenza(item)[0], /*#__PURE__*/React.createElement("strong", { style: { display: "block", marginTop: ".15rem" } }, fraseBeneficenza(item)[1])))), /*#__PURE__*/React.createElement("span", {
     className: "mcond"
   }, item.cond), /*#__PURE__*/React.createElement("div", {
     style: {
@@ -4178,25 +4178,25 @@ function SalaPrenota({ valore, onCambia, soloNuova, ora, onOra }) {
       background: attivo ? "#2d6a4f" : abil ? "#fff" : "rgba(180,40,40,.06)", color: attivo ? "#fff" : abil ? "#2d6a4f" : "#b3261e" }
   }, riga1, riga2 ? /*#__PURE__*/React.createElement("br") : null, riga2 ? /*#__PURE__*/React.createElement("span", { style: { fontSize: ".64rem", opacity: .85 } }, riga2) : null);
   const regole = "La sala è disponibile solo nei giorni evidenziati (" + [...new Set(giorni.map(x => GIORNI_SETT[new Date(x.giorno + "T12:00:00").getDay() || 7].toLowerCase()))].join(", ") + ", " + [...new Set(giorni.map(x => x.apre + "–" + x.chiude))].join(" / ") + ").";
-  if (onOra) {
+  if (onOra || soloNuova) {
     const fineV = valore ? minuti(valore.inizio) + valore.durata : 0;
     const fasce = [];
     if (g) for (let a = minuti(g.apre); a < minuti(g.chiude); a += sl) fasce.push(a);
     return /*#__PURE__*/React.createElement("div", { style: { marginBottom: ".9rem" } },
-      /*#__PURE__*/React.createElement("div", { style: { display: "grid", gridTemplateColumns: "1fr 1fr", gap: ".8rem" } },
+      /*#__PURE__*/React.createElement("div", { style: { display: "grid", gridTemplateColumns: onOra ? "1fr 1fr" : "minmax(0, 300px)", gap: ".8rem" } },
         /*#__PURE__*/React.createElement("div", { className: "fg", style: { position: "relative", marginBottom: 0 } },
-          /*#__PURE__*/React.createElement("label", { className: "fl" }, "Data dell'asta *"),
+          /*#__PURE__*/React.createElement("label", { className: "fl" }, onOra ? "Data dell'asta *" : "Giorno *"),
           /*#__PURE__*/React.createElement("button", {
             type: "button", className: "fi", onClick: () => setAperto(!aperto),
             style: { textAlign: "left", cursor: "pointer", display: "flex", justifyContent: "space-between", alignItems: "center", color: giorno ? "inherit" : "var(--muted)" }
           }, giorno ? new Date(giorno + "T12:00:00").toLocaleDateString("it", { weekday: "short", day: "2-digit", month: "2-digit", year: "numeric" }) : "gg/mm/aaaa", /*#__PURE__*/React.createElement("span", null, "📅")),
           aperto && /*#__PURE__*/React.createElement("div", {
             style: { position: "absolute", top: "100%", left: 0, zIndex: 30, marginTop: ".25rem", background: "#fff", borderRadius: "4px", boxShadow: "0 8px 28px rgba(0,0,0,.18)", padding: ".4rem", minWidth: "300px" }
-          }, /*#__PURE__*/React.createElement(MeseSala, { giorni, scelto: giorno, libero: x => slotLiberi(x, x.slot || 60).length > 0 || (x.occupati || []).some(o => o.mio), onScegli: d => { setGiorno(d); onCambia(null); onOra(ora || "", d); setAperto(false); } }))),
-        /*#__PURE__*/React.createElement("div", { className: "fg", style: { marginBottom: 0 } },
+          }, /*#__PURE__*/React.createElement(MeseSala, { giorni, scelto: giorno, libero: x => slotLiberi(x, x.slot || 60).length > 0 || (x.occupati || []).some(o => o.mio), onScegli: d => { setGiorno(d); onCambia(null); onOra && onOra(ora || "", d); setAperto(false); } }))),
+        onOra && /*#__PURE__*/React.createElement("div", { className: "fg", style: { marginBottom: 0 } },
           /*#__PURE__*/React.createElement("label", { className: "fl" }, "Ora inizio *"),
           /*#__PURE__*/React.createElement("input", { className: "fi", type: "time", step: 60, value: ora || "", disabled: !g, onChange: e => onOra(e.target.value, g && g.giorno) }))),
-      /*#__PURE__*/React.createElement("div", { style: { fontSize: ".7rem", color: "var(--muted)", margin: ".35rem 0 .8rem" } }, regole + " L'ora di inizio la decidi tu: deve stare dentro la fascia che prenoti qui sotto."),
+      /*#__PURE__*/React.createElement("div", { style: { fontSize: ".7rem", color: "var(--muted)", margin: ".35rem 0 .8rem" } }, regole + (onOra ? " L'ora di inizio la decidi tu: deve stare dentro la fascia che prenoti qui sotto." : " Scegli il giorno, poi clicca la fascia libera da cui vuoi partire.")),
       g && /*#__PURE__*/React.createElement(React.Fragment, null,
         /*#__PURE__*/React.createElement("div", { style: { display: "flex", alignItems: "baseline", justifyContent: "space-between", flexWrap: "wrap", gap: ".5rem", marginBottom: ".4rem" } },
           /*#__PURE__*/React.createElement("div", { className: "fl", style: { margin: 0 } }, "Prenota la fascia della sala — " + new Date(g.giorno + "T12:00:00").toLocaleDateString("it", { weekday: "long", day: "numeric", month: "long" })),
@@ -4215,7 +4215,7 @@ function SalaPrenota({ valore, onCambia, soloNuova, ora, onOra }) {
             const stato = scelta ? "scelta" : mia ? "tua" : occ ? "occupata" : "libera";
             const col = { scelta: ["#2d6a4f", "#fff", "#2d6a4f"], tua: ["rgba(45,106,79,.12)", "#2d6a4f", "rgba(45,106,79,.5)"], occupata: ["rgba(180,40,40,.07)", "#b3261e", "rgba(180,40,40,.3)"], libera: ["#fff", "#2d6a4f", "rgba(45,106,79,.35)"] }[stato];
             return /*#__PURE__*/React.createElement("button", {
-              key: a, type: "button", disabled: !(puo || mia) || scelta,
+              key: a, type: "button", disabled: !(puo || (mia && !soloNuova)) || scelta,
               onClick: () => { const mio = miei.find(o => a >= minuti(o.inizio) && a < minuti(o.fine)); if (mio) onCambia({ giorno: g.giorno, inizio: mio.inizio, durata: minuti(mio.fine) - minuti(mio.inizio), id: mio.id }); else onCambia({ giorno: g.giorno, inizio: orario(a), durata }); },
               title: puo ? "Prenota da qui " + durataTesto(durata) : "",
               style: { padding: ".3rem .4rem", fontSize: ".72rem", borderRadius: "3px", border: "1px solid " + col[2], background: col[0], color: col[1], cursor: (puo || mia) && !scelta ? "pointer" : "default", textAlign: "center", opacity: !occ && !puo && !scelta ? .45 : 1 }
@@ -9806,6 +9806,7 @@ const oraLocale = d => { const x = new Date(d); x.setMinutes(x.getMinutes() - x.
 const astaDaDB = a => ({
   id: a.id,
   foto: (a.foto_urls && a.foto_urls[0]) || null,
+  fotoUrls: a.foto_urls || [],
   sellerId: a.seller_id,
   evidenza: !!a.in_evidenza,
   evento: !!a.evento_attivo,
@@ -9898,6 +9899,10 @@ function ItemsTab() {
           const m = {}; (st || []).forEach(x => { m[x.auction_id] = x; });
           setStat(m);
         });
+        getSB().from("foto_proposte").select("auction_id").eq("stato", "in_attesa").then(({ data: fp }) => {
+          const m = {}; (fp || []).forEach(x => { m[x.auction_id] = (m[x.auction_id] || 0) + 1; });
+          setFotoInAttesa(m);
+        });
         const ids = [...new Set(righe.map(r => r.sellerId).filter(Boolean))];
         if (!ids.length) { setAste(righe); setCaricamento(false); return; }
         getSB().from("profiles").select("id, nome, cognome, ragione_sociale, codice").in("id", ids).then(({ data: pr }) => {
@@ -9922,6 +9927,7 @@ function ItemsTab() {
     setAste(p => p.map(x => x.id === a.id ? astaDaDB(data) : x));
   };
   const [editAsta, setEditAsta] = React.useState(null); // asta in modifica
+  const [fotoInAttesa, setFotoInAttesa] = React.useState({});
   const [editF, setEditF] = React.useState({});
   const openEdit = async a => {
     setErroreDB("");
@@ -10102,7 +10108,11 @@ function ItemsTab() {
       fontSize: ".7rem",
       color: "rgba(253,250,246,.34)"
     }
-  }, "ID: ", a.id, " · Venditore: ", a.seller, " · ", a.sentAt, /*#__PURE__*/React.createElement("span", { title: "Visite alla scheda (una per persona e per sessione; escluse le tue e quelle del venditore) · condivisioni", style: { marginLeft: ".6rem", color: "rgba(253,250,246,.6)" } }, "👁 ", (stat[a.id] && stat[a.id].visite) || 0, "   📤 ", (stat[a.id] && stat[a.id].condivisioni) || 0))), /*#__PURE__*/React.createElement("div", {
+  }, "ID: ", a.id, " · Venditore: ", a.seller, " · ", a.sentAt, /*#__PURE__*/React.createElement("span", { title: "Visite alla scheda (una per persona e per sessione; escluse le tue e quelle del venditore) · condivisioni", style: { marginLeft: ".6rem", color: "rgba(253,250,246,.6)" } }, "👁 ", (stat[a.id] && stat[a.id].visite) || 0, "   📤 ", (stat[a.id] && stat[a.id].condivisioni) || 0), fotoInAttesa[a.id] > 0 && /*#__PURE__*/React.createElement("span", {
+    onClick: () => openEdit(a),
+    title: "Il venditore ha proposto nuove foto: aprile in Modifica per approvarle",
+    style: { marginLeft: ".6rem", cursor: "pointer", color: "#1C1A17", background: "#E8C97A", padding: ".08rem .45rem", borderRadius: "2px", fontWeight: 700 }
+  }, "📷 ", fotoInAttesa[a.id], fotoInAttesa[a.id] === 1 ? " foto da approvare" : " foto da approvare"))), /*#__PURE__*/React.createElement("div", {
     style: {
       display: "flex",
       gap: ".45rem",
@@ -10274,7 +10284,14 @@ function ItemsTab() {
     style: {
       padding: "1.3rem"
     }
-  }, /*#__PURE__*/React.createElement("div", {
+  }, /*#__PURE__*/React.createElement(GestioneFotoAdmin, {
+    astaId: editAsta.id,
+    fotoIniziali: editAsta.fotoUrls || [],
+    onCambio: (urls, restanti) => {
+      setAste(p => p.map(x => x.id === editAsta.id ? { ...x, fotoUrls: urls, foto: urls[0] || null } : x));
+      setFotoInAttesa(m => ({ ...m, [editAsta.id]: restanti }));
+    }
+  }), /*#__PURE__*/React.createElement("div", {
     style: {
       fontSize: ".66rem",
       letterSpacing: ".09em",
@@ -12972,7 +12989,7 @@ function DocumentiImmobiliAdmin() {
 }
 // Registro delle attività (log): chi ha fatto cosa e quando. Solo super amministratore.
 const AREE_LOG = [["", "Tutto"], ["accesso", "Accessi e account"], ["bids,autobid", "Offerte"], ["deposits", "Cauzioni"], ["auctions,auction_private", "Lotti"], ["auction_participants", "Iscrizioni alle aste"], ["gara_sessions,gara_messages", "Gara in sala e chat"], ["profiles", "Profili"], ["documenti_immobile,accessi_immobile,visioni_documenti,visite_immobile", "Immobili: documenti, patti, visite"], ["accettazioni,documenti_legali", "Condizioni e mandati"], ["sala_prenotazioni", "Prenotazioni sala"], ["consegne,royalties", "Consegne e commissioni"], ["impostazioni,categorie,sottocategorie", "Impostazioni e categorie"], ["richieste_correzione,watchlist", "Altro"]];
-const NOMI_TAB_LOG = { accesso: "Account", bids: "Offerta", autobid: "Offerta automatica", deposits: "Cauzione", auctions: "Lotto", auction_private: "Dati riservati del lotto", auction_participants: "Iscrizione all'asta", gara_sessions: "Gara in sala", gara_messages: "Messaggio in chat", profiles: "Profilo", documenti_immobile: "Documento immobile", accessi_immobile: "Patto di riservatezza", visioni_documenti: "Documento consultato", visite_immobile: "Visita immobile", accettazioni: "Sottoscrizione", documenti_legali: "Testo legale", sala_prenotazioni: "Prenotazione sala", consegne: "Consegna", royalties: "Commissione", impostazioni: "Impostazioni", categorie: "Categoria", sottocategorie: "Sottocategoria", richieste_correzione: "Richiesta di correzione", watchlist: "Lista dei preferiti" };
+const NOMI_TAB_LOG = { accesso: "Account", bids: "Offerta", autobid: "Offerta automatica", deposits: "Cauzione", auctions: "Lotto", auction_private: "Dati riservati del lotto", auction_participants: "Iscrizione all'asta", gara_sessions: "Gara in sala", gara_messages: "Messaggio in chat", profiles: "Profilo", documenti_immobile: "Documento immobile", accessi_immobile: "Patto di riservatezza", visioni_documenti: "Documento consultato", visite_immobile: "Visita immobile", accettazioni: "Sottoscrizione", documenti_legali: "Testo legale", sala_prenotazioni: "Prenotazione sala", consegne: "Consegna", royalties: "Commissione", impostazioni: "Impostazioni", categorie: "Categoria", sottocategorie: "Sottocategoria", richieste_correzione: "Richiesta di correzione", watchlist: "Lista dei preferiti", foto_proposte: "Foto proposta" };
 const AZIONI_LOG = { INSERT: "· inserimento", UPDATE: "· modifica", DELETE: "· eliminazione", ACCESSO: "· accesso effettuato", REGISTRAZIONE: "· creazione", EMAIL_CONFERMATA: "· email confermata", PASSWORD_CAMBIATA: "· password cambiata", EMAIL_CAMBIATA: "· email cambiata" };
 const valLog = v => v === null || v === undefined ? "—" : typeof v === "object" ? JSON.stringify(v) : String(v);
 const riassuntoLog = r => {
@@ -16942,6 +16959,137 @@ const CATEGORIE_ASTA = ["Arte", "Arredamento", "Elettronica", "Abbigliamento", "
 const CONDIZIONI_ASTA = ["Nuovo", "Ottimo", "Buono", "Discreto", "Da restaurare"];
 const etichettaStato = s => ({ bozza: "In attesa di pubblicazione", in_revisione: "In revisione", approvata: "Approvata", attiva: "In corso", conclusa: "Conclusa", aggiudicata: "Aggiudicata", annullata: "Annullata", rifiutata: "Rifiutata" })[s] || s;
 const coloreStato = s => s === "attiva" || s === "approvata" || s === "aggiudicata" ? "#1e7a3c" : s === "rifiutata" || s === "annullata" ? "#b3261e" : "var(--amber)";
+/* ─── FOTO DEL LOTTO: caricamento, gestione admin, proposte del venditore ─── */
+const MAX_FOTO_LOTTO = 10;
+async function caricaFotoLotto(file, userId) {
+  if (!/^image\//.test(file.type)) throw new Error("«" + file.name + "» non è un'immagine.");
+  if (file.size > 10 * 1024 * 1024) throw new Error("«" + file.name + "» supera 10 MB.");
+  const est = (file.type.split("/")[1] || "jpg").replace("jpeg", "jpg");
+  const path = userId + "/" + Date.now() + "-" + Math.random().toString(36).slice(2, 8) + "." + est;
+  const { error } = await getSB().storage.from("auction-photos").upload(path, file, { contentType: file.type, upsert: false });
+  if (error) throw new Error(file.name + ": " + error.message);
+  return getSB().storage.from("auction-photos").getPublicUrl(path).data.publicUrl;
+}
+function GestioneFotoAdmin({ astaId, fotoIniziali, onCambio }) {
+  const [foto, setFoto] = React.useState(fotoIniziali || []);
+  const [proposte, setProposte] = React.useState([]);
+  const [busy, setBusy] = React.useState(false);
+  const [msg, setMsg] = React.useState("");
+  const inputRef = React.useRef(null);
+  const leggi = React.useCallback(async () => {
+    if (!window.supabase || !astaId) return;
+    const [a, p] = await Promise.all([
+      getSB().from("auctions").select("foto_urls").eq("id", astaId).single(),
+      getSB().from("foto_proposte").select("id, url, created_at").eq("auction_id", astaId).eq("stato", "in_attesa").order("created_at")
+    ]);
+    if (!a.error) setFoto(a.data.foto_urls || []);
+    if (!p.error) setProposte(p.data || []);
+    return { foto: a.data ? a.data.foto_urls || [] : null, proposte: p.data || [] };
+  }, [astaId]);
+  React.useEffect(() => { leggi(); }, [leggi]);
+  const salva = async nuove => {
+    setBusy(true); setMsg("");
+    const { error } = await getSB().from("auctions").update({ foto_urls: nuove }).eq("id", astaId);
+    setBusy(false);
+    if (error) { setMsg("❌ Non salvato: " + error.message); return; }
+    setFoto(nuove);
+    onCambio && onCambio(nuove, proposte.length);
+  };
+  const aggiungi = async e => {
+    const files = [...(e.target.files || [])];
+    e.target.value = "";
+    if (!files.length) return;
+    if (foto.length + files.length > MAX_FOTO_LOTTO) { setMsg("❌ Al massimo " + MAX_FOTO_LOTTO + " foto per lotto: ne puoi aggiungere ancora " + (MAX_FOTO_LOTTO - foto.length) + "."); return; }
+    setBusy(true); setMsg("");
+    try {
+      const { data: u } = await getSB().auth.getUser();
+      const nuove = [];
+      for (const f of files) nuove.push(await caricaFotoLotto(f, u.user.id));
+      setBusy(false);
+      await salva([...foto, ...nuove]);
+    } catch (err) { setBusy(false); setMsg("❌ " + err.message); }
+  };
+  const decidi = async (pr, ok) => {
+    setBusy(true); setMsg("");
+    const { error } = await getSB().rpc("decidi_foto", { p_id: pr.id, p_approva: ok });
+    setBusy(false);
+    if (error) { setMsg("❌ " + String(error.message).replace(/^.*?:\s*/, "")); return; }
+    const r = await leggi();
+    if (r && r.foto) onCambio && onCambio(r.foto, r.proposte.length);
+  };
+  const miniatura = (url, i, extra) => /*#__PURE__*/React.createElement("div", {
+    key: url, style: { position: "relative", width: "92px" }
+  }, /*#__PURE__*/React.createElement("a", { href: url, target: "_blank", rel: "noopener" }, /*#__PURE__*/React.createElement("img", {
+    src: url, alt: "", style: { display: "block", width: "92px", height: "70px", objectFit: "cover", borderRadius: "2px", border: i === 0 && !extra ? "2px solid #E8C97A" : "1px solid rgba(253,250,246,.15)" }
+  })), extra);
+  const btn = (testo, onClick, titolo, colore) => /*#__PURE__*/React.createElement("button", {
+    type: "button", disabled: busy, onClick, title: titolo,
+    style: { flex: 1, fontSize: ".62rem", padding: ".18rem 0", background: "rgba(253,250,246,.06)", border: "1px solid rgba(253,250,246,.15)", borderRadius: "2px", color: colore || "rgba(253,250,246,.75)", cursor: busy ? "wait" : "pointer" }
+  }, testo);
+  return /*#__PURE__*/React.createElement("div", { style: { marginBottom: "1.6rem" } },
+    /*#__PURE__*/React.createElement("div", { style: { fontSize: ".66rem", letterSpacing: ".09em", textTransform: "uppercase", color: "rgba(253,250,246,.4)", marginBottom: ".7rem" } }, "Foto (", foto.length, "/", MAX_FOTO_LOTTO, ") — la prima è la principale"),
+    /*#__PURE__*/React.createElement("div", { style: { display: "flex", flexWrap: "wrap", gap: ".6rem" } },
+      foto.map((url, i) => miniatura(url, i, /*#__PURE__*/React.createElement("div", { style: { display: "flex", gap: ".2rem", marginTop: ".25rem" } },
+        i > 0 && btn("★", () => salva([url, ...foto.filter((_, j) => j !== i)]), "Rendi principale"),
+        i > 0 && btn("◀", () => { const n = [...foto]; [n[i - 1], n[i]] = [n[i], n[i - 1]]; salva(n); }, "Sposta a sinistra"),
+        btn("✕", async () => { if (await chiediDialogo({ titolo: "Togliere questa foto dal lotto?", testo: "La foto non sarà più visibile nella scheda.", confermaTesto: "Togli la foto", pericolo: true })) salva(foto.filter((_, j) => j !== i)); }, "Togli dal lotto", "#e05c4e")))),
+      foto.length < MAX_FOTO_LOTTO && /*#__PURE__*/React.createElement("button", {
+        type: "button", disabled: busy, onClick: () => inputRef.current && inputRef.current.click(),
+        style: { width: "92px", height: "70px", border: "1px dashed rgba(232,201,122,.5)", background: "transparent", color: "#E8C97A", borderRadius: "2px", cursor: "pointer", fontSize: ".7rem" }
+      }, busy ? "…" : "+ Aggiungi foto"),
+      /*#__PURE__*/React.createElement("input", { ref: inputRef, type: "file", accept: "image/*", multiple: true, style: { display: "none" }, onChange: aggiungi })),
+    proposte.length > 0 && /*#__PURE__*/React.createElement("div", { style: { marginTop: "1rem", padding: ".8rem", border: "1px solid rgba(232,201,122,.4)", borderRadius: "3px", background: "rgba(232,201,122,.06)" } },
+      /*#__PURE__*/React.createElement("div", { style: { fontSize: ".74rem", color: "#E8C97A", marginBottom: ".6rem", fontWeight: 600 } }, "📷 Foto proposte dal venditore (", proposte.length, ") — compaiono nel lotto solo se le approvi"),
+      /*#__PURE__*/React.createElement("div", { style: { display: "flex", flexWrap: "wrap", gap: ".6rem" } },
+        proposte.map(pr => miniatura(pr.url, 1, /*#__PURE__*/React.createElement("div", { style: { display: "flex", gap: ".2rem", marginTop: ".25rem" } },
+          btn("✓ Approva", () => decidi(pr, true), "Aggiungi la foto al lotto", "#6fcf97"),
+          btn("✕", () => decidi(pr, false), "Rifiuta", "#e05c4e")))))),
+    msg && /*#__PURE__*/React.createElement("div", { style: { fontSize: ".74rem", marginTop: ".6rem", color: msg.startsWith("❌") ? "#e05c4e" : "#6fcf97" } }, msg));
+}
+function ProponiFotoVenditore({ asta, userId }) {
+  const [inAttesa, setInAttesa] = React.useState([]);
+  const [busy, setBusy] = React.useState(false);
+  const [msg, setMsg] = React.useState("");
+  const inputRef = React.useRef(null);
+  const leggi = React.useCallback(() => {
+    if (!window.supabase) return;
+    getSB().from("foto_proposte").select("id, url, stato, created_at").eq("auction_id", asta.id).order("created_at", { ascending: false }).then(({ data }) => setInAttesa(data || []));
+  }, [asta.id]);
+  React.useEffect(leggi, [leggi]);
+  const chiusa = ["aggiudicata", "conclusa", "annullata", "rifiutata"].includes(asta.status);
+  const attese = inAttesa.filter(p => p.stato === "in_attesa");
+  const pubblicate = (asta.foto_urls || []).length;
+  const restano = MAX_FOTO_LOTTO - pubblicate - attese.length;
+  const invia = async e => {
+    const files = [...(e.target.files || [])];
+    e.target.value = "";
+    if (!files.length) return;
+    if (files.length > restano) { setMsg("❌ Puoi proporre ancora " + Math.max(0, restano) + " foto (massimo " + MAX_FOTO_LOTTO + " per lotto, comprese quelle in attesa)."); return; }
+    setBusy(true); setMsg("");
+    try {
+      for (const f of files) {
+        const url = await caricaFotoLotto(f, userId);
+        const { error } = await getSB().from("foto_proposte").insert({ auction_id: asta.id, url });
+        if (error) throw new Error(error.message);
+      }
+      setMsg("✓ Inviate: compariranno nel lotto dopo l'approvazione dell'amministrazione.");
+      leggi();
+    } catch (err) { setMsg("❌ Non inviate: " + err.message); }
+    setBusy(false);
+  };
+  if (chiusa && !attese.length) return null;
+  return /*#__PURE__*/React.createElement("div", { style: { marginTop: ".6rem", fontSize: ".74rem" } },
+    !chiusa && /*#__PURE__*/React.createElement("button", {
+      type: "button", disabled: busy || restano <= 0, onClick: () => inputRef.current && inputRef.current.click(),
+      style: { fontSize: ".72rem", padding: ".3rem .7rem", border: "1px solid var(--amber)", background: "transparent", color: "var(--amber)", borderRadius: "2px", cursor: busy ? "wait" : "pointer" }
+    }, busy ? "Invio in corso…" : restano <= 0 ? "Hai raggiunto " + MAX_FOTO_LOTTO + " foto" : "📷 Aggiungi foto"),
+    /*#__PURE__*/React.createElement("input", { ref: inputRef, type: "file", accept: "image/*", multiple: true, style: { display: "none" }, onChange: invia }),
+    attese.length > 0 && /*#__PURE__*/React.createElement("div", { style: { marginTop: ".5rem", color: "var(--muted)" } },
+      "⏳ ", attese.length, attese.length === 1 ? " foto in attesa" : " foto in attesa", " di approvazione",
+      /*#__PURE__*/React.createElement("div", { style: { display: "flex", gap: ".35rem", marginTop: ".35rem", flexWrap: "wrap" } },
+        attese.map(p => /*#__PURE__*/React.createElement("img", { key: p.id, src: p.url, alt: "", style: { width: "54px", height: "42px", objectFit: "cover", borderRadius: "2px", opacity: .75, border: "1px dashed var(--amber)" } })))),
+    msg && /*#__PURE__*/React.createElement("div", { style: { marginTop: ".4rem", color: msg.startsWith("❌") ? "var(--red)" : "#1e7a3c" } }, msg));
+}
 function MieAste({
   userId,
   email
@@ -16955,7 +17103,7 @@ function MieAste({
       return;
     }
     setCaricamento(true);
-    getSB().from("auctions").select("id, titolo, categoria, status, prezzo_base, tipo_asta, created_at, saldo_stato").eq("seller_id", userId).order("created_at", {
+    getSB().from("auctions").select("id, titolo, categoria, status, prezzo_base, tipo_asta, created_at, saldo_stato, foto_urls").eq("seller_id", userId).order("created_at", {
       ascending: false
     }).then(({
       data,
@@ -17071,7 +17219,10 @@ function MieAste({
       color: "var(--muted)",
       marginTop: ".3rem"
     }
-  }, "Le aste vengono modificate dall'amministrazione: scrivi cosa va corretto e ci pensiamo noi."), a.categoria === "Immobili" && /*#__PURE__*/React.createElement(DocumentiImmobileVenditore, {
+  }, "Le aste vengono modificate dall'amministrazione: scrivi cosa va corretto e ci pensiamo noi. Le foto in più puoi aggiungerle tu: compaiono dopo la nostra approvazione."), /*#__PURE__*/React.createElement(ProponiFotoVenditore, {
+    asta: a,
+    userId: userId
+  }), a.categoria === "Immobili" && /*#__PURE__*/React.createElement(DocumentiImmobileVenditore, {
     auctionId: a.id,
     sellerId: userId
   }), correzioneSu && correzioneSu.id === a.id && /*#__PURE__*/React.createElement("div", {
@@ -17661,6 +17812,59 @@ const CAMPI_PROFILO = [{
   full: true,
   ph: "IT60X0542811101000000123456"
 }];
+function SchedeProfilo({ scheda, onScheda, venditore }) {
+  const voci = [["dati", "👤 I miei dati"], ["compro", "🛒 Compro"]].concat(venditore ? [["vendo", "🏪 Vendo"], ["sala", "🏛️ Sala"]] : []);
+  return /*#__PURE__*/React.createElement("div", {
+    style: { display: "flex", gap: ".3rem", borderBottom: "1px solid var(--border)", marginBottom: "1.2rem", flexWrap: "wrap" }
+  }, voci.map(([k, l]) => /*#__PURE__*/React.createElement("button", {
+    key: k, type: "button", onClick: () => onScheda(k),
+    style: { border: "none", borderBottom: "2px solid " + (scheda === k ? "var(--amber)" : "transparent"), background: "none", padding: ".55rem .8rem", marginBottom: "-1px", cursor: "pointer", fontFamily: "'DM Sans',sans-serif", fontSize: ".8rem", fontWeight: scheda === k ? 700 : 400, color: scheda === k ? "var(--char)" : "var(--muted)" }
+  }, l)));
+}
+// Aste in cui l'utente si è iscritto, ha versato la cauzione o ha fatto offerte (non le sue in vendita)
+function AsteACuiPartecipo() {
+  const [righe, setRighe] = React.useState(null);
+  const [err, setErr] = React.useState("");
+  React.useEffect(() => {
+    if (!window.supabase) { setRighe([]); return; }
+    getSB().rpc("mie_partecipazioni").then(({ data, error }) => { if (error) setErr(error.message); setRighe(data || []); });
+  }, []);
+  if (righe === null) return /*#__PURE__*/React.createElement("div", { style: { fontSize: ".78rem", color: "var(--muted)" } }, "Lettura delle tue partecipazioni…");
+  if (err) return /*#__PURE__*/React.createElement("div", { style: { fontSize: ".78rem", color: "var(--red)" } }, "Non è stato possibile leggere le tue partecipazioni: ", err);
+  if (!righe.length) return /*#__PURE__*/React.createElement("div", { style: { fontSize: ".8rem", color: "var(--muted)" } }, "Non stai partecipando a nessuna asta. Quando ti iscrivi o versi una cauzione, la trovi qui.");
+  const eu = n => "€ " + Number(n).toLocaleString("it", { minimumFractionDigits: 0, maximumFractionDigits: 2 });
+  const quando = r => {
+    if (r.tipo_asta === "mista" && r.mista_data) return "In sala il " + new Date(r.mista_data + "T12:00:00").toLocaleDateString("it", { day: "numeric", month: "long" }) + (r.mista_ora ? " alle " + String(r.mista_ora).slice(0, 5) : "");
+    const d = r.data_fine || r.data_inizio;
+    if (!d) return "";
+    return (r.data_fine ? (new Date(d) > new Date() ? "Termina il " : "Terminata il ") : "Inizia il ") + new Date(d).toLocaleString("it", { day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" });
+  };
+  const esito = r => {
+    const chiusa = ["aggiudicata", "conclusa", "annullata", "rifiutata"].includes(r.stato_asta);
+    if (r.stato_asta === "aggiudicata") return r.sono_il_migliore ? ["🏆 Aggiudicata a te", "#1e7a3c"] : ["Aggiudicata ad altri", "var(--muted)"];
+    if (chiusa) return [etichettaStato(r.stato_asta), "var(--muted)"];
+    if (r.mia_offerta != null) return r.sono_il_migliore ? ["✓ Sei il miglior offerente", "#1e7a3c"] : ["⚠ La tua offerta è stata superata", "#b3261e"];
+    return ["In corso", "var(--amber)"];
+  };
+  const cauz = { attesa: "in attesa di verifica", versata: "versata", restituita: "restituita", trattenuta: "trattenuta", acquisita: "acquisita" };
+  return /*#__PURE__*/React.createElement("div", null, righe.map(r => {
+    const [es, col] = esito(r);
+    return /*#__PURE__*/React.createElement("div", {
+      key: r.auction_id,
+      style: { display: "flex", gap: ".8rem", border: "1px solid var(--border)", borderRadius: "2px", padding: ".75rem", marginBottom: ".6rem", background: "var(--cream)" }
+    }, r.foto && /*#__PURE__*/React.createElement("img", { src: r.foto, alt: "", style: { width: "72px", height: "56px", objectFit: "cover", borderRadius: "2px", flex: "0 0 auto" } }),
+      /*#__PURE__*/React.createElement("div", { style: { flex: 1, minWidth: 0 } },
+        /*#__PURE__*/React.createElement("div", { style: { display: "flex", justifyContent: "space-between", gap: ".6rem", alignItems: "baseline" } },
+          /*#__PURE__*/React.createElement("a", { href: "?lotto=" + r.auction_id, style: { fontFamily: "Georgia,serif", fontSize: ".98rem", color: "inherit", textDecoration: "none" } }, r.titolo),
+          /*#__PURE__*/React.createElement("span", { style: { fontSize: ".7rem", fontWeight: 600, color: col, whiteSpace: "nowrap" } }, es)),
+        /*#__PURE__*/React.createElement("div", { style: { fontSize: ".72rem", color: "var(--muted)", marginTop: ".2rem" } }, [({ sincrona: "Sincrona", asincrona: "Asincrona", mista: "Mista (in sala)" })[r.tipo_asta] || r.tipo_asta, quando(r)].filter(Boolean).join(" · ")),
+        /*#__PURE__*/React.createElement("div", { style: { fontSize: ".74rem", marginTop: ".35rem", display: "flex", gap: ".9rem", flexWrap: "wrap" } },
+          /*#__PURE__*/React.createElement("span", null, "Iscrizione: ", /*#__PURE__*/React.createElement("strong", null, r.iscritto ? (r.abilitato ? "abilitato" : "in attesa di abilitazione") : "—")),
+          /*#__PURE__*/React.createElement("span", null, "Cauzione: ", /*#__PURE__*/React.createElement("strong", null, r.cauzione_stato ? eu(r.cauzione_importo) + " " + (cauz[r.cauzione_stato] || r.cauzione_stato) : "—")),
+          /*#__PURE__*/React.createElement("span", null, "La tua offerta: ", /*#__PURE__*/React.createElement("strong", null, r.mia_offerta != null ? eu(r.mia_offerta) : "—")),
+          /*#__PURE__*/React.createElement("span", null, "Offerta migliore: ", /*#__PURE__*/React.createElement("strong", null, r.offerta_migliore != null ? eu(r.offerta_migliore) + " (" + r.n_offerte + (r.n_offerte === 1 ? " offerta)" : " offerte)") : "nessuna")))));
+  }));
+}
 function ProfileModal({
   user,
   sbProfile,
@@ -17673,6 +17877,7 @@ function ProfileModal({
   const [saving, setSaving] = useState(false);
   const [err, setErr] = useState("");
   const [ok, setOk] = useState("");
+  const [scheda, setScheda] = useState("dati");
   const base = sbProfile || {};
   const [f, setF] = useState(() => {
     const o = {};
@@ -17837,7 +18042,11 @@ function ProfileModal({
     style: {
       color: "var(--muted)"
     }
-  }, " · ✓ verificato")))), /*#__PURE__*/React.createElement("div", {
+  }, " · ✓ verificato")))), /*#__PURE__*/React.createElement(SchedeProfilo, {
+    scheda: scheda,
+    onScheda: v => { setScheda(v); setEdit(false); },
+    venditore: !!user?.isSeller || base.ruolo === "admin"
+  }), scheda === "dati" && /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement("div", {
     style: {
       fontSize: ".66rem",
       letterSpacing: ".1em",
@@ -17951,26 +18160,16 @@ function ProfileModal({
     }
   }, "Iscritto dal ", new Date(base.created_at).toLocaleDateString("it-IT")), /*#__PURE__*/React.createElement(VerificaAccount, {
     user: { id: base.id || user?.id }
-  }), /*#__PURE__*/React.createElement("div", {
-    style: {
-      fontSize: ".66rem",
-      letterSpacing: ".1em",
-      textTransform: "uppercase",
-      color: "var(--muted)",
-      margin: "1.6rem 0 .6rem"
-    }
+  })), scheda === "vendo" && /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement("div", {
+    style: { fontSize: ".66rem", letterSpacing: ".1em", textTransform: "uppercase", color: "var(--muted)", margin: "1.2rem 0 .6rem" }
   }, "Le mie aste"), /*#__PURE__*/React.createElement(MieAste, {
     userId: base.id || user?.id,
     email: user?.email
-  }), /*#__PURE__*/React.createElement(MieVendite, null), /*#__PURE__*/React.createElement(MiePrenotazioniSala, null), /*#__PURE__*/React.createElement(MieiAcquisti, null), /*#__PURE__*/React.createElement("div", {
-    style: {
-      fontSize: ".66rem",
-      letterSpacing: ".1em",
-      textTransform: "uppercase",
-      color: "var(--muted)",
-      margin: "1.6rem 0 .6rem"
-    }
-  }, "I lotti che seguo"), /*#__PURE__*/React.createElement(LottiSeguiti, null), /*#__PURE__*/React.createElement("div", {
+  }), /*#__PURE__*/React.createElement(MieVendite, null)), scheda === "compro" && /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement("div", {
+    style: { fontSize: ".66rem", letterSpacing: ".1em", textTransform: "uppercase", color: "var(--muted)", margin: "1.2rem 0 .6rem" }
+  }, "Aste a cui partecipo"), /*#__PURE__*/React.createElement(AsteACuiPartecipo, null), /*#__PURE__*/React.createElement(MieiAcquisti, null), /*#__PURE__*/React.createElement("div", {
+    style: { fontSize: ".66rem", letterSpacing: ".1em", textTransform: "uppercase", color: "var(--muted)", margin: "1.2rem 0 .6rem" }
+  }, "I lotti che seguo"), /*#__PURE__*/React.createElement(LottiSeguiti, null)), scheda === "sala" && /*#__PURE__*/React.createElement(MiePrenotazioniSala, null), /*#__PURE__*/React.createElement("div", {
     style: {
       display: "flex",
       gap: ".7rem",
