@@ -9790,6 +9790,7 @@ function ItemsTab() {
   const [erroreDB, setErroreDB] = React.useState("");
   const [fStato, setFStato] = React.useState("tutte");
   const [fTipo, setFTipo] = React.useState("tutte");
+  const [stat, setStat] = React.useState({});
 
   const ricarica = React.useCallback(() => {
     if (!window.supabase) { setAste(DEMO_ASTE); setCaricamento(false); return; }
@@ -9798,6 +9799,10 @@ function ItemsTab() {
       .then(({ data, error }) => {
         if (error) { setErroreDB(error.message); setCaricamento(false); return; }
         const righe = (data || []).map(astaDaDB);
+        getSB().from("statistiche_lotti").select("auction_id, visite, condivisioni").then(({ data: st }) => {
+          const m = {}; (st || []).forEach(x => { m[x.auction_id] = x; });
+          setStat(m);
+        });
         const ids = [...new Set(righe.map(r => r.sellerId).filter(Boolean))];
         if (!ids.length) { setAste(righe); setCaricamento(false); return; }
         getSB().from("profiles").select("id, nome, cognome, ragione_sociale, codice").in("id", ids).then(({ data: pr }) => {
@@ -10002,7 +10007,7 @@ function ItemsTab() {
       fontSize: ".7rem",
       color: "rgba(253,250,246,.34)"
     }
-  }, "ID: ", a.id, " · Venditore: ", a.seller, " · ", a.sentAt)), /*#__PURE__*/React.createElement("div", {
+  }, "ID: ", a.id, " · Venditore: ", a.seller, " · ", a.sentAt, /*#__PURE__*/React.createElement("span", { title: "Visite alla scheda (una per persona e per sessione; escluse le tue e quelle del venditore) · condivisioni", style: { marginLeft: ".6rem", color: "rgba(253,250,246,.6)" } }, "👁 ", (stat[a.id] && stat[a.id].visite) || 0, "   📤 ", (stat[a.id] && stat[a.id].condivisioni) || 0))), /*#__PURE__*/React.createElement("div", {
     style: {
       display: "flex",
       gap: ".45rem",
@@ -13243,16 +13248,17 @@ function CondividiLotto({ item }) {
   const prezzo = item.bestBid || item.price || item.basePrice;
   const fine = item.dataFine ? " · chiude il " + new Date(item.dataFine).toLocaleDateString("it") : item.mistaData ? " · gara il " + new Date(item.mistaData + "T12:00:00").toLocaleDateString("it") : "";
   const testo = "Guarda questo lotto su Bidify: " + item.title + (prezzo ? " · " + (item.bids ? "offerta attuale" : "base d'asta") + " € " + Number(prezzo).toLocaleString("it") : "") + fine;
+  const conta = () => { if (window.supabase) getSB().rpc("conta_evento_lotto", { p_auction: item.id, p_tipo: "condivisione" }).then(() => {}); };
   const condividi = async () => {
     if (navigator.share && /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent)) {
-      try { await navigator.share({ title: item.title, text: testo, url }); } catch (e) {}
+      try { await navigator.share({ title: item.title, text: testo, url }); conta(); } catch (e) {}
       return;
     }
     setAperto(!aperto);
   };
   const copia = async () => {
     try { await navigator.clipboard.writeText(testo + " " + url); } catch (e) { const t = document.createElement("textarea"); t.value = testo + " " + url; document.body.appendChild(t); t.select(); try { document.execCommand("copy"); } catch (e2) {} t.remove(); }
-    setCopiato(true); setTimeout(() => { setCopiato(false); setAperto(false); }, 1500);
+    conta(); setCopiato(true); setTimeout(() => { setCopiato(false); setAperto(false); }, 1500);
   };
   const voce = { display: "flex", alignItems: "center", gap: ".5rem", width: "100%", textAlign: "left", background: "transparent", border: "none", padding: ".5rem .9rem", fontSize: ".82rem", cursor: "pointer", color: "#1C1A17", textDecoration: "none", fontFamily: "'DM Sans',sans-serif", whiteSpace: "nowrap" };
   return /*#__PURE__*/React.createElement("span", { style: { position: "relative", flexShrink: 0 } },
@@ -13264,8 +13270,8 @@ function CondividiLotto({ item }) {
       style: { position: "absolute", right: 0, top: "100%", marginTop: ".3rem", zIndex: 80, background: "#fff", border: "1px solid var(--border)", borderRadius: "6px", boxShadow: "0 8px 24px rgba(0,0,0,.15)", padding: ".3rem 0", minWidth: "210px" }
     },
       /*#__PURE__*/React.createElement("button", { type: "button", style: voce, onClick: copia }, copiato ? "✓ Link copiato" : "🔗 Copia il link"),
-      /*#__PURE__*/React.createElement("a", { style: voce, href: "https://wa.me/?text=" + encodeURIComponent(testo + " " + url), target: "_blank", rel: "noopener", onClick: () => setAperto(false) }, "💬 WhatsApp"),
-      /*#__PURE__*/React.createElement("a", { style: voce, href: "mailto:?subject=" + encodeURIComponent("Un lotto su Bidify: " + item.title) + "&body=" + encodeURIComponent(testo + "\n\n" + url), onClick: () => setAperto(false) }, "✉️ Invia per mail")));
+      /*#__PURE__*/React.createElement("a", { style: voce, href: "https://wa.me/?text=" + encodeURIComponent(testo + " " + url), target: "_blank", rel: "noopener", onClick: () => { conta(); setAperto(false); } }, "💬 WhatsApp"),
+      /*#__PURE__*/React.createElement("a", { style: voce, href: "mailto:?subject=" + encodeURIComponent("Un lotto su Bidify: " + item.title) + "&body=" + encodeURIComponent(testo + "\n\n" + url), onClick: () => { conta(); setAperto(false); } }, "✉️ Invia per mail")));
 }
 function RiepilogoCosti(p) {
   const riga = (k, v, extra) => /*#__PURE__*/React.createElement("div", {
@@ -18071,6 +18077,13 @@ function App() {
   // che ci siano aste che non esistono.
   const [items, setItems] = useState(() => window.supabase ? [] : ITEMS);
   const [loadingAuctions, setLoadingAuctions] = useState(() => !!window.supabase);
+  // Visite ai lotti: una per lotto e per sessione del browser
+  React.useEffect(() => {
+    if (!selItem || !window.supabase) return;
+    const k = "bidify_visto_" + selItem.id;
+    try { if (sessionStorage.getItem(k)) return; sessionStorage.setItem(k, "1"); } catch (e) {}
+    getSB().rpc("conta_evento_lotto", { p_auction: selItem.id, p_tipo: "visita" }).then(() => {});
+  }, [selItem && selItem.id]);
   // Link diretto a un lotto: ?lotto=<id>
   const lottoDaLink = React.useRef(new URLSearchParams(window.location.search).get("lotto"));
   React.useEffect(() => {
