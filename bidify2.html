@@ -4032,8 +4032,10 @@ function SalaPrenota({ valore, onCambia }) {
   const [durata, setDurata] = React.useState(valore ? valore.durata : 60);
   React.useEffect(() => {
     if (!window.supabase) { setGiorni([]); return; }
-    getSB().rpc("sala_giorni", { p_settimane: 12 }).then(({ data }) => setGiorni(data || []));
-    getSB().rpc("sala_tariffa").then(({ data }) => { const t = Array.isArray(data) ? data[0] : data; if (t) setTar(t); });
+    getSB().rpc("sala_tariffa").then(({ data }) => {
+      const t = Array.isArray(data) ? data[0] : data; if (t) setTar(t);
+      getSB().rpc("sala_giorni", { p_settimane: (t && t.settimane) || 12 }).then(({ data: g }) => setGiorni(g || []));
+    });
   }, []);
   if (giorni === null) return /*#__PURE__*/React.createElement("div", { style: { fontSize: ".74rem", color: "var(--muted)", marginBottom: ".8rem" } }, "Controllo la disponibilità della sala…");
   if (!giorni.length) return /*#__PURE__*/React.createElement("div", { style: { fontSize: ".74rem", color: "#b3261e", marginBottom: ".8rem" } }, "Al momento non ci sono date disponibili per la sala.");
@@ -4078,6 +4080,17 @@ function SalaPrenota({ valore, onCambia }) {
       /*#__PURE__*/React.createElement("div", { style: { fontSize: ".7rem", color: "var(--muted)", marginTop: ".2rem" } }, "La gara in sala la conduce il banditore di Bidify.")));
 }
 // Calendario della sala per l'admin: un riquadro per giorno, fasce di un'ora
+// Giorni di sala calcolati dalle fasce impostate (anche prima di salvarle)
+const giorniDaFasce = (fasce, settimane, dal) => {
+  const out = []; const oggi = dal ? new Date(dal + "T12:00:00") : new Date(); oggi.setHours(12, 0, 0, 0);
+  for (let i = dal ? 0 : 1; i < (dal ? 0 : 1) + settimane * 7; i++) {
+    const d = new Date(oggi); d.setDate(oggi.getDate() + i);
+    const dow = d.getDay() === 0 ? 7 : d.getDay();
+    const iso = d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
+    (fasce || []).filter(f => f.giorno === dow && f.inizio && f.fine && f.inizio < f.fine).forEach(f => out.push({ giorno: iso, apre: f.inizio, chiude: f.fine }));
+  }
+  return out;
+};
 function CalendarioSala({ giorni, pren, onPrenota }) {
   if (!giorni || !giorni.length) return /*#__PURE__*/React.createElement("div", { style: { fontSize: ".78rem", color: "rgba(253,250,246,.45)" } }, "Nessun giorno di sala nelle prossime settimane: aggiungine uno qui sopra.");
   const attive = (pren || []).filter(p => p.stato === "confermata");
@@ -14596,11 +14609,14 @@ function AdminPanel({
   const [salaGratuita, setSalaGratuita] = React.useState(true);
   const [salaPren, setSalaPren] = React.useState([]);
   const [salaCal, setSalaCal] = React.useState([]);
+  const [calDal, setCalDal] = React.useState(() => new Date().toISOString().slice(0, 10));
+  const [calSett, setCalSett] = React.useState(8);
+  const [salaSett, setSalaSett] = React.useState("12");
   const caricaPren = () => { if (!window.supabase) return; getSB().rpc("sala_prenotazioni_admin").then(({ data }) => setSalaPren(data || [])); getSB().rpc("sala_giorni", { p_settimane: 8 }).then(({ data }) => setSalaCal(data || [])); };
   React.useEffect(() => {
     if (!window.supabase) return;
     caricaPren();
-    getSB().from("impostazioni").select("sala_tariffa_ora, sala_gratuita, sala_fasce").limit(1).maybeSingle().then(({ data }) => { if (data) { setSalaMax(String(data.sala_tariffa_ora ?? "0")); setSalaGratuita(data.sala_gratuita !== false); setSalaFasce(Array.isArray(data.sala_fasce) ? data.sala_fasce : []); } });
+    getSB().from("impostazioni").select("sala_tariffa_ora, sala_gratuita, sala_fasce, sala_settimane").limit(1).maybeSingle().then(({ data }) => { if (data) { setSalaMax(String(data.sala_tariffa_ora ?? "0")); setSalaSett(String(data.sala_settimane ?? 12)); setSalaGratuita(data.sala_gratuita !== false); setSalaFasce(Array.isArray(data.sala_fasce) ? data.sala_fasce : []); } });
   }, []);
   React.useEffect(() => {
     if (!window.supabase) return;
@@ -15818,7 +15834,9 @@ function AdminPanel({
       style: { display: "flex", alignItems: "flex-end", gap: ".8rem", flexWrap: "wrap" }
     }, /*#__PURE__*/React.createElement("label", {
       style: { display: "flex", alignItems: "center", gap: ".4rem", fontSize: ".8rem", color: "var(--warm)", height: "2.4rem" }
-    }, /*#__PURE__*/React.createElement("input", { type: "checkbox", checked: salaGratuita, onChange: e => setSalaGratuita(e.target.checked), style: { accentColor: "var(--amber)" } }), "Servizio sala gratuito (periodo di lancio)"), /*#__PURE__*/React.createElement("div", { className: "afg", style: { marginBottom: 0 } }, /*#__PURE__*/React.createElement("label", { className: "afl" }, "Tariffa sala (€ l'ora, IVA esclusa)"), /*#__PURE__*/React.createElement("input", {
+    }, /*#__PURE__*/React.createElement("input", { type: "checkbox", checked: salaGratuita, onChange: e => setSalaGratuita(e.target.checked), style: { accentColor: "var(--amber)" } }), "Servizio sala gratuito (periodo di lancio)"), /*#__PURE__*/React.createElement("div", { className: "afg", style: { marginBottom: 0 } }, /*#__PURE__*/React.createElement("label", { className: "afl" }, "Venditori: prenotabile fino a (settimane)"), /*#__PURE__*/React.createElement("input", {
+      className: "afi", type: "number", min: 1, max: 104, style: { width: "120px", height: "2.4rem" }, value: salaSett, onChange: e => setSalaSett(e.target.value)
+    })), /*#__PURE__*/React.createElement("div", { className: "afg", style: { marginBottom: 0 } }, /*#__PURE__*/React.createElement("label", { className: "afl" }, "Tariffa sala (€ l'ora, IVA esclusa)"), /*#__PURE__*/React.createElement("input", {
       className: "afi", type: "number", min: 0, step: "0.5", style: { width: "140px", height: "2.4rem" }, value: salaMax, onChange: e => setSalaMax(e.target.value)
     })), /*#__PURE__*/React.createElement("button", {
       className: "baf", style: { height: "2.4rem", padding: "0 1.45rem" },
@@ -15826,15 +15844,24 @@ function AdminPanel({
         const n = parseFloat(String(salaMax).replace(",", ".")) || 0;
         if (!salaGratuita && !(n > 0)) { setSalaStato("Indica la tariffa oraria, oppure lascia il servizio gratuito."); return; }
         if (salaFasce.some(x => !x.inizio || !x.fine || x.inizio > x.fine)) { setSalaStato("Controlla gli orari: l'inizio deve venire prima della fine."); return; }
-        const { error } = await getSB().from("impostazioni").update({ sala_tariffa_ora: n, sala_gratuita: salaGratuita, sala_fasce: salaFasce, updated_at: new Date().toISOString() }).eq("id", true);
+        const { error } = await getSB().from("impostazioni").update({ sala_tariffa_ora: n, sala_gratuita: salaGratuita, sala_fasce: salaFasce, sala_settimane: Math.min(104, Math.max(1, parseInt(salaSett, 10) || 12)), updated_at: new Date().toISOString() }).eq("id", true);
         setSalaStato(error ? "Salvataggio non riuscito: " + error.message : "Salvato.");
+        if (!error) caricaPren();
         setTimeout(() => setSalaStato(""), 4000);
       }
     }, "💾 Salva"), salaStato ? /*#__PURE__*/React.createElement("span", {
       style: { fontSize: ".76rem", color: /non riuscit|Indica|Controlla/i.test(salaStato) ? "#e05c4e" : "#3aaa78" }
     }, salaStato) : null), /*#__PURE__*/React.createElement("div", {
       style: { fontSize: ".7rem", letterSpacing: ".1em", textTransform: "uppercase", color: "#C8852A", margin: "1.4rem 0 .6rem" }
-    }, "Calendario della sala — prossime 8 settimane"), /*#__PURE__*/React.createElement("div", { style: { fontSize: ".72rem", color: "rgba(253,250,246,.45)", marginBottom: ".5rem" } }, "Clicca una fascia libera per prenotarla tu (per un venditore che te l'ha chiesta, o per riservarla)."), /*#__PURE__*/React.createElement(CalendarioSala, { giorni: salaCal, pren: salaPren, onPrenota: async (g, da, a) => {
+    }, "Calendario della sala"), /*#__PURE__*/React.createElement("div", {
+      style: { display: "flex", alignItems: "flex-end", gap: ".8rem", flexWrap: "wrap", marginBottom: ".7rem" }
+    }, /*#__PURE__*/React.createElement("div", { className: "afg", style: { marginBottom: 0 } }, /*#__PURE__*/React.createElement("label", { className: "afl" }, "Dal"), /*#__PURE__*/React.createElement("input", {
+      className: "afi", type: "date", style: { height: "2.4rem" }, value: calDal, onChange: e => setCalDal(e.target.value)
+    })), /*#__PURE__*/React.createElement("div", { className: "afg", style: { marginBottom: 0 } }, /*#__PURE__*/React.createElement("label", { className: "afl" }, "Periodo"), /*#__PURE__*/React.createElement("select", {
+      className: "afi", style: { height: "2.4rem" }, value: calSett, onChange: e => setCalSett(parseInt(e.target.value, 10))
+    }, [[4, "4 settimane"], [8, "2 mesi"], [13, "3 mesi"], [26, "6 mesi"], [52, "1 anno"]].map(([v, l]) => /*#__PURE__*/React.createElement("option", { key: v, value: v }, l)))), /*#__PURE__*/React.createElement("button", {
+      className: "bag", style: { height: "2.4rem", padding: "0 1rem" }, onClick: () => setCalDal(new Date().toISOString().slice(0, 10))
+    }, "Da oggi")), /*#__PURE__*/React.createElement("div", { style: { fontSize: ".72rem", color: "rgba(253,250,246,.45)", marginBottom: ".5rem" } }, "Clicca una fascia libera per prenotarla tu (per un venditore che te l'ha chiesta, o per riservarla)."), /*#__PURE__*/React.createElement(CalendarioSala, { giorni: giorniDaFasce(salaFasce, calSett, calDal), pren: salaPren, onPrenota: async (g, da, a) => {
       const durate = []; for (let d = 30; da + d <= a; d += 30) durate.push(d);
       const giornoTxt = new Date(g.giorno + "T12:00:00").toLocaleDateString("it", { weekday: "long", day: "numeric", month: "long" });
       const d = await chiediDialogo({
