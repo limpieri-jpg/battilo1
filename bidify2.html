@@ -4011,39 +4011,71 @@ function RegisterModal({
 
 /* ─── SELL MODAL ─── */
 const SELL_STEPS = ["Oggetto", "Foto", "Asta & Pagamento", "Anteprima"];
-// Disponibilità della sala per le aste miste: giorni e orari da Impostazioni
+// Prenotazione della sala per le aste miste: fasce orarie libere, a mezz'ore
 const GIORNI_SETT = ["", "Lunedì", "Martedì", "Mercoledì", "Giovedì", "Venerdì", "Sabato", "Domenica"];
-let SALA_GIORNI = null; // [{giorno, inizio, fine, lotti, max_lotti, libero}]
-const mistaValida = (data, ora) => {
-  if (!data || !ora) return false;
-  if (SALA_GIORNI) return SALA_GIORNI.some(g => g.giorno === data && ora >= g.inizio && ora <= g.fine);
-  return new Date(data + "T12:00:00").getDay() === 6 && ora >= "09:00" && ora <= "12:30";
+const minuti = t => { const [h, m] = String(t || "0:0").split(":").map(Number); return h * 60 + m; };
+const orario = n => String(Math.floor(n / 60)).padStart(2, "0") + ":" + String(n % 60).padStart(2, "0");
+const durataTesto = d => d === 60 ? "1 ora" : d % 60 === 0 ? (d / 60) + " ore" : Math.floor(d / 60) + (d >= 120 ? " ore" : " ora") + " e mezza";
+const slotLiberi = (g, durata) => {
+  const out = [];
+  for (let s = minuti(g.apre); s + durata <= minuti(g.chiude); s += 30) {
+    const e = s + durata;
+    if (!(g.occupati || []).some(o => minuti(o.inizio) < e && minuti(o.fine) > s)) out.push(s);
+  }
+  return out;
 };
-const fasciaDi = data => (SALA_GIORNI || []).find(g => g.giorno === data);
-function SalaDisponibile({ scelto, onScegli }) {
+const mistaValida = (sala, data, ora) => !!(sala && sala.giorno === data && ora && minuti(ora) >= minuti(sala.inizio) && minuti(ora) < minuti(sala.inizio) + sala.durata);
+function SalaPrenota({ valore, onCambia }) {
   const [giorni, setGiorni] = React.useState(null);
+  const [tar, setTar] = React.useState({ gratuita: true, tariffa_ora: 0 });
+  const [giorno, setGiorno] = React.useState(valore ? valore.giorno : "");
+  const [durata, setDurata] = React.useState(valore ? valore.durata : 60);
   React.useEffect(() => {
     if (!window.supabase) { setGiorni([]); return; }
-    getSB().rpc("sala_disponibilita", { p_settimane: 12 }).then(({ data }) => { SALA_GIORNI = data || []; setGiorni(SALA_GIORNI); });
+    getSB().rpc("sala_giorni", { p_settimane: 12 }).then(({ data }) => setGiorni(data || []));
+    getSB().rpc("sala_tariffa").then(({ data }) => { const t = Array.isArray(data) ? data[0] : data; if (t) setTar(t); });
   }, []);
-  if (giorni === null) return /*#__PURE__*/React.createElement("div", { style: { fontSize: ".74rem", color: "var(--muted)" } }, "Controllo la disponibilità della sala…");
+  if (giorni === null) return /*#__PURE__*/React.createElement("div", { style: { fontSize: ".74rem", color: "var(--muted)", marginBottom: ".8rem" } }, "Controllo la disponibilità della sala…");
   if (!giorni.length) return /*#__PURE__*/React.createElement("div", { style: { fontSize: ".74rem", color: "#b3261e", marginBottom: ".8rem" } }, "Al momento non ci sono date disponibili per la sala.");
+  const g = giorni.find(x => x.giorno === giorno);
+  const miei = g ? (g.occupati || []).filter(o => o.mio) : [];
+  const maxDur = g ? minuti(g.chiude) - minuti(g.apre) : 60;
+  const durate = []; for (let d = 60; d <= Math.max(60, maxDur); d += 30) durate.push(d);
+  const costo = tar.gratuita ? 0 : Math.round(Number(tar.tariffa_ora || 0) * durata / 60 * 100) / 100;
+  const chip = (attivo, abil, onClick, riga1, riga2, key) => /*#__PURE__*/React.createElement("button", {
+    key, type: "button", disabled: !abil, onClick,
+    style: { padding: ".4rem .6rem", borderRadius: "3px", cursor: abil ? "pointer" : "not-allowed", fontSize: ".74rem", lineHeight: 1.3, textAlign: "center",
+      border: "1px solid " + (attivo ? "#2d6a4f" : abil ? "rgba(45,106,79,.35)" : "rgba(180,40,40,.3)"),
+      background: attivo ? "#2d6a4f" : abil ? "#fff" : "rgba(180,40,40,.06)", color: attivo ? "#fff" : abil ? "#2d6a4f" : "#b3261e" }
+  }, riga1, riga2 ? /*#__PURE__*/React.createElement("br") : null, riga2 ? /*#__PURE__*/React.createElement("span", { style: { fontSize: ".64rem", opacity: .85 } }, riga2) : null);
   return /*#__PURE__*/React.createElement("div", { style: { marginBottom: ".9rem" } },
-    /*#__PURE__*/React.createElement("div", { className: "fl", style: { marginBottom: ".4rem" } }, "Disponibilità della sala — scegli la data"),
-    /*#__PURE__*/React.createElement("div", { style: { display: "flex", flexWrap: "wrap", gap: ".4rem" } },
-      giorni.map(g => {
-        const d = new Date(g.giorno + "T12:00:00");
-        const lab = d.toLocaleDateString("it", { weekday: "short", day: "2-digit", month: "short" });
-        const sel = scelto === g.giorno;
-        return /*#__PURE__*/React.createElement("button", {
-          key: g.giorno + g.inizio, type: "button", disabled: !g.libero,
-          onClick: () => onScegli(g.giorno, g.inizio, g.fine),
-          title: g.libero ? (g.max_lotti - g.lotti) + " posti lotto liberi" : "Sala al completo",
-          style: { padding: ".4rem .6rem", borderRadius: "3px", cursor: g.libero ? "pointer" : "not-allowed", fontSize: ".74rem", lineHeight: 1.3, textAlign: "center",
-            border: "1px solid " + (sel ? "#2d6a4f" : g.libero ? "rgba(45,106,79,.35)" : "rgba(180,40,40,.3)"),
-            background: sel ? "#2d6a4f" : g.libero ? "#fff" : "rgba(180,40,40,.06)", color: sel ? "#fff" : g.libero ? "#2d6a4f" : "#b3261e" }
-        }, lab, /*#__PURE__*/React.createElement("br"), /*#__PURE__*/React.createElement("span", { style: { fontSize: ".64rem", opacity: .85 } }, g.inizio + "–" + g.fine + " · " + (g.libero ? (g.max_lotti - g.lotti) + " posti" : "completa")));
-      })));
+    /*#__PURE__*/React.createElement("div", { className: "fl", style: { marginBottom: ".4rem" } }, "1. Scegli il giorno della sala"),
+    /*#__PURE__*/React.createElement("div", { style: { display: "flex", flexWrap: "wrap", gap: ".4rem", marginBottom: ".8rem" } },
+      giorni.map(x => {
+        const liberi = slotLiberi(x, 60).length > 0 || (x.occupati || []).some(o => o.mio);
+        const lab = new Date(x.giorno + "T12:00:00").toLocaleDateString("it", { weekday: "short", day: "2-digit", month: "short" });
+        return chip(giorno === x.giorno, liberi, () => { setGiorno(x.giorno); onCambia(null); }, lab, x.apre + "–" + x.chiude + (liberi ? "" : " · piena"), x.giorno);
+      })),
+    g && miei.length > 0 && /*#__PURE__*/React.createElement(React.Fragment, null,
+      /*#__PURE__*/React.createElement("div", { className: "fl", style: { marginBottom: ".4rem" } }, "Hai già prenotato la sala quel giorno: puoi metterci anche questo lotto"),
+      /*#__PURE__*/React.createElement("div", { style: { display: "flex", flexWrap: "wrap", gap: ".4rem", marginBottom: ".8rem" } },
+        miei.map(o => chip(valore && valore.id === o.id, true, () => onCambia({ giorno: g.giorno, inizio: o.inizio, durata: minuti(o.fine) - minuti(o.inizio), id: o.id }), "La tua: " + o.inizio + "–" + o.fine, null, o.id)))),
+    g && /*#__PURE__*/React.createElement(React.Fragment, null,
+      /*#__PURE__*/React.createElement("div", { className: "fl", style: { marginBottom: ".4rem" } }, "2. Quanto tempo ti serve?"),
+      /*#__PURE__*/React.createElement("select", {
+        className: "fi", style: { maxWidth: "260px", marginBottom: ".3rem" }, value: durata,
+        onChange: e => { setDurata(parseInt(e.target.value, 10)); onCambia(null); }
+      }, durate.map(d => /*#__PURE__*/React.createElement("option", { key: d, value: d }, durataTesto(d) + (d === 60 ? " — va bene per pochi lotti" : "")))),
+      /*#__PURE__*/React.createElement("div", { style: { fontSize: ".7rem", color: "var(--muted)", marginBottom: ".7rem" } }, "Per pochi lotti basta un'ora; se ne hai molti scegli più tempo. Tutti i tuoi lotti di quel giorno stanno nella stessa prenotazione."),
+      /*#__PURE__*/React.createElement("div", { className: "fl", style: { marginBottom: ".4rem" } }, "3. Scegli l'orario libero"),
+      slotLiberi(g, durata).length === 0
+        ? /*#__PURE__*/React.createElement("div", { style: { fontSize: ".74rem", color: "#b3261e", marginBottom: ".6rem" } }, "Quel giorno non c'è una fascia libera di " + durataTesto(durata) + ": prova una durata più breve o un altro giorno.")
+        : /*#__PURE__*/React.createElement("div", { style: { display: "flex", flexWrap: "wrap", gap: ".4rem", marginBottom: ".6rem" } },
+            slotLiberi(g, durata).map(s0 => chip(valore && !valore.id && valore.giorno === g.giorno && valore.inizio === orario(s0) && valore.durata === durata, true,
+              () => onCambia({ giorno: g.giorno, inizio: orario(s0), durata }), orario(s0) + "–" + orario(s0 + durata), null, s0))),
+      /*#__PURE__*/React.createElement("div", { style: { fontSize: ".74rem", color: "#2d6a4f", fontWeight: 600 } },
+        "Servizio sala: ", valore && valore.id ? "già prenotato" : tar.gratuita ? "gratuito (offerta di lancio)" : "€ " + costo.toLocaleString("it", { minimumFractionDigits: 2 }) + " (" + Number(tar.tariffa_ora).toLocaleString("it") + " € l'ora)"),
+      /*#__PURE__*/React.createElement("div", { style: { fontSize: ".7rem", color: "var(--muted)", marginTop: ".2rem" } }, "La gara in sala la conduce il banditore di Bidify.")));
 }
 function SellModal({
   user,
@@ -4104,7 +4136,8 @@ function SellModal({
     mistaSedeDefault: "Via Giuseppe Parini, 29 — Lecco",
     mistaSede: "Via Giuseppe Parini, 29 — Lecco",
     mistaData: "",
-    mistaOra: ""
+    mistaOra: "",
+    sala: null
   });
   const upd = (k, v) => setF(p => ({
     ...p,
@@ -4210,8 +4243,22 @@ function SellModal({
         riga.mista_ora = f.start ? f.start.slice(11, 16) : (f.mistaOra || null);
         riga.sinc_durata_min = parseInt(f.sincDurata) || 2;
       }
+      let prenNuova = null;
+      if (f.auctionType === "mista") {
+        if (!f.sala) throw new Error("scegli il giorno e l'orario della sala.");
+        if (f.sala.id) riga.sala_prenotazione_id = f.sala.id;
+        else {
+          const { data: pr, error: ePr } = await getSB().rpc("prenota_sala", { p_giorno: f.sala.giorno, p_inizio: f.sala.inizio, p_durata_min: f.sala.durata });
+          if (ePr) throw new Error(String(ePr.message).replace(/^[A-Z_]+:\s*/, ""));
+          prenNuova = Array.isArray(pr) ? pr[0] : pr;
+          riga.sala_prenotazione_id = prenNuova.id;
+        }
+      }
       const { data: creata, error } = await sbDB.createAuction(riga);
-      if (error) throw error;
+      if (error) {
+        if (prenNuova) await getSB().rpc("annulla_prenotazione_sala", { p_id: prenNuova.id, p_motivo: "Lotto non creato" });
+        throw error;
+      }
 
       // La riserva non e una colonna pubblica: si imposta a parte,
       // finche il lotto e in bozza puo farlo il venditore stesso.
@@ -4244,7 +4291,7 @@ function SellModal({
   const canNext = () => {
     if (step === 0) return f.title.trim() && f.desc.trim() && f.provenance && f.citta.trim() && f.provincia;
     if (step === 1) return f.photos.length >= 1 || f.photoService !== "self";
-    if (step === 2) return (f.auctionType !== "mista" || mistaValida(f.mistaData, f.mistaOra)) && (!f.termineIscr || !f.start || f.termineIscr <= f.start) && f.base && f.reserve && parseFloat(f.reserve) >= parseFloat(f.base) && f.start && (f.auctionType !== "asincrona" || f.end) && f.terms && f.comm && (!f.buyNow || f.buyNowPrice) && (!f.buyNow || !f.buyNowPrice || parseFloat(f.buyNowPrice) >= parseFloat(f.reserve)) && (f.cat !== "Immobili" || parseInt(f.saldoGiorni, 10) >= 1) && (f.cat !== "Immobili" || !!f.classeEnergetica);
+    if (step === 2) return (f.auctionType !== "mista" || mistaValida(f.sala, f.mistaData, f.mistaOra)) && (!f.termineIscr || !f.start || f.termineIscr <= f.start) && f.base && f.reserve && parseFloat(f.reserve) >= parseFloat(f.base) && f.start && (f.auctionType !== "asincrona" || f.end) && f.terms && f.comm && (!f.buyNow || f.buyNowPrice) && (!f.buyNow || !f.buyNowPrice || parseFloat(f.buyNowPrice) >= parseFloat(f.reserve)) && (f.cat !== "Immobili" || parseInt(f.saldoGiorni, 10) >= 1) && (f.cat !== "Immobili" || !!f.classeEnergetica);
     return true;
   };
   if (step === 4) return /*#__PURE__*/React.createElement("div", {
@@ -4933,12 +4980,12 @@ function SellModal({
       color: "#3aaa78",
       marginBottom: ".85rem"
     }
-  }, "🏛️ Parametri sincrona mista"), /*#__PURE__*/React.createElement(SalaDisponibile, {
-    scelto: f.mistaData,
-    onScegli: (g, ini, fin) => { const o = f.mistaOra && f.mistaOra >= ini && f.mistaOra <= fin ? f.mistaOra : ini; upd("mistaData", g); upd("mistaOra", o); upd("start", g + "T" + o); }
-  }), f.mistaData && !mistaValida(f.mistaData, f.mistaOra) && /*#__PURE__*/React.createElement("div", {
+  }, "🏛️ Parametri sincrona mista"), /*#__PURE__*/React.createElement(SalaPrenota, {
+    valore: f.sala,
+    onCambia: v => { upd("sala", v); if (v) { upd("mistaData", v.giorno); upd("mistaOra", v.inizio); upd("start", v.giorno + "T" + v.inizio); } }
+  }), f.sala && f.mistaOra && !mistaValida(f.sala, f.mistaData, f.mistaOra) && /*#__PURE__*/React.createElement("div", {
     style: { fontSize: ".74rem", color: "#b3261e", margin: "-.3rem 0 .7rem" }
-  }, fasciaDi(f.mistaData) ? "Quel giorno la sala è disponibile con inizio fra le " + fasciaDi(f.mistaData).inizio + " e le " + fasciaDi(f.mistaData).fine + "." : "In quel giorno la sala non è disponibile: scegli una delle date proposte."), /*#__PURE__*/React.createElement("div", {
+  }, "L'inizio della gara deve stare dentro la tua prenotazione: " + f.sala.giorno.split("-").reverse().join("/") + " " + f.sala.inizio + "–" + orario(minuti(f.sala.inizio) + f.sala.durata) + "."), /*#__PURE__*/React.createElement("div", {
     style: {
       display: "grid",
       gridTemplateColumns: "1fr 1fr",
@@ -14515,9 +14562,13 @@ function AdminPanel({
   const [salaMax, setSalaMax] = React.useState("");
   const [salaStato, setSalaStato] = React.useState("");
   const [salaFasce, setSalaFasce] = React.useState([]);
+  const [salaGratuita, setSalaGratuita] = React.useState(true);
+  const [salaPren, setSalaPren] = React.useState([]);
+  const caricaPren = () => { if (window.supabase) getSB().rpc("sala_prenotazioni_admin").then(({ data }) => setSalaPren(data || [])); };
   React.useEffect(() => {
     if (!window.supabase) return;
-    getSB().from("impostazioni").select("sala_max_lotti, sala_fasce").limit(1).maybeSingle().then(({ data }) => { if (data) { setSalaMax(String(data.sala_max_lotti ?? "")); setSalaFasce(Array.isArray(data.sala_fasce) ? data.sala_fasce : []); } });
+    caricaPren();
+    getSB().from("impostazioni").select("sala_tariffa_ora, sala_gratuita, sala_fasce").limit(1).maybeSingle().then(({ data }) => { if (data) { setSalaMax(String(data.sala_tariffa_ora ?? "0")); setSalaGratuita(data.sala_gratuita !== false); setSalaFasce(Array.isArray(data.sala_fasce) ? data.sala_fasce : []); } });
   }, []);
   React.useEffect(() => {
     if (!window.supabase) return;
@@ -15715,11 +15766,11 @@ function AdminPanel({
   }, {
     key: "sala",
     icon: "🏛️",
-    label: "Sala aste — giorni, orari e capienza",
-    summary: (salaFasce.length ? salaFasce.map(x => GIORNI_SETT[x.giorno] + " " + x.inizio + "–" + x.fine).join(", ") : "nessun giorno") + " · massimo " + (salaMax || "—") + " lotti al giorno",
+    label: "Sala aste — giorni, orari, tariffa e prenotazioni",
+    summary: (salaFasce.length ? salaFasce.map(x => GIORNI_SETT[x.giorno] + " " + x.inizio + "–" + x.fine).join(", ") : "nessun giorno") + " · " + (salaGratuita ? "gratuita" : "€ " + (salaMax || 0) + " l'ora") + " · " + salaPren.filter(p => p.stato === "confermata").length + " prenotazioni",
     content: /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement("p", {
       style: { fontSize: ".78rem", color: "rgba(253,250,246,.45)", lineHeight: 1.75, marginBottom: "1rem" }
-    }, "I venditori possono fissare un'asta mista solo nei giorni e negli orari indicati qui, e solo se quel giorno la sala non è già al completo. Tu, dall'admin, puoi fissarla anche fuori da queste regole."), salaFasce.map((x, i) => /*#__PURE__*/React.createElement("div", {
+    }, "I venditori prenotano la sala a mezz'ore (minimo un'ora) dentro i giorni e gli orari indicati qui; due prenotazioni non possono sovrapporsi, perché il banditore è uno solo. Tu, dall'admin, puoi fissare un'asta mista anche fuori da queste regole."), salaFasce.map((x, i) => /*#__PURE__*/React.createElement("div", {
       key: i, style: { display: "flex", alignItems: "flex-end", gap: ".6rem", marginBottom: ".6rem", flexWrap: "wrap" }
     }, /*#__PURE__*/React.createElement("div", { className: "afg" }, /*#__PURE__*/React.createElement("label", { className: "afl" }, "Giorno"), /*#__PURE__*/React.createElement("select", {
       className: "afi", value: x.giorno, onChange: e => setSalaFasce(p => p.map((y, j) => j === i ? { ...y, giorno: parseInt(e.target.value, 10) } : y))
@@ -15733,21 +15784,36 @@ function AdminPanel({
       className: "bag", style: { marginBottom: "1rem" }, onClick: () => setSalaFasce(p => [...p, { giorno: 6, inizio: "09:00", fine: "12:30" }])
     }, "+ Aggiungi un giorno"), /*#__PURE__*/React.createElement("div", {
       style: { display: "flex", alignItems: "flex-end", gap: ".8rem", flexWrap: "wrap" }
-    }, /*#__PURE__*/React.createElement("div", { className: "afg" }, /*#__PURE__*/React.createElement("label", { className: "afl" }, "Lotti massimi per giorno"), /*#__PURE__*/React.createElement("input", {
-      className: "afi", type: "number", min: 1, style: { width: "120px" }, value: salaMax, onChange: e => setSalaMax(e.target.value)
+    }, /*#__PURE__*/React.createElement("label", {
+      style: { display: "flex", alignItems: "center", gap: ".4rem", fontSize: ".8rem", color: "var(--warm)", paddingBottom: ".5rem" }
+    }, /*#__PURE__*/React.createElement("input", { type: "checkbox", checked: salaGratuita, onChange: e => setSalaGratuita(e.target.checked), style: { accentColor: "var(--amber)" } }), "Servizio sala gratuito (periodo di lancio)"), /*#__PURE__*/React.createElement("div", { className: "afg" }, /*#__PURE__*/React.createElement("label", { className: "afl" }, "Tariffa sala (€ l'ora, IVA esclusa)"), /*#__PURE__*/React.createElement("input", {
+      className: "afi", type: "number", min: 0, step: "0.5", style: { width: "140px" }, value: salaMax, onChange: e => setSalaMax(e.target.value)
     })), /*#__PURE__*/React.createElement("button", {
       className: "baf",
       onClick: async () => {
-        const n = parseInt(salaMax, 10);
-        if (!(n > 0)) { setSalaStato("Indica un numero maggiore di zero."); return; }
+        const n = parseFloat(String(salaMax).replace(",", ".")) || 0;
+        if (!salaGratuita && !(n > 0)) { setSalaStato("Indica la tariffa oraria, oppure lascia il servizio gratuito."); return; }
         if (salaFasce.some(x => !x.inizio || !x.fine || x.inizio > x.fine)) { setSalaStato("Controlla gli orari: l'inizio deve venire prima della fine."); return; }
-        const { error } = await getSB().from("impostazioni").update({ sala_max_lotti: n, sala_fasce: salaFasce, updated_at: new Date().toISOString() }).eq("id", true);
+        const { error } = await getSB().from("impostazioni").update({ sala_tariffa_ora: n, sala_gratuita: salaGratuita, sala_fasce: salaFasce, updated_at: new Date().toISOString() }).eq("id", true);
         setSalaStato(error ? "Salvataggio non riuscito: " + error.message : "Salvato.");
         setTimeout(() => setSalaStato(""), 4000);
       }
     }, "💾 Salva"), salaStato ? /*#__PURE__*/React.createElement("span", {
       style: { fontSize: ".76rem", color: /non riuscit|Indica|Controlla/i.test(salaStato) ? "#e05c4e" : "#3aaa78" }
-    }, salaStato) : null))
+    }, salaStato) : null), /*#__PURE__*/React.createElement("div", {
+      style: { fontSize: ".7rem", letterSpacing: ".1em", textTransform: "uppercase", color: "#C8852A", margin: "1.4rem 0 .6rem" }
+    }, "Prenotazioni della sala"), salaPren.length === 0 ? /*#__PURE__*/React.createElement("div", { style: { fontSize: ".78rem", color: "rgba(253,250,246,.45)" } }, "Nessuna prenotazione.") : salaPren.map(p => /*#__PURE__*/React.createElement("div", {
+      key: p.id, style: { display: "flex", alignItems: "center", gap: ".8rem", padding: ".45rem 0", borderBottom: "1px solid rgba(253,250,246,.07)", fontSize: ".78rem", color: p.stato === "annullata" ? "rgba(253,250,246,.35)" : "var(--warm)", flexWrap: "wrap" }
+    }, /*#__PURE__*/React.createElement("span", { style: { minWidth: "150px" } }, new Date(p.giorno + "T12:00:00").toLocaleDateString("it", { weekday: "short", day: "2-digit", month: "short", year: "numeric" }), " · ", p.inizio, "–", p.fine), /*#__PURE__*/React.createElement("span", { style: { flex: 1 } }, p.venditore || "—", " · ", p.lotti, p.lotti === 1 ? " lotto" : " lotti"), /*#__PURE__*/React.createElement("span", null, p.gratuita ? "gratuita" : "€ " + Number(p.costo).toLocaleString("it", { minimumFractionDigits: 2 })), p.stato === "annullata" ? /*#__PURE__*/React.createElement("span", null, "annullata") : /*#__PURE__*/React.createElement("button", {
+      className: "bag", style: { fontSize: ".7rem", color: "#e07070" },
+      onClick: async () => {
+        const d = await chiediDialogo({ titolo: "Annullare la prenotazione?", testo: "La sala tornerà libera in quella fascia. Se ci sono lotti collegati, vanno spostati o annullati a parte.", campi: [{ nome: "motivo", etichetta: "Motivo" }], confermaTesto: "Annulla prenotazione", pericolo: true });
+        if (!d) return;
+        const { error } = await getSB().rpc("annulla_prenotazione_sala", { p_id: p.id, p_motivo: d.motivo || null });
+        if (error) { setSalaStato("Annullamento non riuscito: " + error.message); return; }
+        caricaPren();
+      }
+    }, "Annulla"))))
   }, {
     key: "banca",
     icon: "🏦",
