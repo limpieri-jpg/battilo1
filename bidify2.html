@@ -9273,7 +9273,11 @@ function SchedaGara({
     onClick: () => stampaDocumentoGara(asta.id, "verbale"),
     title: "Verbale di aggiudicazione da stampare e firmare",
     style: { background: "rgba(58,170,120,.12)", border: "1px solid rgba(58,170,120,.4)", color: "#3aaa78", padding: ".35rem .9rem", borderRadius: "2px", cursor: "pointer", fontFamily: "'DM Sans',sans-serif", fontSize: ".74rem" }
-  }, "📄 Verbale di aggiudicazione")), cd.total === 0 && /*#__PURE__*/React.createElement("div", {
+  }, "📄 Verbale (archivio)"), chiusuraEsito && chiusuraEsito.esito === "aggiudicata" && /*#__PURE__*/React.createElement("button", {
+    onClick: () => stampaDocumentoGara(asta.id, "verbale_aggiudicatario"),
+    title: "Copia del verbale da consegnare all'aggiudicatario: gli altri offerenti sono anonimizzati",
+    style: { background: "rgba(58,170,120,.12)", border: "1px solid rgba(58,170,120,.4)", color: "#3aaa78", padding: ".35rem .9rem", borderRadius: "2px", cursor: "pointer", fontFamily: "'DM Sans',sans-serif", fontSize: ".74rem" }
+  }, "📄 Verbale per l'aggiudicatario")), cd.total === 0 && /*#__PURE__*/React.createElement("div", {
     style: {
       marginTop: "1rem",
       fontFamily: "Georgia,serif",
@@ -10124,7 +10128,8 @@ function ItemsTab() {
     style: { width: "64px", height: "64px", borderRadius: "3px", marginRight: ".9rem", flexShrink: 0, background: "rgba(253,250,246,.05)", display: "flex", alignItems: "center", justifyContent: "center", fontSize: "1.3rem", color: "rgba(253,250,246,.25)" }
   }, "📷"), /*#__PURE__*/React.createElement("div", {
     style: {
-      flex: 1
+      flex: "1 1 320px",
+      minWidth: 0
     }
   }, /*#__PURE__*/React.createElement("div", {
     style: {
@@ -10179,10 +10184,11 @@ function ItemsTab() {
     style: {
       display: "flex",
       gap: ".45rem",
-      flexShrink: 0,
+      flex: "0 1 470px",
       marginLeft: "1rem",
       flexWrap: "wrap",
-      justifyContent: "flex-end"
+      justifyContent: "flex-end",
+      alignContent: "flex-start"
     }
   }, /*#__PURE__*/React.createElement("button", {
     className: "bag",
@@ -10253,7 +10259,12 @@ function ItemsTab() {
     title: "Verbale di aggiudicazione da stampare",
     style: { fontSize: ".7rem", padding: ".32rem .75rem" },
     onClick: () => stampaDocumentoGara(a.id, "verbale")
-  }, "📄 Verbale"), a.status !== "rejected" && /*#__PURE__*/React.createElement("button", {
+  }, "📄 Verbale"), a.statusDB === "aggiudicata" && /*#__PURE__*/React.createElement("button", {
+    className: "bag",
+    title: "Copia del verbale per l'aggiudicatario: altri offerenti anonimizzati",
+    style: { fontSize: ".7rem", padding: ".32rem .75rem" },
+    onClick: () => stampaDocumentoGara(a.id, "verbale_aggiudicatario")
+  }, "📄 Verbale aggiudicatario"), a.status !== "rejected" && /*#__PURE__*/React.createElement("button", {
     className: "bag",
     style: {
       color: "#e05c4e",
@@ -13033,13 +13044,26 @@ async function stampaDocumentoGara(auctionId, tipo) {
     S.operatore && ["Banditore / operatore", h(S.operatore)]
   ]);
   let corpo;
-  if (tipo === "verbale") {
+  if (tipo === "verbale" || tipo === "verbale_aggiudicatario") {
+    const copiaAgg = tipo === "verbale_aggiudicatario";
+    // Nella copia per l'aggiudicatario gli altri offerenti diventano "Offerente 1, 2…"
+    const alias = {}; let nAlias = 0;
+    const chi = o => {
+      if (o.aggiudicatario) return "<strong>" + h(o.nome) + "</strong> (aggiudicatario)";
+      if (!copiaAgg) return h(o.nome) + (o.cf ? " <small>(" + h(o.cf) + ")</small>" : "");
+      const k = o.offerente_id || o.nome; if (!alias[k]) alias[k] = "Offerente " + (++nAlias); return alias[k];
+    };
+    const valideV = O.filter(o => o.status !== "annullata");
+    var tabOfferte = valideV.length ? "<table><tr><th>#</th><th>Data e ora</th><th>Offerente</th><th>Canale</th><th class='n'>Importo</th></tr>" + valideV.map((o, i) => "<tr><td>" + (i + 1) + "</td><td>" + dt(o.at) + "</td><td>" + chi(o) + "</td><td>" + ({ presenza: "Sala", remoto: "Online", automatica: "Automatica" }[o.tipo] || h(o.tipo)) + "</td><td class='n'>" + eu(o.importo) + "</td></tr>").join("") + "</table>" : "<p>Nessuna offerta valida.</p>";
+    var sottotitoloCopia = copiaAgg ? "Copia per l'aggiudicatario — i dati degli altri offerenti sono anonimizzati" : "Copia per l'archivio del gestore";
+  }
+  if (tipo === "verbale" || tipo === "verbale_aggiudicatario") {
     if (!A || L.prezzo_aggiudicazione == null) { w.document.body.innerHTML = "<p style='font-family:sans-serif;padding:2rem;color:#b3261e'>Il lotto non risulta aggiudicato: il verbale di aggiudicazione non si può ancora emettere.</p>"; return; }
     const cauzA = P.find(p => p.etichetta === A.etichetta || p.nome === A.nome);
-    corpo = testata + "<h1>VERBALE DI AGGIUDICAZIONE</h1><div class='sub'>" + h(modalita) + " · " + dd(L.data_aggiudicazione) + "</div>" +
+    corpo = testata + "<h1>VERBALE DI AGGIUDICAZIONE</h1><div class='sub'>" + h(modalita) + " · " + dd(L.data_aggiudicazione) + "<br><em>" + h(sottotitoloCopia) + "</em></div>" +
       "<p>In data <strong>" + dd(L.data_aggiudicazione) + "</strong>, alle ore <strong>" + ora(L.data_aggiudicazione) + "</strong>, si è conclusa sulla piattaforma Bidify.it, gestita da " + h(gestore) + ", la gara relativa al lotto di seguito descritto, svolta con la modalità di " + h(modalita) + (L.mista_sede ? " presso " + h(L.mista_sede) : "") + ".</p>" +
       "<h2>1. Il lotto</h2>" + datiLotto(false) +
-      "<h2>2. Svolgimento della gara</h2><p>Hanno partecipato alla gara <strong>" + P.length + "</strong> " + (P.length === 1 ? "iscritto" : "iscritti") + " (" + P.filter(p => p.canale === "presenza").length + " in sala, " + P.filter(p => p.canale !== "presenza").length + " online), di cui " + P.filter(p => p.abilitato).length + " abilitati a offrire. Sono state registrate <strong>" + valide.length + "</strong> offerte valide" + (O.length > valide.length ? " (" + (O.length - valide.length) + " annullate)" : "") + "; la cronologia completa è riportata nel report di gara.</p>" +
+      "<h2>2. Svolgimento della gara</h2><p>Hanno partecipato alla gara <strong>" + P.length + "</strong> " + (P.length === 1 ? "iscritto" : "iscritti") + " (" + P.filter(p => p.canale === "presenza").length + " in sala, " + P.filter(p => p.canale !== "presenza").length + " online), di cui " + P.filter(p => p.abilitato).length + " abilitati a offrire. Sono state registrate <strong>" + valide.length + "</strong> offerte valide" + (O.length > valide.length ? " (" + (O.length - valide.length) + " annullate)" : "") + ", riportate di seguito.</p>" + tabOfferte +
       "<div class='esito'><strong>ESITO</strong><br>Il lotto è aggiudicato a <strong>" + h(A.nome) + "</strong>" + (A.codice ? " (iscritto cod. " + h(A.codice) + (A.etichetta && !String(A.etichetta).includes(String(A.codice)) ? ", " + h(A.etichetta) : "") + ")" : "") + (A.cf || A.piva ? ", C.F./P.IVA " + h(A.cf || A.piva) : "") + (ind(A.indirizzo) !== "—" ? ", " + h(ind(A.indirizzo)) : "") +
       ",<br>per il prezzo di <strong>" + eu(L.prezzo_aggiudicazione) + "</strong> (euro " + euroInLettere(L.prezzo_aggiudicazione) + ").</div>" +
       "<h2>3. Somme a carico dell'aggiudicatario</h2>" + kv([
@@ -13056,8 +13080,8 @@ async function stampaDocumentoGara(auctionId, tipo) {
       "<h2>1. Dati del lotto e della gara</h2>" + datiLotto(true) +
       "<h2>2. Partecipanti (" + P.length + ")</h2>" + (P.length ? "<table><tr><th>N.</th><th>Partecipante</th><th>C.F./P.IVA</th><th>Canale</th><th>Documento</th><th>Iscritto il</th><th class='n'>Cauzione</th><th>Abilitato</th></tr>" +
         P.map(p => "<tr><td>" + h(p.etichetta) + "</td><td>" + h(p.nome) + "</td><td>" + h(p.cf || "—") + "</td><td>" + canale(p.canale) + "</td><td>" + h(p.documento || "—") + "</td><td>" + dt(p.registrato_at) + "</td><td class='n'>" + (p.cauzione_importo != null ? eu(p.cauzione_importo) + "<br><small>" + h(p.cauzione_metodo || "") + " · " + h(stCau[p.cauzione_stato] || p.cauzione_stato || "") + "</small>" : "—") + "</td><td>" + (p.abilitato ? "sì" + (p.abilitato_at ? "<br><small>" + dt(p.abilitato_at) + "</small>" : "") : "no") + "</td></tr>").join("") + "</table>" : "<p>Nessun partecipante iscritto.</p>") +
-      "<h2>3. Cronologia delle offerte (" + O.length + ")</h2>" + (O.length ? "<table><tr><th>#</th><th>Data e ora</th><th>Offerente</th><th>Canale</th><th>IP di provenienza</th><th class='n'>Importo</th><th>Esito</th></tr>" +
-        O.map((o, i) => "<tr" + (o.status === "annullata" ? " style='color:#888;text-decoration:line-through'" : "") + "><td>" + (i + 1) + "</td><td>" + dt(o.at) + "</td><td>" + h(o.etichetta) + " — " + h(o.nome) + (o.inserita_da ? "<br><small>inserita dal banco: " + h(o.inserita_da) + "</small>" : "") + (o.nota ? "<br><small>nota: " + h(o.nota) + "</small>" : "") + "</td><td>" + ({ presenza: "Sala", remoto: "Online", automatica: "Automatica" }[o.tipo] || h(o.tipo)) + "</td><td>" + (o.ip ? h(o.ip) + (o.inserita_da || o.tipo === "presenza" ? "<br><small>postazione del banco</small>" : o.tipo === "automatica" ? "<br><small>offerta automatica</small>" : "") : "<small>non registrato</small>") + "</td><td class='n'>" + eu(o.importo) + "</td><td>" + h(o.status) + "</td></tr>").join("") + "</table>" : "<p>Nessuna offerta registrata.</p>") +
+      "<h2>3. Cronologia delle offerte (" + O.length + ")</h2>" + (O.length ? "<table><tr><th>#</th><th>Data e ora</th><th>Offerente</th><th>Canale</th><th>IP dell'offerente</th><th class='n'>Importo</th><th>Esito</th></tr>" +
+        O.map((o, i) => "<tr" + (o.status === "annullata" ? " style='color:#888;text-decoration:line-through'" : "") + "><td>" + (i + 1) + "</td><td>" + dt(o.at) + "</td><td><strong>" + h(o.nome) + "</strong><br><small>" + h([o.cf, o.etichetta].filter(Boolean).join(" · ")) + "</small>" + (o.inserita_da ? "<br><small>inserita dal banco: " + h(o.inserita_da) + "</small>" : "") + (o.nota ? "<br><small>nota: " + h(o.nota) + "</small>" : "") + "</td><td>" + ({ presenza: "Sala", remoto: "Online", automatica: "Automatica" }[o.tipo] || h(o.tipo)) + "</td><td>" + (o.tipo === "presenza" ? "<small>in sala, di persona" + (o.ip_banco ? "<br>banco: " + h(o.ip_banco) : "") + "</small>" : o.ip ? h(o.ip) + (o.tipo === "automatica" ? "<br><small>da cui ha impostato l'offerta automatica</small>" : "") : "<small>non registrato</small>") + "</td><td class='n'>" + eu(o.importo) + "</td><td>" + h(o.status) + "</td></tr>").join("") + "</table>" : "<p>Nessuna offerta registrata.</p>") +
       "<h2>4. Messaggi in chat (" + C.length + ")</h2>" + (C.length ? "<table><tr><th>Data e ora</th><th>Da</th><th>A</th><th>Messaggio</th><th>IP</th></tr>" +
         C.map(m => "<tr><td>" + dt(m.at) + "</td><td>" + h(m.mittente) + "</td><td>" + (m.destinatario ? h(m.destinatario) : m.tipo === "utente" ? "Banco" : "Tutti") + "</td><td>" + h(m.testo) + "</td><td>" + (m.ip ? h(m.ip) : "<small>non registrato</small>") + "</td></tr>").join("") + "</table>" : "<p>Nessun messaggio in chat.</p>") +
       "<h2>5. Esito</h2>" + (A && L.prezzo_aggiudicazione != null
@@ -13066,7 +13090,7 @@ async function stampaDocumentoGara(auctionId, tipo) {
       "<div class='firme'><div>Il banditore / operatore<br>" + h(S.operatore || "") + "</div></div>";
   }
   w.document.open();
-  w.document.write("<!DOCTYPE html><html lang='it'><head><meta charset='utf-8'><title>" + (tipo === "verbale" ? "Verbale di aggiudicazione" : "Report di gara") + " — " + h(L.titolo) + "</title>" + stile + "</head><body><div class='barra'><button onclick='window.print()'>🖨 Stampa / salva PDF</button></div>" + corpo + "</body></html>");
+  w.document.write("<!DOCTYPE html><html lang='it'><head><meta charset='utf-8'><title>" + (tipo === "report" ? "Report di gara" : tipo === "verbale_aggiudicatario" ? "Verbale di aggiudicazione - copia aggiudicatario" : "Verbale di aggiudicazione") + " — " + h(L.titolo) + "</title>" + stile + "</head><body><div class='barra'><button onclick='window.print()'>🖨 Stampa / salva PDF</button></div>" + corpo + "</body></html>");
   w.document.close();
 }
 
