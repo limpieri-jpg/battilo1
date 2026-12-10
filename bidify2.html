@@ -4015,10 +4015,10 @@ const SELL_STEPS = ["Oggetto", "Foto", "Asta & Pagamento", "Anteprima"];
 const GIORNI_SETT = ["", "Lunedì", "Martedì", "Mercoledì", "Giovedì", "Venerdì", "Sabato", "Domenica"];
 const minuti = t => { const [h, m] = String(t || "0:0").split(":").map(Number); return h * 60 + m; };
 const orario = n => String(Math.floor(n / 60)).padStart(2, "0") + ":" + String(n % 60).padStart(2, "0");
-const durataTesto = d => d === 60 ? "1 ora" : d % 60 === 0 ? (d / 60) + " ore" : Math.floor(d / 60) + (d >= 120 ? " ore" : " ora") + " e mezza";
+const durataTesto = d => { const h = Math.floor(d / 60), m = d % 60; if (!h) return m + " minuti"; const o = h + (h === 1 ? " ora" : " ore"); return !m ? o : m === 30 ? o + " e mezza" : o + " e " + m + " min"; };
 const slotLiberi = (g, durata) => {
   const out = [];
-  for (let s = minuti(g.apre); s + durata <= minuti(g.chiude); s += 30) {
+  for (let s = minuti(g.apre); s + durata <= minuti(g.chiude); s += (g.slot || 60)) {
     const e = s + durata;
     if (!(g.occupati || []).some(o => minuti(o.inizio) < e && minuti(o.fine) > s)) out.push(s);
   }
@@ -4064,7 +4064,7 @@ function SalaPrenota({ valore, onCambia, soloNuova, ora, onOra }) {
   const [giorni, setGiorni] = React.useState(null);
   const [tar, setTar] = React.useState({ gratuita: true, tariffa_ora: 0 });
   const [giorno, setGiorno] = React.useState(valore ? valore.giorno : "");
-  const [durata, setDurata] = React.useState(valore ? valore.durata : 60);
+  const [durataSt, setDurata] = React.useState(valore ? valore.durata : 60);
   React.useEffect(() => {
     if (!window.supabase) { setGiorni([]); return; }
     getSB().rpc("sala_tariffa").then(({ data }) => {
@@ -4077,7 +4077,9 @@ function SalaPrenota({ valore, onCambia, soloNuova, ora, onOra }) {
   const g = giorni.find(x => x.giorno === giorno);
   const miei = g ? (g.occupati || []).filter(o => o.mio) : [];
   const maxDur = g ? minuti(g.chiude) - minuti(g.apre) : 60;
-  const durate = []; for (let d = 60; d <= Math.max(60, maxDur); d += 30) durate.push(d);
+  const sl = g ? (g.slot || 60) : 60;
+  const durate = []; for (let d = sl; d <= Math.max(sl, maxDur); d += sl) durate.push(d);
+  const durata = durate.includes(durataSt) ? durataSt : durate[0];
   const costo = tar.gratuita ? 0 : Math.round(Number(tar.tariffa_ora || 0) * durata / 60 * 100) / 100;
   const chip = (attivo, abil, onClick, riga1, riga2, key) => /*#__PURE__*/React.createElement("button", {
     key, type: "button", disabled: !abil, onClick,
@@ -4089,7 +4091,7 @@ function SalaPrenota({ valore, onCambia, soloNuova, ora, onOra }) {
   if (onOra) {
     const fineV = valore ? minuti(valore.inizio) + valore.durata : 0;
     const fasce = [];
-    if (g) for (let a = minuti(g.apre); a < minuti(g.chiude); a += 30) fasce.push(a);
+    if (g) for (let a = minuti(g.apre); a < minuti(g.chiude); a += sl) fasce.push(a);
     return /*#__PURE__*/React.createElement("div", { style: { marginBottom: ".9rem" } },
       /*#__PURE__*/React.createElement("div", { style: { display: "grid", gridTemplateColumns: "1fr 1fr", gap: ".8rem" } },
         /*#__PURE__*/React.createElement("div", { className: "fg", style: { position: "relative", marginBottom: 0 } },
@@ -4100,7 +4102,7 @@ function SalaPrenota({ valore, onCambia, soloNuova, ora, onOra }) {
           }, giorno ? new Date(giorno + "T12:00:00").toLocaleDateString("it", { weekday: "short", day: "2-digit", month: "2-digit", year: "numeric" }) : "gg/mm/aaaa", /*#__PURE__*/React.createElement("span", null, "📅")),
           aperto && /*#__PURE__*/React.createElement("div", {
             style: { position: "absolute", top: "100%", left: 0, zIndex: 30, marginTop: ".25rem", background: "#fff", borderRadius: "4px", boxShadow: "0 8px 28px rgba(0,0,0,.18)", padding: ".4rem", minWidth: "300px" }
-          }, /*#__PURE__*/React.createElement(MeseSala, { giorni, scelto: giorno, libero: x => slotLiberi(x, 60).length > 0 || (x.occupati || []).some(o => o.mio), onScegli: d => { setGiorno(d); onCambia(null); onOra("", d); setAperto(false); } }))),
+          }, /*#__PURE__*/React.createElement(MeseSala, { giorni, scelto: giorno, libero: x => slotLiberi(x, x.slot || 60).length > 0 || (x.occupati || []).some(o => o.mio), onScegli: d => { setGiorno(d); onCambia(null); onOra(ora || "", d); setAperto(false); } }))),
         /*#__PURE__*/React.createElement("div", { className: "fg", style: { marginBottom: 0 } },
           /*#__PURE__*/React.createElement("label", { className: "fl" }, "Ora inizio *"),
           /*#__PURE__*/React.createElement("input", { className: "fi", type: "time", step: 60, value: ora || "", disabled: !g, onChange: e => onOra(e.target.value, g && g.giorno) }))),
@@ -4111,11 +4113,11 @@ function SalaPrenota({ valore, onCambia, soloNuova, ora, onOra }) {
           /*#__PURE__*/React.createElement("label", { style: { fontSize: ".72rem", color: "var(--muted)", display: "flex", alignItems: "center", gap: ".4rem" } }, "Tempo da prenotare",
             /*#__PURE__*/React.createElement("select", {
               className: "fi", style: { width: "auto", padding: ".25rem .5rem", fontSize: ".76rem" }, value: durata,
-              onChange: e => { setDurata(parseInt(e.target.value, 10)); onCambia(null); onOra("", g.giorno); }
+              onChange: e => { setDurata(parseInt(e.target.value, 10)); onCambia(null); }
             }, durate.map(d => /*#__PURE__*/React.createElement("option", { key: d, value: d }, durataTesto(d)))))),
         /*#__PURE__*/React.createElement("div", { style: { display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(118px, 1fr))", gap: ".3rem", marginBottom: ".5rem" } },
           fasce.map(a => {
-            const b = a + 30;
+            const b = Math.min(a + sl, minuti(g.chiude));
             const occ = (g.occupati || []).find(o => minuti(o.inizio) < b && minuti(o.fine) > a);
             const mia = occ && occ.mio;
             const scelta = valore && valore.giorno === g.giorno && minuti(valore.inizio) < b && fineV > a;
@@ -4137,7 +4139,7 @@ function SalaPrenota({ valore, onCambia, soloNuova, ora, onOra }) {
   return /*#__PURE__*/React.createElement("div", { style: { marginBottom: ".9rem" } },
     /*#__PURE__*/React.createElement("div", { className: "fl", style: { marginBottom: ".3rem" } }, "1. Scegli il giorno sul calendario"),
     /*#__PURE__*/React.createElement("div", { style: { fontSize: ".72rem", color: "var(--muted)", marginBottom: ".5rem" } }, "La sala è disponibile solo nei giorni evidenziati (" + [...new Set(giorni.map(x => GIORNI_SETT[new Date(x.giorno + "T12:00:00").getDay() || 7].toLowerCase()))].join(", ") + ", " + [...new Set(giorni.map(x => x.apre + "–" + x.chiude))].join(" / ") + "). In verde i giorni con fasce libere, in rosso quelli al completo."),
-    /*#__PURE__*/React.createElement(MeseSala, { giorni, scelto: giorno, libero: x => slotLiberi(x, 60).length > 0 || (x.occupati || []).some(o => o.mio), onScegli: d => { setGiorno(d); onCambia(null); } }),
+    /*#__PURE__*/React.createElement(MeseSala, { giorni, scelto: giorno, libero: x => slotLiberi(x, x.slot || 60).length > 0 || (x.occupati || []).some(o => o.mio), onScegli: d => { setGiorno(d); onCambia(null); } }),
     g && miei.length > 0 && !soloNuova && /*#__PURE__*/React.createElement(React.Fragment, null,
       /*#__PURE__*/React.createElement("div", { className: "fl", style: { marginBottom: ".4rem" } }, "Hai già prenotato la sala quel giorno: puoi metterci anche questo lotto"),
       /*#__PURE__*/React.createElement("div", { style: { display: "flex", flexWrap: "wrap", gap: ".4rem", marginBottom: ".8rem" } },
@@ -4147,8 +4149,8 @@ function SalaPrenota({ valore, onCambia, soloNuova, ora, onOra }) {
       /*#__PURE__*/React.createElement("select", {
         className: "fi", style: { maxWidth: "260px", marginBottom: ".3rem" }, value: durata,
         onChange: e => { setDurata(parseInt(e.target.value, 10)); onCambia(null); }
-      }, durate.map(d => /*#__PURE__*/React.createElement("option", { key: d, value: d }, durataTesto(d) + (d === 60 ? " — va bene per pochi lotti" : "")))),
-      /*#__PURE__*/React.createElement("div", { style: { fontSize: ".7rem", color: "var(--muted)", marginBottom: ".7rem" } }, "Per pochi lotti basta un'ora; se ne hai molti scegli più tempo. Tutti i tuoi lotti di quel giorno stanno nella stessa prenotazione."),
+      }, durate.map(d => /*#__PURE__*/React.createElement("option", { key: d, value: d }, durataTesto(d) + (d === durate[0] ? " — va bene per pochi lotti" : "")))),
+      /*#__PURE__*/React.createElement("div", { style: { fontSize: ".7rem", color: "var(--muted)", marginBottom: ".7rem" } }, "Per pochi lotti basta il tempo minimo; se ne hai molti scegli più tempo. Tutti i tuoi lotti di quel giorno stanno nella stessa prenotazione."),
       /*#__PURE__*/React.createElement("div", { className: "fl", style: { marginBottom: ".4rem" } }, "3. Scegli l'orario libero"),
       slotLiberi(g, durata).length === 0
         ? /*#__PURE__*/React.createElement("div", { style: { fontSize: ".74rem", color: "#b3261e", marginBottom: ".6rem" } }, "Quel giorno non c'è una fascia libera di " + durataTesto(durata) + ": prova una durata più breve o un altro giorno.")
@@ -4167,7 +4169,7 @@ const giorniDaFasce = (fasce, settimane, dal) => {
     const d = new Date(oggi); d.setDate(oggi.getDate() + i);
     const dow = d.getDay() === 0 ? 7 : d.getDay();
     const iso = d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
-    (fasce || []).filter(f => f.giorno === dow && f.inizio && f.fine && f.inizio < f.fine).forEach(f => out.push({ giorno: iso, apre: f.inizio, chiude: f.fine }));
+    (fasce || []).filter(f => f.giorno === dow && f.inizio && f.fine && f.inizio < f.fine).forEach(f => out.push({ giorno: iso, apre: f.inizio, chiude: f.fine, slot: f.slot || 60 }));
   }
   return out;
 };
@@ -4177,7 +4179,8 @@ function CalendarioSala({ giorni, pren, onPrenota }) {
   return /*#__PURE__*/React.createElement("div", { style: { display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(190px, 1fr))", gap: ".6rem" } },
     giorni.map(g => {
       const fasce = [];
-      for (let s0 = minuti(g.apre); s0 < minuti(g.chiude); s0 += 60) fasce.push([s0, Math.min(s0 + 60, minuti(g.chiude))]);
+      const sl = g.slot || 60;
+      for (let s0 = minuti(g.apre); s0 < minuti(g.chiude); s0 += sl) fasce.push([s0, Math.min(s0 + sl, minuti(g.chiude))]);
       const delGiorno = attive.filter(p => p.giorno === g.giorno);
       const libere = fasce.filter(([a, b]) => !delGiorno.some(p => minuti(p.inizio) < b && minuti(p.fine) > a)).length;
       return /*#__PURE__*/React.createElement("div", {
@@ -15918,21 +15921,23 @@ function AdminPanel({
     key: "sala",
     icon: "🏛️",
     label: "Sala aste — giorni, orari, tariffa e prenotazioni",
-    summary: (salaFasce.length ? salaFasce.map(x => GIORNI_SETT[x.giorno] + " " + x.inizio + "–" + x.fine).join(", ") : "nessun giorno") + " · " + (salaGratuita ? "gratuita" : "€ " + (salaMax || 0) + " l'ora") + " · " + salaPren.filter(p => p.stato === "confermata").length + " prenotazioni",
+    summary: (salaFasce.length ? salaFasce.map(x => GIORNI_SETT[x.giorno] + " " + x.inizio + "–" + x.fine + " (slot " + durataTesto(x.slot || 60) + ")").join(", ") : "nessun giorno") + " · " + (salaGratuita ? "gratuita" : "€ " + (salaMax || 0) + " l'ora") + " · " + salaPren.filter(p => p.stato === "confermata").length + " prenotazioni",
     content: /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement("p", {
       style: { fontSize: ".78rem", color: "rgba(253,250,246,.45)", lineHeight: 1.75, marginBottom: "1rem" }
-    }, "I venditori prenotano la sala a mezz'ore (minimo un'ora) dentro i giorni e gli orari indicati qui; due prenotazioni non possono sovrapporsi, perché il banditore è uno solo. Tu, dall'admin, puoi fissare un'asta mista anche fuori da queste regole."), salaFasce.map((x, i) => /*#__PURE__*/React.createElement("div", {
+    }, "I venditori prenotano la sala a slot (la durata dello slot la scegli accanto a ogni giorno; minimo uno slot) dentro i giorni e gli orari indicati qui; due prenotazioni non possono sovrapporsi, perché il banditore è uno solo. Tu, dall'admin, puoi fissare un'asta mista anche fuori da queste regole."), salaFasce.map((x, i) => /*#__PURE__*/React.createElement("div", {
       key: i, style: { display: "flex", alignItems: "flex-end", gap: ".6rem", marginBottom: ".6rem", flexWrap: "wrap" }
     }, /*#__PURE__*/React.createElement("div", { className: "afg", style: { marginBottom: 0 } }, /*#__PURE__*/React.createElement("label", { className: "afl" }, "Giorno"), /*#__PURE__*/React.createElement("select", {
       className: "afi", style: { height: "2.4rem" }, value: x.giorno, onChange: e => setSalaFasce(p => p.map((y, j) => j === i ? { ...y, giorno: parseInt(e.target.value, 10) } : y))
-    }, [1, 2, 3, 4, 5, 6, 7].map(g => /*#__PURE__*/React.createElement("option", { key: g, value: g }, GIORNI_SETT[g])))), /*#__PURE__*/React.createElement("div", { className: "afg", style: { marginBottom: 0 } }, /*#__PURE__*/React.createElement("label", { className: "afl" }, "Inizio gare dalle"), /*#__PURE__*/React.createElement("input", {
+    }, [1, 2, 3, 4, 5, 6, 7].map(g => /*#__PURE__*/React.createElement("option", { key: g, value: g }, GIORNI_SETT[g])))), /*#__PURE__*/React.createElement("div", { className: "afg", style: { marginBottom: 0 } }, /*#__PURE__*/React.createElement("label", { className: "afl" }, "Durata slot"), /*#__PURE__*/React.createElement("select", {
+      className: "afi", style: { height: "2.4rem" }, value: x.slot || 60, onChange: e => setSalaFasce(p => p.map((y, j) => j === i ? { ...y, slot: parseInt(e.target.value, 10) } : y))
+    }, [15, 20, 30, 45, 60, 90, 120].map(m => /*#__PURE__*/React.createElement("option", { key: m, value: m }, durataTesto(m))))), /*#__PURE__*/React.createElement("div", { className: "afg", style: { marginBottom: 0 } }, /*#__PURE__*/React.createElement("label", { className: "afl" }, "Inizio gare dalle"), /*#__PURE__*/React.createElement("input", {
       className: "afi", type: "time", style: { height: "2.4rem" }, value: x.inizio, onChange: e => setSalaFasce(p => p.map((y, j) => j === i ? { ...y, inizio: e.target.value } : y))
     })), /*#__PURE__*/React.createElement("div", { className: "afg", style: { marginBottom: 0 } }, /*#__PURE__*/React.createElement("label", { className: "afl" }, "alle"), /*#__PURE__*/React.createElement("input", {
       className: "afi", type: "time", style: { height: "2.4rem" }, value: x.fine, onChange: e => setSalaFasce(p => p.map((y, j) => j === i ? { ...y, fine: e.target.value } : y))
     })), /*#__PURE__*/React.createElement("button", {
       className: "bag", style: { color: "#e07070", height: "2.4rem", padding: "0 1rem" }, onClick: () => setSalaFasce(p => p.filter((y, j) => j !== i))
     }, "✕ Togli"))), /*#__PURE__*/React.createElement("button", {
-      className: "bag", style: { marginBottom: "1rem" }, onClick: () => setSalaFasce(p => [...p, { giorno: 6, inizio: "09:00", fine: "12:30" }])
+      className: "bag", style: { marginBottom: "1rem" }, onClick: () => setSalaFasce(p => [...p, { giorno: 6, inizio: "09:00", fine: "12:30", slot: 60 }])
     }, "+ Aggiungi un giorno"), /*#__PURE__*/React.createElement("div", {
       style: { display: "flex", alignItems: "flex-end", gap: ".8rem", flexWrap: "wrap" }
     }, /*#__PURE__*/React.createElement("label", {
@@ -15965,11 +15970,11 @@ function AdminPanel({
     }, [[4, "4 settimane"], [8, "2 mesi"], [13, "3 mesi"], [26, "6 mesi"], [52, "1 anno"]].map(([v, l]) => /*#__PURE__*/React.createElement("option", { key: v, value: v }, l)))), /*#__PURE__*/React.createElement("button", {
       className: "bag", style: { height: "2.4rem", padding: "0 1rem" }, onClick: () => setCalDal(new Date().toISOString().slice(0, 10))
     }, "Da oggi")), /*#__PURE__*/React.createElement("div", { style: { fontSize: ".72rem", color: "rgba(253,250,246,.45)", marginBottom: ".5rem" } }, "Clicca una fascia libera per prenotarla tu (per un venditore che te l'ha chiesta, o per riservarla)."), /*#__PURE__*/React.createElement(CalendarioSala, { giorni: giorniDaFasce(salaFasce, calSett, calDal), pren: salaPren, onPrenota: async (g, da, a) => {
-      const durate = []; for (let d = 30; da + d <= a; d += 30) durate.push(d);
+      const durate = []; for (let d = g.slot || 60; da + d <= a; d += g.slot || 60) durate.push(d);
       const giornoTxt = new Date(g.giorno + "T12:00:00").toLocaleDateString("it", { weekday: "long", day: "numeric", month: "long" });
       const d = await chiediDialogo({
         titolo: "Prenota la sala", testo: giornoTxt + ", dalle " + orario(da) + ". Libera fino alle " + orario(a) + ".",
-        scelte: durate.map(x => ({ campo: "durata", valore: String(x), etichetta: durataTesto(x) === "0 ora e mezza" ? "30 minuti" : x === 30 ? "30 minuti" : durataTesto(x) })),
+        scelte: durate.map(x => ({ campo: "durata", valore: String(x), etichetta: durataTesto(x) })),
         campi: [
           { nome: "durata", etichetta: "Durata in minuti", valore: String(Math.min(60, a - da)), obbligatorio: true },
           { nome: "nota", etichetta: "Per chi (nome del venditore o motivo)" }
