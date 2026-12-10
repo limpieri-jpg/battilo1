@@ -12728,6 +12728,64 @@ function DocumentiImmobileVenditore({
 }
 
 // Pannello: accessi e visite.
+// Admin: documenti di un iscritto (identità, visura, accettazioni, patti immobili)
+const apriDocAdmin = async percorso => {
+  const w = window.open("", "_blank");
+  const r = await getSB().storage.from("documents").createSignedUrl(percorso, 120);
+  if (r.error) { if (w) w.close(); alert("Non riesco ad aprire il documento: " + r.error.message); return; }
+  if (w) w.location.href = r.data.signedUrl; else window.open(r.data.signedUrl, "_blank", "noopener");
+};
+function DocumentiUtenteAdmin({ userId }) {
+  const [d, setD] = React.useState(null);
+  const [err, setErr] = React.useState("");
+  React.useEffect(() => {
+    if (!window.supabase || !userId) { setD({}); return; }
+    getSB().rpc("admin_documenti_utente", { p_user: userId }).then(({ data, error }) => { if (error) { setErr(error.message); setD({}); } else setD(data || {}); });
+  }, [userId]);
+  const data = x => x ? new Date(x).toLocaleDateString("it") : "";
+  const riga = (etichetta, testo, percorso, stato) => /*#__PURE__*/React.createElement("div", {
+    style: { display: "flex", alignItems: "center", gap: ".7rem", flexWrap: "wrap", padding: ".45rem 0", borderBottom: "1px solid rgba(253,250,246,.07)" }
+  }, /*#__PURE__*/React.createElement("strong", { style: { minWidth: "150px", color: "var(--warm)" } }, etichetta),
+     /*#__PURE__*/React.createElement("span", { style: { flex: 1, color: percorso ? "rgba(253,250,246,.7)" : "rgba(253,250,246,.35)", fontStyle: percorso ? "normal" : "italic" } }, testo),
+     stato && /*#__PURE__*/React.createElement("span", { style: { fontSize: ".66rem", color: stato.ok ? "#7ecba0" : "var(--amber-l)" } }, stato.t),
+     percorso && /*#__PURE__*/React.createElement("button", { className: "bag", style: { padding: ".3rem .8rem", fontSize: ".7rem" }, onClick: () => apriDocAdmin(percorso) }, "🔍 Apri"));
+  const box = { marginTop: ".9rem", padding: ".85rem 1rem", background: "rgba(253,250,246,.04)", border: "1px solid rgba(253,250,246,.1)", borderRadius: "2px", fontSize: ".75rem" };
+  const tit = t => /*#__PURE__*/React.createElement("div", { style: { fontSize: ".62rem", letterSpacing: ".08em", textTransform: "uppercase", color: "rgba(253,250,246,.3)", margin: ".2rem 0 .4rem" } }, t);
+  if (d === null) return /*#__PURE__*/React.createElement("div", { style: box }, tit("📄 Documenti"), "Carico…");
+  const acc = d.accettazioni || [], imm = d.immobili || [];
+  return /*#__PURE__*/React.createElement("div", { style: box }, tit("📄 Documenti dell'iscritto"),
+    err && /*#__PURE__*/React.createElement("div", { style: { color: "#e07070", marginBottom: ".4rem" } }, err),
+    riga("Documento d'identità", d.doc_url ? [d.doc_tipo, d.doc_numero && "n. " + d.doc_numero, d.doc_scadenza && "scade il " + data(d.doc_scadenza)].filter(Boolean).join(" · ") || "caricato" : "Nessun documento caricato", d.doc_url, d.doc_url ? (d.doc_verificato_at ? { ok: true, t: "✓ verificato il " + data(d.doc_verificato_at) } : { ok: false, t: "da verificare" }) : null),
+    riga("Visura camerale", d.visura_url ? (d.visura_data ? "del " + data(d.visura_data) : "caricata") : "Nessuna visura (solo per le aziende)", d.visura_url, d.visura_url ? (d.visura_verificata_at ? { ok: true, t: "✓ verificata il " + data(d.visura_verificata_at) } : { ok: false, t: "da verificare" }) : null),
+    tit("✍ Condizioni e mandati sottoscritti"),
+    acc.length === 0 ? /*#__PURE__*/React.createElement("div", { style: { color: "rgba(253,250,246,.35)", fontStyle: "italic" } }, "Nessuna sottoscrizione.") :
+      acc.map((x, i) => /*#__PURE__*/React.createElement("div", { key: i, style: { padding: ".25rem 0", color: "rgba(253,250,246,.7)" } }, x.titolo + (x.versione ? " (v. " + x.versione + ")" : "") + " — " + new Date(x.quando).toLocaleString("it") + (x.metodo ? " · " + x.metodo : ""))),
+    imm.length > 0 && tit("🏠 Patti di riservatezza sugli immobili"),
+    imm.map((x, i) => /*#__PURE__*/React.createElement("div", { key: "i" + i, style: { padding: ".25rem 0", color: "rgba(253,250,246,.7)" } }, x.lotto)));
+}
+// Admin, scheda Immobili: documenti riservati di ogni immobile
+function DocumentiImmobiliAdmin() {
+  const [righe, setRighe] = React.useState(null);
+  const [aperto, setAperto] = React.useState(null);
+  React.useEffect(() => {
+    if (!window.supabase) { setRighe([]); return; }
+    getSB().rpc("admin_documenti_immobili").then(({ data }) => setRighe(data || []));
+  }, []);
+  if (righe === null) return null;
+  const stile = { fontSize: ".66rem", letterSpacing: ".1em", textTransform: "uppercase", color: "var(--muted)", margin: ".4rem 0 .6rem" };
+  return /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement("div", { style: stile }, "Documenti riservati degli immobili"),
+    righe.length === 0 && /*#__PURE__*/React.createElement("div", { style: { fontSize: ".8rem", color: "var(--muted)", marginBottom: "1rem" } }, "Nessun immobile in piattaforma."),
+    righe.map(r => /*#__PURE__*/React.createElement("div", { key: r.auction_id, style: { fontSize: ".78rem", padding: ".45rem 0", borderBottom: "1px solid var(--border)" } },
+      /*#__PURE__*/React.createElement("div", { style: { display: "flex", alignItems: "center", gap: ".7rem", flexWrap: "wrap" } },
+        /*#__PURE__*/React.createElement("strong", { style: { flex: 1 } }, r.titolo),
+        /*#__PURE__*/React.createElement("span", { style: { color: "var(--muted)" } }, r.documenti.length + (r.documenti.length === 1 ? " documento" : " documenti")),
+        r.documenti.length > 0 && bottoncino(aperto === r.auction_id ? "Chiudi" : "📄 Documenti", () => setAperto(aperto === r.auction_id ? null : r.auction_id), "#C8852A")),
+      aperto === r.auction_id && /*#__PURE__*/React.createElement("div", { style: { margin: ".4rem 0 .2rem 1rem" } },
+        r.documenti.map(d => /*#__PURE__*/React.createElement("div", { key: d.id, style: { display: "flex", alignItems: "center", gap: ".6rem", padding: ".2rem 0" } },
+          /*#__PURE__*/React.createElement("span", { style: { flex: 1 } }, "📄 " + d.titolo + " · caricato il " + new Date(d.quando).toLocaleDateString("it")),
+          bottoncino("🔍 Apri", () => apriDocAdmin(d.percorso), "#2f8a60")))))),
+    /*#__PURE__*/React.createElement("div", { style: { height: "1rem" } }));
+}
 function ImmobiliTab() {
   const [righe, setRighe] = React.useState(null);
   const [err, setErr] = React.useState("");
@@ -12810,7 +12868,7 @@ function ImmobiliTab() {
   const accessi = (righe || []).filter(r => r.tipo === "accesso");
   return /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement("div", {
     className: "admtitle"
-  }, "🏠 Immobili"), err && /*#__PURE__*/React.createElement("div", {
+  }, "🏠 Immobili"), /*#__PURE__*/React.createElement(DocumentiImmobiliAdmin, null), err && /*#__PURE__*/React.createElement("div", {
     style: {
       fontSize: ".8rem",
       color: "#C0392B"
@@ -15342,98 +15400,7 @@ function AdminPanel({
       color: "var(--amber-l)",
       letterSpacing: ".05em"
     }
-  }, selectedUser.iban)), selectedUser.type === "venditore" && /*#__PURE__*/React.createElement("div", {
-    style: {
-      marginTop: ".9rem",
-      padding: ".85rem 1rem",
-      background: "rgba(253,250,246,.04)",
-      border: "1px solid rgba(253,250,246,.1)",
-      borderRadius: "2px",
-      fontSize: ".75rem"
-    }
-  }, /*#__PURE__*/React.createElement("div", {
-    style: {
-      fontSize: ".62rem",
-      letterSpacing: ".08em",
-      textTransform: "uppercase",
-      color: "rgba(253,250,246,.3)",
-      marginBottom: ".7rem"
-    }
-  }, "📄 Documento d'identità allegato"), selectedUser.docFileName && selectedUser.docDataUrl ? (() => {
-    const isPdf = selectedUser.docMime === "application/pdf";
-    const isImg = selectedUser.docMime && selectedUser.docMime.startsWith("image/");
-    const handleDownload = () => downloadDoc(selectedUser.docDataUrl, selectedUser.docFileName);
-    return /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("div", {
-      style: {
-        display: "flex",
-        alignItems: "center",
-        gap: ".8rem",
-        marginBottom: ".7rem",
-        flexWrap: "wrap"
-      }
-    }, /*#__PURE__*/React.createElement("span", {
-      style: {
-        fontFamily: "monospace",
-        color: "var(--warm)",
-        fontSize: ".73rem",
-        flex: 1
-      }
-    }, selectedUser.docFileName), /*#__PURE__*/React.createElement("span", {
-      style: {
-        color: "var(--green)",
-        fontSize: ".72rem",
-        fontWeight: 600
-      }
-    }, "✓ acquisito"), /*#__PURE__*/React.createElement("button", {
-      className: "bag",
-      style: {
-        fontSize: ".68rem",
-        padding: ".2rem .7rem"
-      },
-      onClick: handleDownload
-    }, "⬇ Scarica"), /*#__PURE__*/React.createElement("button", {
-      className: "bag",
-      style: {
-        fontSize: ".68rem",
-        padding: ".2rem .7rem"
-      },
-      onClick: () => openDoc(selectedUser.docDataUrl, selectedUser.docMime, selectedUser.docFileName)
-    }, "🔍 Visualizza")), isImg && /*#__PURE__*/React.createElement("div", {
-      style: {
-        marginTop: ".5rem",
-        padding: ".5rem",
-        background: "rgba(255,255,255,.05)",
-        borderRadius: "2px",
-        textAlign: "center"
-      }
-    }, /*#__PURE__*/React.createElement("img", {
-      src: selectedUser.docDataUrl,
-      alt: "documento identità",
-      style: {
-        maxWidth: "100%",
-        maxHeight: "220px",
-        objectFit: "contain",
-        borderRadius: "2px",
-        border: "1px solid rgba(253,250,246,.15)"
-      }
-    })), isPdf && /*#__PURE__*/React.createElement("div", {
-      style: {
-        marginTop: ".5rem",
-        padding: ".6rem .8rem",
-        background: "rgba(26,77,124,.08)",
-        border: "1px solid rgba(26,77,124,.18)",
-        borderRadius: "2px",
-        fontSize: ".72rem",
-        color: "#6aabdf"
-      }
-    }, "📑 PDF allegato — usa \"Visualizza\" per aprirlo o \"Scarica\" per salvarlo."));
-  })() : /*#__PURE__*/React.createElement("span", {
-    style: {
-      color: "rgba(253,250,246,.35)",
-      fontSize: ".73rem",
-      fontStyle: "italic"
-    }
-  }, selectedUser.docFileName ? `${selectedUser.docFileName} — anteprima non disponibile (registrazione precedente)` : "Nessun documento caricato"))), /*#__PURE__*/React.createElement("div", {
+  }, selectedUser.iban)), /*#__PURE__*/React.createElement(DocumentiUtenteAdmin, { userId: selectedUser.id })), /*#__PURE__*/React.createElement("div", {
     style: {
       background: "rgba(253,250,246,.04)",
       border: "1px solid rgba(253,250,246,.1)",
