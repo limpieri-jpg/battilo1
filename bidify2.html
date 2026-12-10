@@ -957,8 +957,10 @@ function StatoSincrona({
         filter: "auction_id=eq." + auctionId
       }, () => leggi()).subscribe();
     });
+    const smetti = ascoltaStatoGara(auctionId, leggi);
     const ripasso = setInterval(leggi, 15000);
     return () => {
+      smetti();
       clearInterval(ripasso);
       if (canale) getSB().removeChannel(canale);
     };
@@ -7082,6 +7084,25 @@ function CauzioneTab() {
       });
   }, []);
   React.useEffect(() => { ricarica(); }, [ricarica]);
+  // Nuove cauzioni e iscrizioni compaiono da sole, senza ricaricare la pagina
+  React.useEffect(() => {
+    if (!window.supabase) return;
+    let vivo = true, canale = null, attesa = null;
+    const silenziosa = () => {
+      clearTimeout(attesa);
+      attesa = setTimeout(() => {
+        getSB().from("deposits")
+          .select("*, profiles(codice, nome, cognome, ragione_sociale, codice_fiscale, partita_iva, telefono), auctions(titolo, prezzo_base)")
+          .order("created_at", { ascending: false })
+          .then(({ data, error }) => { if (vivo && !error) setCauzioni((data || []).map(cauzioneDaDB)); });
+      }, 400);
+    };
+    getSB().auth.getSession().then(() => {
+      if (!vivo) return;
+      canale = getSB().channel("admin-cauzioni").on("postgres_changes", { event: "*", schema: "public", table: "deposits" }, silenziosa).subscribe();
+    });
+    return () => { vivo = false; clearTimeout(attesa); if (canale) getSB().removeChannel(canale); };
+  }, []);
 
   const cambiaStatoCauzione = async (c, nuovo, nota) => {
     setErroreDB("");
@@ -13530,6 +13551,23 @@ function SceltaIvaPrezzo({
 // scheda del lotto quando l'operatore avvia la gara; il tasto "Entra
 // in gara" resta per riaprirla se non parte o se l'utente l'ha chiusa.
 
+// Avviso pubblico di cambio stato della gara (avvio, pausa, chiusura), mandato dal
+// database a chiunque guardi il lotto: la riga della sessione resta riservata al banco.
+const _ascoltiGara = {};
+function ascoltaStatoGara(auctionId, fn) {
+  if (!window.supabase || !auctionId || String(auctionId).length < 20) return () => {};
+  let e = _ascoltiGara[auctionId];
+  if (!e) {
+    e = { fns: new Set(), ch: null };
+    _ascoltiGara[auctionId] = e;
+    e.ch = getSB().channel("gara-stato-" + auctionId).on("broadcast", { event: "stato" }, () => e.fns.forEach(f => { try { f(); } catch (_) {} })).subscribe();
+  }
+  e.fns.add(fn);
+  return () => {
+    e.fns.delete(fn);
+    if (!e.fns.size) { getSB().removeChannel(e.ch); delete _ascoltiGara[auctionId]; }
+  };
+}
 function useStatoGara(auctionId, attivo) {
   const [stato, setStato] = React.useState(null);
   const leggi = React.useCallback(async () => {
@@ -13559,10 +13597,12 @@ function useStatoGara(auctionId, attivo) {
         filter: "auction_id=eq." + auctionId
       }, () => leggi()).subscribe();
     });
+    const smetti = ascoltaStatoGara(auctionId, leggi);
     // rete di sicurezza se il canale perde un evento
-    const ripasso = setInterval(leggi, 10000);
+    const ripasso = setInterval(leggi, 5000);
     return () => {
       vivo = false;
+      smetti();
       clearInterval(ripasso);
       if (canale) getSB().removeChannel(canale);
     };
