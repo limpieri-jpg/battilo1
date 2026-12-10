@@ -372,7 +372,8 @@ const calcCauzione = price => {
 const cauzioneLabel = () => CAUZIONE_MODE === "pct" ? `${CAUZIONE_PCT}% del prezzo base` : `€ ${CAUZIONE_FIXED.toLocaleString("it")} fissi`;
 const CSS = `
 *{box-sizing:border-box;margin:0;padding:0;}
-select option,select optgroup{color:#1C1A17;background:#fff;}
+select option,select optgroup{color:#1C1A17!important;background-color:#fff!important;}
+select[style*="rgba(253, 250, 246"]{background-color:#2A2622!important;}
 :root{
   --cream:#F7F3EE;--warm:#FDFAF6;--amber:#C8852A;--amber-l:#E8A84C;--amber-p:#F5E6CE;
   --char:#1C1A17;--muted:#6B6560;--border:#E2D9CE;--red:#C0392B;--green:#2D6A4F;
@@ -8043,7 +8044,8 @@ function BancoRicerca({
     }
   }, METODI_CAUZIONE_BANCO.map(([m, l]) => /*#__PURE__*/React.createElement("option", {
     key: m,
-    value: m
+    value: m,
+    style: { color: "#1C1A17", background: "#fff" }
   }, l)))), /*#__PURE__*/React.createElement("div", {
     style: {
       display: "flex",
