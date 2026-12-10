@@ -12824,6 +12824,95 @@ function DocumentiImmobiliAdmin() {
           bottoncino("🔍 Apri", () => apriDocAdmin(d.percorso), "#2f8a60")))))),
     /*#__PURE__*/React.createElement("div", { style: { height: "1rem" } }));
 }
+// Registro delle attività (log): chi ha fatto cosa e quando. Solo super amministratore.
+const AREE_LOG = [["", "Tutto"], ["accesso", "Accessi e account"], ["bids,autobid", "Offerte"], ["deposits", "Cauzioni"], ["auctions,auction_private", "Lotti"], ["auction_participants", "Iscrizioni alle aste"], ["gara_sessions,gara_messages", "Gara in sala e chat"], ["profiles", "Profili"], ["documenti_immobile,accessi_immobile,visioni_documenti,visite_immobile", "Immobili: documenti, patti, visite"], ["accettazioni,documenti_legali", "Condizioni e mandati"], ["sala_prenotazioni", "Prenotazioni sala"], ["consegne,royalties", "Consegne e commissioni"], ["impostazioni,categorie,sottocategorie", "Impostazioni e categorie"], ["richieste_correzione,watchlist", "Altro"]];
+const NOMI_TAB_LOG = { accesso: "Account", bids: "Offerta", autobid: "Offerta automatica", deposits: "Cauzione", auctions: "Lotto", auction_private: "Dati riservati del lotto", auction_participants: "Iscrizione all'asta", gara_sessions: "Gara in sala", gara_messages: "Messaggio in chat", profiles: "Profilo", documenti_immobile: "Documento immobile", accessi_immobile: "Patto di riservatezza", visioni_documenti: "Documento consultato", visite_immobile: "Visita immobile", accettazioni: "Sottoscrizione", documenti_legali: "Testo legale", sala_prenotazioni: "Prenotazione sala", consegne: "Consegna", royalties: "Commissione", impostazioni: "Impostazioni", categorie: "Categoria", sottocategorie: "Sottocategoria", richieste_correzione: "Richiesta di correzione", watchlist: "Lista dei preferiti" };
+const AZIONI_LOG = { INSERT: "· inserimento", UPDATE: "· modifica", DELETE: "· eliminazione", ACCESSO: "· accesso effettuato", REGISTRAZIONE: "· creazione", EMAIL_CONFERMATA: "· email confermata", PASSWORD_CAMBIATA: "· password cambiata", EMAIL_CAMBIATA: "· email cambiata" };
+const valLog = v => v === null || v === undefined ? "—" : typeof v === "object" ? JSON.stringify(v) : String(v);
+const riassuntoLog = r => {
+  const d = r.dettagli || {};
+  if (r.azione === "UPDATE") return Object.keys(d).map(k => k + ": " + valLog(d[k] && d[k].prima) + " → " + valLog(d[k] && d[k].dopo)).join(" · ");
+  if (r.tabella === "accesso") return d.email ? valLog(d.email) : "";
+  const utili = ["importo", "amount", "offerta", "prezzo", "importo_max", "tetto", "metodo", "stato", "status", "titolo", "testo", "messaggio", "giorno", "inizio", "fine", "numero_sala", "tipo"];
+  return utili.filter(k => d[k] !== undefined && d[k] !== null && d[k] !== "").map(k => k + ": " + valLog(d[k])).join(" · ");
+};
+function RegistroTab() {
+  const oggi = new Date();
+  const iso = x => new Date(x.getTime() - x.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+  const [dal, setDal] = React.useState(iso(new Date(oggi.getTime() - 30 * 86400000)));
+  const [al, setAl] = React.useState(iso(oggi));
+  const [cerca, setCerca] = React.useState("");
+  const [area, setArea] = React.useState("");
+  const [righe, setRighe] = React.useState(null);
+  const [tot, setTot] = React.useState(0);
+  const [pag, setPag] = React.useState(0);
+  const [err, setErr] = React.useState("");
+  const [aperta, setAperta] = React.useState(null);
+  const [busy, setBusy] = React.useState(false);
+  const PER = 200;
+  const args = (lim, off) => ({ p_dal: dal || null, p_al: al || null, p_cerca: cerca.trim() || null, p_area: area || null, p_limite: lim, p_offset: off });
+  const carica = async (p = 0) => {
+    if (!window.supabase) { setRighe([]); return; }
+    setBusy(true); setErr("");
+    const { data, error } = await getSB().rpc("registro_attivita_admin", args(PER, p * PER));
+    setBusy(false);
+    if (error) { setErr(error.message); setRighe([]); return; }
+    setRighe(data || []); setTot(data && data.length ? Number(data[0].totale) : 0); setPag(p);
+  };
+  React.useEffect(() => { carica(0); }, []);
+  const chi = r => r.utente_id ? (r.nome || r.email || "Utente " + String(r.utente_id).slice(0, 8)) + (r.codice ? " · " + r.codice : "") : "Sistema (automatico)";
+  const quando = x => new Date(x).toLocaleString("it", { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit", second: "2-digit" });
+  const scarica = async () => {
+    setBusy(true);
+    let tutte = [];
+    for (let off = 0; off < 20000; off += 1000) {
+      const { data, error } = await getSB().rpc("registro_attivita_admin", args(1000, off));
+      if (error) { setBusy(false); setErr("Esportazione non riuscita: " + error.message); return; }
+      tutte = tutte.concat(data || []);
+      if (!data || data.length < 1000) break;
+    }
+    setBusy(false);
+    const q = v => '"' + String(v === null || v === undefined ? "" : v).replace(/"/g, '""') + '"';
+    const testa = ["Data e ora", "Chi", "Email", "Ruolo", "Cosa", "Azione", "Lotto", "Riferimento", "Dettaglio", "Indirizzo IP", "Dispositivo"];
+    const csv = [testa.map(q).join(";")].concat(tutte.map(r => [quando(r.quando), chi(r), r.email, r.ruolo, NOMI_TAB_LOG[r.tabella] || r.tabella, (AZIONI_LOG[r.azione] || r.azione).replace("· ", ""), r.lotto, r.record_id, JSON.stringify(r.dettagli || {}), r.ip, r.agente].map(q).join(";"))).join("\r\n");
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(new Blob(["﻿" + csv], { type: "text/csv;charset=utf-8" }));
+    a.download = "Bidify log " + dal + " - " + al + ".csv";
+    document.body.appendChild(a); a.click(); a.remove();
+  };
+  const lbl = t => /*#__PURE__*/React.createElement("label", { className: "afl" }, t);
+  const pagine = Math.max(1, Math.ceil(tot / PER));
+  return /*#__PURE__*/React.createElement("div", null,
+    /*#__PURE__*/React.createElement("div", { className: "admtitle" }, "📜 Log attività"),
+    /*#__PURE__*/React.createElement("div", { style: { fontSize: ".76rem", color: "rgba(253,250,246,.5)", marginBottom: "1rem", lineHeight: 1.6, maxWidth: "820px" } }, "Ogni azione su offerte, cauzioni, lotti, iscrizioni, gara in sala, profili, documenti, prenotazioni e impostazioni viene registrata con data e ora al secondo, chi l'ha fatta (utente, amministratore o sistema automatico), cosa è cambiato (prima → dopo) e l'indirizzo IP. Il registro non si può modificare né cancellare, nemmeno dagli amministratori, ed è visibile solo a te. Con \"Scarica\" ottieni il file da allegare in caso di contestazione."),
+    /*#__PURE__*/React.createElement("div", { style: { display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(150px, 1fr))", gap: ".6rem", alignItems: "end", marginBottom: ".8rem" } },
+      /*#__PURE__*/React.createElement("div", { className: "afg", style: { marginBottom: 0 } }, lbl("Dal"), /*#__PURE__*/React.createElement("input", { className: "afi", type: "date", value: dal, onChange: e => setDal(e.target.value), style: { height: "2.4rem" } })),
+      /*#__PURE__*/React.createElement("div", { className: "afg", style: { marginBottom: 0 } }, lbl("Al"), /*#__PURE__*/React.createElement("input", { className: "afi", type: "date", value: al, onChange: e => setAl(e.target.value), style: { height: "2.4rem" } })),
+      /*#__PURE__*/React.createElement("div", { className: "afg", style: { marginBottom: 0 } }, lbl("Cosa"), /*#__PURE__*/React.createElement("select", { className: "afi", value: area, onChange: e => setArea(e.target.value), style: { height: "2.4rem" } }, AREE_LOG.map(([v, l]) => /*#__PURE__*/React.createElement("option", { key: v || "tutto", value: v }, l)))),
+      /*#__PURE__*/React.createElement("div", { className: "afg", style: { marginBottom: 0, gridColumn: "span 2" } }, lbl("Cerca (nome, codice, email, lotto, IP, importo…)"), /*#__PURE__*/React.createElement("input", { className: "afi", value: cerca, onChange: e => setCerca(e.target.value), onKeyDown: e => { if (e.key === "Enter") carica(0); }, style: { height: "2.4rem" } })),
+      /*#__PURE__*/React.createElement("div", { style: { display: "flex", gap: ".4rem" } },
+        /*#__PURE__*/React.createElement("button", { className: "bag", disabled: busy, onClick: () => carica(0), style: { height: "2.4rem", flex: 1 } }, busy ? "…" : "🔍 Cerca"),
+        /*#__PURE__*/React.createElement("button", { className: "bag", disabled: busy || !tot, onClick: scarica, style: { height: "2.4rem", flex: 1 } }, "⬇ Scarica"))),
+    err && /*#__PURE__*/React.createElement("div", { style: { color: "#e05c4e", fontSize: ".8rem", marginBottom: ".6rem" } }, "⚠️ ", err),
+    righe === null ? /*#__PURE__*/React.createElement("div", { style: { color: "rgba(253,250,246,.5)", fontSize: ".82rem" } }, "Carico…") :
+    righe.length === 0 ? /*#__PURE__*/React.createElement("div", { style: { color: "rgba(253,250,246,.5)", fontSize: ".82rem" } }, "Nessuna attività con questi filtri.") :
+    /*#__PURE__*/React.createElement(React.Fragment, null,
+      /*#__PURE__*/React.createElement("div", { style: { fontSize: ".72rem", color: "rgba(253,250,246,.45)", marginBottom: ".4rem" } }, tot + (tot === 1 ? " attività" : " attività") + (pagine > 1 ? " · pagina " + (pag + 1) + " di " + pagine : "")),
+      /*#__PURE__*/React.createElement("div", { style: { border: "1px solid rgba(253,250,246,.1)", borderRadius: "3px", overflow: "hidden" } },
+        righe.map(r => /*#__PURE__*/React.createElement("div", { key: r.id, style: { borderBottom: "1px solid rgba(253,250,246,.07)", fontSize: ".76rem", color: "#FDFAF6" } },
+          /*#__PURE__*/React.createElement("div", { onClick: () => setAperta(aperta === r.id ? null : r.id), style: { display: "grid", gridTemplateColumns: "150px minmax(140px, 1.1fr) minmax(150px, 1fr) minmax(200px, 2fr) 110px", gap: ".6rem", padding: ".45rem .7rem", cursor: "pointer", background: aperta === r.id ? "rgba(200,133,42,.08)" : "transparent" } },
+            /*#__PURE__*/React.createElement("span", { style: { color: "rgba(253,250,246,.55)", fontFamily: "monospace", fontSize: ".72rem" } }, quando(r.quando)),
+            /*#__PURE__*/React.createElement("span", null, chi(r), /*#__PURE__*/React.createElement("span", { style: { color: r.ruolo === "admin" ? "#E8C97A" : "rgba(253,250,246,.4)", fontSize: ".66rem", marginLeft: ".35rem" } }, r.utente_id ? r.ruolo : "")),
+            /*#__PURE__*/React.createElement("span", null, /*#__PURE__*/React.createElement("strong", null, NOMI_TAB_LOG[r.tabella] || r.tabella), " ", AZIONI_LOG[r.azione] || r.azione, r.lotto ? /*#__PURE__*/React.createElement("div", { style: { color: "rgba(253,250,246,.45)", fontSize: ".68rem" } }, r.lotto) : null),
+            /*#__PURE__*/React.createElement("span", { style: { color: "rgba(253,250,246,.7)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: aperta === r.id ? "normal" : "nowrap" } }, riassuntoLog(r)),
+            /*#__PURE__*/React.createElement("span", { style: { color: "rgba(253,250,246,.45)", fontFamily: "monospace", fontSize: ".7rem" } }, r.ip || "")),
+          aperta === r.id && /*#__PURE__*/React.createElement("div", { style: { padding: ".3rem .7rem .7rem", fontSize: ".7rem", color: "rgba(253,250,246,.6)" } },
+            /*#__PURE__*/React.createElement("div", null, "Riferimento: ", r.record_id || "—", r.email ? " · " + r.email : "", r.agente ? " · dispositivo: " + r.agente : ""),
+            /*#__PURE__*/React.createElement("pre", { style: { whiteSpace: "pre-wrap", wordBreak: "break-word", background: "rgba(0,0,0,.25)", padding: ".5rem", borderRadius: "3px", marginTop: ".35rem", maxHeight: "260px", overflow: "auto" } }, JSON.stringify(r.dettagli, null, 2)))))),
+      pagine > 1 && /*#__PURE__*/React.createElement("div", { style: { display: "flex", gap: ".4rem", marginTop: ".7rem" } },
+        /*#__PURE__*/React.createElement("button", { className: "bag", disabled: busy || pag === 0, onClick: () => carica(pag - 1) }, "← Più recenti"),
+        /*#__PURE__*/React.createElement("button", { className: "bag", disabled: busy || pag + 1 >= pagine, onClick: () => carica(pag + 1) }, "Più vecchie →"))));
+}
 function ImmobiliTab() {
   const [righe, setRighe] = React.useState(null);
   const [err, setErr] = React.useState("");
@@ -15078,7 +15167,7 @@ function AdminPanel({
   }, [["Aste", [["items", "🔨 Lotti"], ["immobili", "🏠 Immobili"], ["categorie", "🏷 Categorie"]]],
       ["Persone", [["users", "👥 Iscritti"], ["verifiche", "🪪 Verifiche"], ["richieste", "✉ Richieste"]]],
       ["Pagamenti", [["cauzione", "🔐 Cauzioni"], ["saldi", "💶 Saldi"], ["contabilita", "📋 Contabilità"]]],
-      ["Sistema", [["settings", "⚙️ Impostazioni"], ["royalties", "📈 Royalties"]]]].map(([gruppo, voci]) => /*#__PURE__*/React.createElement("div", {
+      ["Sistema", [["settings", "⚙️ Impostazioni"], ["royalties", "📈 Royalties"], ["log", "📜 Log attività"]]]].map(([gruppo, voci]) => /*#__PURE__*/React.createElement("div", {
     key: gruppo,
     style: {
       border: "1px solid " + (voci.some(([k]) => k === tab) ? "rgba(200,133,42,.45)" : "rgba(253,250,246,.08)"),
@@ -15679,7 +15768,7 @@ function AdminPanel({
       fontSize: ".72rem"
     },
     onClick: () => setResetEmailSent(false)
-  }, "Invia di nuovo")))))), tab === "royalties" && /*#__PURE__*/React.createElement(RoyaltiesTab, null), tab === "cauzione" && /*#__PURE__*/React.createElement(CauzioneTab, null), tab === "richieste" && /*#__PURE__*/React.createElement(RichiesteTab, null), tab === "saldi" && /*#__PURE__*/React.createElement(SaldiTab, null), tab === "verifiche" && /*#__PURE__*/React.createElement(VerificheTab, null), tab === "categorie" && /*#__PURE__*/React.createElement(CategorieTab, null), tab === "immobili" && /*#__PURE__*/React.createElement(ImmobiliTab, null), tab === "contabilita" && /*#__PURE__*/React.createElement(ContabilitaTab, null), tab === "settings" && /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement("div", {
+  }, "Invia di nuovo")))))), tab === "royalties" && /*#__PURE__*/React.createElement(RoyaltiesTab, null), tab === "log" && /*#__PURE__*/React.createElement(RegistroTab, null), tab === "cauzione" && /*#__PURE__*/React.createElement(CauzioneTab, null), tab === "richieste" && /*#__PURE__*/React.createElement(RichiesteTab, null), tab === "saldi" && /*#__PURE__*/React.createElement(SaldiTab, null), tab === "verifiche" && /*#__PURE__*/React.createElement(VerificheTab, null), tab === "categorie" && /*#__PURE__*/React.createElement(CategorieTab, null), tab === "immobili" && /*#__PURE__*/React.createElement(ImmobiliTab, null), tab === "contabilita" && /*#__PURE__*/React.createElement(ContabilitaTab, null), tab === "settings" && /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement("div", {
     className: "admtitle"
   }, "Impostazioni piattaforma"), /*#__PURE__*/React.createElement("p", {
     style: {
