@@ -9726,6 +9726,8 @@ const statoVersoDB = s => s === "approved" ? "attiva" : s === "rejected" ? "rifi
 const oraLocale = d => { const x = new Date(d); x.setMinutes(x.getMinutes() - x.getTimezoneOffset()); return x.toISOString().slice(0, 16); };
 const astaDaDB = a => ({
   id: a.id,
+  foto: (a.foto_urls && a.foto_urls[0]) || null,
+  sellerId: a.seller_id,
   evidenza: !!a.in_evidenza,
   title: a.titolo,
   seller: a.venditore_nome || "—",
@@ -9805,9 +9807,16 @@ function ItemsTab() {
     setCaricamento(true);
     getSB().from("auctions").select("*").order("created_at", { ascending: false })
       .then(({ data, error }) => {
-        if (error) setErroreDB(error.message);
-        else setAste((data || []).map(astaDaDB));
-        setCaricamento(false);
+        if (error) { setErroreDB(error.message); setCaricamento(false); return; }
+        const righe = (data || []).map(astaDaDB);
+        const ids = [...new Set(righe.map(r => r.sellerId).filter(Boolean))];
+        if (!ids.length) { setAste(righe); setCaricamento(false); return; }
+        getSB().from("profiles").select("id, nome, cognome, ragione_sociale, codice").in("id", ids).then(({ data: pr }) => {
+          const nomi = {};
+          (pr || []).forEach(p => { nomi[p.id] = (p.ragione_sociale || ((p.nome || "") + " " + (p.cognome || "")).trim() || "—") + (p.codice ? " (cod. " + p.codice + ")" : ""); });
+          setAste(righe.map(r => nomi[r.sellerId] ? { ...r, seller: nomi[r.sellerId] } : r));
+          setCaricamento(false);
+        });
       });
   }, []);
   React.useEffect(() => { ricarica(); }, [ricarica]);
@@ -9950,7 +9959,12 @@ function ItemsTab() {
       alignItems: "center",
       padding: ".85rem 1rem"
     }
-  }, /*#__PURE__*/React.createElement("div", {
+  }, a.foto ? /*#__PURE__*/React.createElement("img", {
+    src: a.foto, alt: "", loading: "lazy",
+    style: { width: "64px", height: "64px", objectFit: "cover", borderRadius: "3px", marginRight: ".9rem", flexShrink: 0, border: "1px solid rgba(253,250,246,.1)" }
+  }) : /*#__PURE__*/React.createElement("div", {
+    style: { width: "64px", height: "64px", borderRadius: "3px", marginRight: ".9rem", flexShrink: 0, background: "rgba(253,250,246,.05)", display: "flex", alignItems: "center", justifyContent: "center", fontSize: "1.3rem", color: "rgba(253,250,246,.25)" }
+  }, "📷"), /*#__PURE__*/React.createElement("div", {
     style: {
       flex: 1
     }
@@ -9999,7 +10013,7 @@ function ItemsTab() {
       fontSize: ".7rem",
       color: "rgba(253,250,246,.34)"
     }
-  }, "ID: ", a.id, " · Inviato da: ", a.seller, " · ", a.sentAt)), /*#__PURE__*/React.createElement("div", {
+  }, "ID: ", a.id, " · Venditore: ", a.seller, " · ", a.sentAt)), /*#__PURE__*/React.createElement("div", {
     style: {
       display: "flex",
       gap: ".45rem",
@@ -12902,7 +12916,7 @@ function RegistroTab() {
         righe.map(r => /*#__PURE__*/React.createElement("div", { key: r.id, style: { borderBottom: "1px solid rgba(253,250,246,.07)", fontSize: ".76rem", color: "#FDFAF6" } },
           /*#__PURE__*/React.createElement("div", { onClick: () => setAperta(aperta === r.id ? null : r.id), style: { display: "grid", gridTemplateColumns: "150px minmax(140px, 1.1fr) minmax(150px, 1fr) minmax(200px, 2fr) 110px", gap: ".6rem", padding: ".45rem .7rem", cursor: "pointer", background: aperta === r.id ? "rgba(200,133,42,.08)" : "transparent" } },
             /*#__PURE__*/React.createElement("span", { style: { color: "rgba(253,250,246,.55)", fontFamily: "monospace", fontSize: ".72rem" } }, quando(r.quando)),
-            /*#__PURE__*/React.createElement("span", null, chi(r), /*#__PURE__*/React.createElement("span", { style: { color: r.ruolo === "admin" ? "#E8C97A" : "rgba(253,250,246,.4)", fontSize: ".66rem", marginLeft: ".35rem" } }, r.utente_id ? r.ruolo : "")),
+            /*#__PURE__*/React.createElement("span", null, chi(r), /*#__PURE__*/React.createElement("span", { style: { color: /admin/.test(r.ruolo || "") ? "#E8C97A" : "rgba(253,250,246,.4)", fontSize: ".66rem", marginLeft: ".35rem" } }, r.utente_id ? r.ruolo : "")),
             /*#__PURE__*/React.createElement("span", null, /*#__PURE__*/React.createElement("strong", null, NOMI_TAB_LOG[r.tabella] || r.tabella), " ", AZIONI_LOG[r.azione] || r.azione, r.lotto ? /*#__PURE__*/React.createElement("div", { style: { color: "rgba(253,250,246,.45)", fontSize: ".68rem" } }, r.lotto) : null),
             /*#__PURE__*/React.createElement("span", { style: { color: "rgba(253,250,246,.7)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: aperta === r.id ? "normal" : "nowrap" } }, riassuntoLog(r)),
             /*#__PURE__*/React.createElement("span", { style: { color: "rgba(253,250,246,.45)", fontFamily: "monospace", fontSize: ".7rem" } }, r.ip || "")),
