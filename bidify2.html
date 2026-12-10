@@ -5103,32 +5103,14 @@ function SellModal({
     onCambia: v => { upd("sala", v); if (v) { upd("mistaData", v.giorno); upd("mistaOra", v.inizio); upd("start", v.giorno + "T" + v.inizio); } }
   }), f.sala && f.mistaOra && !mistaValida(f.sala, f.mistaData, f.mistaOra) && /*#__PURE__*/React.createElement("div", {
     style: { fontSize: ".74rem", color: "#b3261e", margin: "-.3rem 0 .7rem" }
-  }, "L'inizio della gara deve stare dentro la tua prenotazione: " + f.sala.giorno.split("-").reverse().join("/") + " " + f.sala.inizio + "–" + orario(minuti(f.sala.inizio) + f.sala.durata) + "."), /*#__PURE__*/React.createElement("div", {
-    style: {
-      display: "grid",
-      gridTemplateColumns: "1fr 1fr",
-      gap: ".8rem",
-      marginBottom: ".8rem"
-    }
-  }, /*#__PURE__*/React.createElement("div", {
-    className: "fg"
-  }, /*#__PURE__*/React.createElement("label", {
-    className: "fl"
-  }, "Data dell'asta *"), /*#__PURE__*/React.createElement("input", {
-    className: "fi",
-    type: "date",
-    value: f.mistaData,
-    onChange: e => { const v = e.target.value; upd("mistaData", v); if (v) upd("start", v + "T" + (f.mistaOra || "09:00")); }
-  })), /*#__PURE__*/React.createElement("div", {
-    className: "fg"
-  }, /*#__PURE__*/React.createElement("label", {
-    className: "fl"
-  }, "Ora inizio *"), /*#__PURE__*/React.createElement("input", {
-    className: "fi",
-    type: "time",
-    value: f.mistaOra,
-    onChange: e => { const v = e.target.value; upd("mistaOra", v); if (v && f.mistaData) upd("start", f.mistaData + "T" + v); }
-  }))), /*#__PURE__*/React.createElement("div", {
+  }, "L'inizio della gara deve stare dentro la tua prenotazione: " + f.sala.giorno.split("-").reverse().join("/") + " " + f.sala.inizio + "–" + orario(minuti(f.sala.inizio) + f.sala.durata) + "."), f.sala && /*#__PURE__*/React.createElement("div", {
+    className: "fg", style: { marginBottom: ".8rem" }
+  }, /*#__PURE__*/React.createElement("label", { className: "fl" }, "4. Ora di inizio della gara *"),
+    /*#__PURE__*/React.createElement("select", {
+      className: "fi", style: { maxWidth: "260px" }, value: f.mistaOra || f.sala.inizio,
+      onChange: e => { const v = e.target.value; upd("mistaOra", v); upd("start", f.sala.giorno + "T" + v); }
+    }, (() => { const o = []; for (let m = minuti(f.sala.inizio); m < minuti(f.sala.inizio) + f.sala.durata; m += 15) o.push(orario(m)); return o; })().map(t => /*#__PURE__*/React.createElement("option", { key: t, value: t }, t))),
+    /*#__PURE__*/React.createElement("div", { style: { fontSize: ".7rem", color: "var(--muted)", marginTop: ".3rem" } }, "Dentro la tua fascia " + f.sala.inizio + "–" + orario(minuti(f.sala.inizio) + f.sala.durata) + " del " + f.sala.giorno.split("-").reverse().join("/") + ". Se metti più lotti nella stessa prenotazione, falli partire uno dopo l'altro.")), /*#__PURE__*/React.createElement("div", {
     className: "fg",
     style: {
       marginBottom: ".8rem"
@@ -5200,7 +5182,7 @@ function SellModal({
       color: "#3aaa78",
       lineHeight: 1.7
     }
-  }, "📌 Asta da ", /*#__PURE__*/React.createElement("strong", null, f.sincDurata, " min"), " · ogni offerta (remoto o presenza) negli ultimi ", /*#__PURE__*/React.createElement("strong", null, f.sincTrigger, " min"), " → timer riparte da ", /*#__PURE__*/React.createElement("strong", null, f.sincRestart, " min"), /*#__PURE__*/React.createElement("br", null), "📍 Sede: ", /*#__PURE__*/React.createElement("strong", null, f.mistaSede || "da definire"), f.mistaData && ` · 📅 ${f.mistaData}${f.mistaOra ? " alle " + f.mistaOra : ""}`)), f.auctionType === "asincrona" && /*#__PURE__*/React.createElement("div", {
+  }, "📌 Asta da ", /*#__PURE__*/React.createElement("strong", null, f.sincDurata, " min"), " · ogni offerta (remoto o presenza) negli ultimi ", /*#__PURE__*/React.createElement("strong", null, f.sincTrigger, " min"), " → timer riparte da ", /*#__PURE__*/React.createElement("strong", null, f.sincRestart, " min"), /*#__PURE__*/React.createElement("br", null), "📍 Sede: ", /*#__PURE__*/React.createElement("strong", null, f.mistaSede || "da definire"), f.mistaData && ` · 📅 ${f.mistaData.split("-").reverse().join("/")}${f.mistaOra ? " alle " + f.mistaOra : ""}`)), f.auctionType === "asincrona" && /*#__PURE__*/React.createElement("div", {
     style: {
       background: "rgba(200,133,42,.04)",
       border: "1px solid rgba(200,133,42,.2)",
@@ -5424,11 +5406,13 @@ function SellModal({
     className: "fg"
   }, /*#__PURE__*/React.createElement("label", {
     className: "fl"
-  }, f.auctionType === "asincrona" ? "Data/ora inizio *" : "Data/ora apertura gara *"), /*#__PURE__*/React.createElement("input", {
+  }, f.auctionType === "asincrona" ? "Data/ora inizio *" : "Data/ora apertura gara *"), f.auctionType === "mista" ? /*#__PURE__*/React.createElement("div", {
+    className: "fi", style: { background: "rgba(45,106,79,.05)", color: f.start ? "inherit" : "var(--muted)", display: "flex", alignItems: "center" }
+  }, f.start ? new Date(f.start).toLocaleDateString("it", { weekday: "long", day: "numeric", month: "long", year: "numeric" }) + " alle " + f.start.slice(11, 16) + " (dalla prenotazione sala)" : "Si sceglie sopra, dal calendario della sala") : /*#__PURE__*/React.createElement("input", {
     className: "fi",
     type: "datetime-local",
     value: f.start,
-    onChange: e => { const v = e.target.value; upd("start", v); if (f.auctionType === "mista" && v) { upd("mistaData", v.slice(0, 10)); upd("mistaOra", v.slice(11, 16)); } }
+    onChange: e => upd("start", e.target.value)
   })), /*#__PURE__*/React.createElement("div", {
     className: "fg"
   }, /*#__PURE__*/React.createElement("label", {
