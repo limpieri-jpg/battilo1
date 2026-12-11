@@ -2817,12 +2817,7 @@ function DetailModal({
     style: {
       color: "var(--char)"
     }
-  }, "Cond.:"), " ", item.cond, "\xA0·\xA0", /*#__PURE__*/React.createElement("span", {
-    style: {
-      color: "var(--green)",
-      fontSize: ".7rem"
-    }
-  }, "✓ Verificato")), /*#__PURE__*/React.createElement("div", {
+  }, "Cond.:"), " ", item.cond, /*#__PURE__*/React.createElement(ReputazioneVenditore, { sellerId: item.sellerId })), /*#__PURE__*/React.createElement("div", {
     style: {
       marginTop: ".5rem",
       display: "flex",
@@ -15659,6 +15654,190 @@ function SegreteriaPanel({ onEsci, onAdmin }) {
                 r.restituito_at && e("button", { className: "seg-btn g", style: { padding: ".3rem .6rem", fontSize: ".72rem", marginLeft: ".3rem" }, onClick: () => stampaRiconsegnaCartacea(r) }, "🖨 Riconsegna"))))))))));
 }
 
+// ── Reputazione e valutazioni ─────────────────────────────────────
+const NOTA_MODERAZIONE = "Le valutazioni vengono lette dall'amministrazione prima della pubblicazione: quelle offensive, non pertinenti alla vendita o contrarie alle regole del sito non vengono pubblicate.";
+const stelle = (v, dim) => React.createElement("span", { style: { color: "#C8852A", fontSize: dim || "1em", letterSpacing: ".05em" }, title: v ? v + " su 5" : "" },
+  [1, 2, 3, 4, 5].map(i => React.createElement("span", { key: i, style: { opacity: i <= Math.round(Number(v || 0)) ? 1 : .25 } }, "★")));
+function ReputazioneVenditore({ sellerId }) {
+  const e = React.createElement;
+  const [r, setR] = React.useState(null);
+  const [lista, setLista] = React.useState(null);
+  const [aperta, setAperta] = React.useState(false);
+  React.useEffect(() => {
+    if (!window.supabase || !sellerId || String(sellerId).length < 20) return;
+    getSB().rpc("reputazione_venditore", { p_seller: sellerId }).then(({ data }) => setR(data && data[0] ? data[0] : null));
+  }, [sellerId]);
+  const apri = async () => {
+    setAperta(!aperta);
+    if (lista === null) { const { data } = await getSB().rpc("recensioni_venditore", { p_seller: sellerId }); setLista(data || []); }
+  };
+  if (!r) return null;
+  const tot = Number(r.consegne_ok || 0) + Number(r.consegne_contestate || 0);
+  const pct = tot ? Math.round(Number(r.consegne_ok) * 100 / tot) : null;
+  const dal = r.iscritto_dal ? new Date(r.iscritto_dal).toLocaleDateString("it-IT", { month: "long", year: "numeric" }) : null;
+  const voce = (t, col) => e("span", { style: { color: col || "var(--muted)" } }, t);
+  const sep = () => e("span", { style: { color: "var(--border)" } }, " · ");
+  const pezzi = [];
+  if (r.verificato) pezzi.push(voce("✓ Identità verificata", "var(--green)"));
+  pezzi.push(voce(Number(r.vendite_concluse) === 1 ? "1 vendita conclusa" : (r.vendite_concluse || 0) + " vendite concluse"));
+  if (pct !== null) pezzi.push(voce(pct + "% consegne senza contestazioni"));
+  if (dal) pezzi.push(voce("su Bidify da " + dal));
+  return e("div", { style: { marginTop: ".5rem", fontSize: ".72rem", lineHeight: 1.6 } },
+    e("div", null, pezzi.map((p, i) => e(React.Fragment, { key: i }, i > 0 && sep(), p))),
+    Number(r.n_valutazioni) > 0 ? e("div", { style: { marginTop: ".2rem" } },
+      stelle(r.media, ".95rem"), " ", e("strong", { style: { color: "var(--char)" } }, Number(r.media).toLocaleString("it")), " ",
+      e("button", { type: "button", onClick: apri, style: { border: "none", background: "none", color: "var(--amber)", cursor: "pointer", fontSize: ".72rem", padding: 0, fontFamily: "inherit" } },
+        "(" + r.n_valutazioni + (Number(r.n_valutazioni) === 1 ? " valutazione" : " valutazioni") + ") " + (aperta ? "▴" : "▾")))
+      : e("div", { style: { marginTop: ".2rem", color: "var(--muted)" } }, "Nessuna valutazione ancora"),
+    aperta && e("div", { style: { marginTop: ".5rem", borderTop: "1px solid var(--border)", paddingTop: ".5rem" } },
+      lista === null ? "Carico…" : lista.map((x, i) => e("div", { key: i, style: { padding: ".45rem 0", borderBottom: "1px solid var(--border)" } },
+        e("div", null, stelle(x.voto), " ", e("span", { style: { color: "var(--muted)" } }, x.autore + " · " + new Date(x.created_at).toLocaleDateString("it-IT") + " · " + x.lotto)),
+        x.testo && e("div", { style: { color: "var(--char)", marginTop: ".15rem" } }, x.testo),
+        x.risposta && e("div", { style: { marginTop: ".3rem", paddingLeft: ".7rem", borderLeft: "2px solid var(--amber)", color: "var(--muted)" } }, e("strong", null, "Risposta del venditore: "), x.risposta))),
+      e("div", { style: { fontSize: ".66rem", color: "var(--muted)", marginTop: ".5rem", fontStyle: "italic" } }, NOTA_MODERAZIONE)));
+}
+function ValutazioniProfilo({ ruolo }) {
+  const e = React.createElement;
+  const [righe, setRighe] = React.useState(null);
+  const [ricevute, setRicevute] = React.useState([]);
+  const [form, setForm] = React.useState({});
+  const [msg, setMsg] = React.useState("");
+  const carica = React.useCallback(async () => {
+    if (!window.supabase) { setRighe([]); return; }
+    const [{ data: a }, { data: b }] = await Promise.all([getSB().rpc("mie_valutazioni"), getSB().rpc("valutazioni_ricevute")]);
+    setRighe((a || []).filter(x => x.ruolo_mio === ruolo));
+    setRicevute((b || []).filter(x => x.ruolo_destinatario === ruolo));
+  }, [ruolo]);
+  React.useEffect(() => { carica(); }, [carica]);
+  if (righe === null || (righe.length === 0 && ricevute.length === 0)) return null;
+  const invia = async x => {
+    const f = form[x.auction_id] || {};
+    if (!f.voto) { setMsg("Scegli da 1 a 5 stelle."); return; }
+    const { error } = await getSB().rpc("lascia_recensione", { p_auction: x.auction_id, p_voto: f.voto, p_testo: f.testo || null });
+    if (error) { setMsg(String(error.message).replace(/^.*?:\s*/, "")); return; }
+    setMsg("Grazie! La tua valutazione sarà pubblicata dopo il controllo dell'amministrazione.");
+    carica();
+  };
+  const rispondi = async x => {
+    const t = (form["r" + x.id] || "").trim();
+    if (!t) return;
+    const { error } = await getSB().rpc("rispondi_recensione", { p_id: x.id, p_testo: t });
+    if (error) { setMsg(String(error.message).replace(/^.*?:\s*/, "")); return; }
+    setMsg("Risposta inviata: sarà pubblicata dopo il controllo dell'amministrazione.");
+    carica();
+  };
+  const box = { border: "1px solid var(--border)", borderRadius: "3px", padding: ".7rem .85rem", marginBottom: ".5rem", fontSize: ".8rem" };
+  const statoTxt = { in_attesa: "⏳ in attesa di approvazione", approvata: "✓ pubblicata", rifiutata: "✗ non pubblicata" };
+  return e("div", null,
+    e("div", { style: { fontSize: ".66rem", letterSpacing: ".1em", textTransform: "uppercase", color: "var(--muted)", margin: "1.2rem 0 .6rem" } },
+      ruolo === "acquirente" ? "Valuta i venditori" : "Valuta gli acquirenti"),
+    msg && e("div", { style: { fontSize: ".78rem", color: "var(--amber)", marginBottom: ".5rem" } }, msg),
+    righe.map(x => e("div", { key: x.auction_id, style: box },
+      e("div", { style: { fontWeight: 600 } }, x.titolo, e("span", { style: { fontWeight: 400, color: "var(--muted)" } }, " · " + (ruolo === "acquirente" ? "venditore " : "acquirente ") + x.controparte)),
+      x.recensione_id ? e("div", { style: { marginTop: ".3rem" } }, stelle(x.voto), " ", e("span", { style: { color: "var(--muted)" } }, statoTxt[x.stato] || x.stato),
+          x.testo && e("div", { style: { marginTop: ".2rem" } }, x.testo),
+          x.stato === "rifiutata" && x.motivo_rifiuto && e("div", { style: { color: "#C0392B", fontSize: ".72rem" } }, "Motivo: " + x.motivo_rifiuto))
+        : !x.possibile ? e("div", { style: { color: "var(--muted)", marginTop: ".3rem" } }, "Potrai lasciare la valutazione dopo " + (x.in_attesa_di || "la conclusione della vendita") + ".")
+        : e("div", { style: { marginTop: ".4rem" } },
+            e("div", null, [1, 2, 3, 4, 5].map(i => e("button", { key: i, type: "button", onClick: () => setForm({ ...form, [x.auction_id]: { ...(form[x.auction_id] || {}), voto: i } }),
+              style: { border: "none", background: "none", cursor: "pointer", fontSize: "1.4rem", padding: "0 .1rem", color: "#C8852A", opacity: (form[x.auction_id] || {}).voto >= i ? 1 : .3 } }, "★"))),
+            e("textarea", { rows: 2, maxLength: 600, placeholder: "Commento (facoltativo)", value: (form[x.auction_id] || {}).testo || "",
+              onChange: ev => setForm({ ...form, [x.auction_id]: { ...(form[x.auction_id] || {}), testo: ev.target.value } }),
+              style: { width: "100%", boxSizing: "border-box", marginTop: ".3rem", padding: ".5rem", border: "1px solid var(--border)", borderRadius: "3px", fontFamily: "inherit", fontSize: ".82rem" } }),
+            e("div", { style: { display: "flex", justifyContent: "space-between", alignItems: "center", gap: ".6rem", marginTop: ".3rem", flexWrap: "wrap" } },
+              e("span", { style: { fontSize: ".66rem", color: "var(--muted)", flex: "1 1 220px" } }, NOTA_MODERAZIONE),
+              e("button", { type: "button", className: "baf", onClick: () => invia(x) }, "Invia valutazione"))))),
+    ricevute.length > 0 && e("div", { style: { fontSize: ".66rem", letterSpacing: ".1em", textTransform: "uppercase", color: "var(--muted)", margin: "1rem 0 .6rem" } }, "Valutazioni ricevute"),
+    ricevute.map(x => e("div", { key: x.id, style: box },
+      e("div", null, stelle(x.voto), " ", e("span", { style: { color: "var(--muted)" } }, x.titolo + " · " + new Date(x.created_at).toLocaleDateString("it-IT"))),
+      x.testo && e("div", { style: { marginTop: ".2rem" } }, x.testo),
+      x.risposta ? e("div", { style: { marginTop: ".3rem", paddingLeft: ".7rem", borderLeft: "2px solid var(--amber)", color: "var(--muted)" } }, "La tua risposta (" + (statoTxt[x.risposta_stato] || x.risposta_stato) + "): " + x.risposta)
+        : e("div", { style: { display: "flex", gap: ".4rem", marginTop: ".4rem" } },
+            e("input", { value: form["r" + x.id] || "", maxLength: 600, placeholder: "Rispondi (facoltativo)", onChange: ev => setForm({ ...form, ["r" + x.id]: ev.target.value }),
+              style: { flex: 1, padding: ".45rem .6rem", border: "1px solid var(--border)", borderRadius: "3px", fontFamily: "inherit", fontSize: ".8rem" } }),
+            e("button", { type: "button", className: "bag", onClick: () => rispondi(x) }, "Rispondi")))));
+}
+function RecensioniAdmin() {
+  const e = React.createElement;
+  const [righe, setRighe] = React.useState(null);
+  const [err, setErr] = React.useState("");
+  const carica = async () => {
+    const { data, error } = await getSB().rpc("recensioni_da_moderare");
+    if (error) { setErr(error.message); setRighe([]); return; }
+    setRighe(data || []);
+  };
+  React.useEffect(() => { carica(); }, []);
+  const decidi = async (x, ok) => {
+    let motivo = null;
+    if (!ok) {
+      const d = await chiediDialogo({ titolo: "Non pubblicare?", testo: "Il motivo lo vede solo l'autore.", campi: [{ nome: "motivo", etichetta: "Motivo", valore: "Contenuto offensivo o non pertinente alla vendita", multilinea: true, max: 200 }], confermaTesto: "Non pubblicare", pericolo: true });
+      if (!d) return; motivo = d.motivo;
+    }
+    const { error } = await getSB().rpc("modera_recensione", { p_id: x.id, p_approva: ok, p_motivo: motivo });
+    if (error) { setErr(error.message); return; }
+    carica();
+  };
+  const st = { border: "1px solid rgba(253,250,246,.12)", borderRadius: "3px", padding: ".85rem 1rem", marginBottom: ".6rem", fontSize: ".82rem", color: "var(--warm)" };
+  return e("div", null,
+    e("h3", { style: { fontFamily: "'Cormorant Garamond',serif", fontWeight: 400, color: "var(--warm)", fontSize: "1.4rem", marginBottom: ".3rem" } }, "Recensioni da approvare"),
+    e("div", { style: { fontSize: ".74rem", color: "rgba(253,250,246,.45)", marginBottom: "1rem" } }, "Nulla viene pubblicato finché non lo approvi. A ogni nuova valutazione ricevi un avviso per email."),
+    err && e("div", { style: { color: "#e07070", marginBottom: ".6rem" } }, err),
+    righe === null ? "Carico…" : righe.length === 0 ? e("div", { style: { color: "rgba(253,250,246,.45)" } }, "Nessuna recensione in attesa.") :
+      righe.map(x => e("div", { key: x.id + x.tipo, style: st },
+        e("div", { style: { fontSize: ".68rem", letterSpacing: ".08em", textTransform: "uppercase", color: "var(--amber)" } }, x.tipo === "risposta" ? "Risposta a una valutazione" : "Valutazione di un " + x.ruolo_destinatario),
+        e("div", { style: { marginTop: ".2rem" } }, e("strong", null, x.titolo), " · da ", x.autore, " a ", x.destinatario, " · ", new Date(x.created_at).toLocaleString("it-IT")),
+        e("div", { style: { marginTop: ".3rem" } }, stelle(x.voto, "1.05rem")),
+        x.testo && e("div", { style: { marginTop: ".3rem", whiteSpace: "pre-wrap" } }, "“" + x.testo + "”"),
+        x.tipo === "risposta" && e("div", { style: { marginTop: ".4rem", paddingLeft: ".7rem", borderLeft: "2px solid var(--amber)", whiteSpace: "pre-wrap" } }, e("strong", null, "Risposta: "), x.risposta),
+        e("div", { style: { display: "flex", gap: ".5rem", marginTop: ".6rem" } },
+          e("button", { className: "baf", onClick: () => decidi(x, true) }, "✓ Pubblica"),
+          e("button", { className: "bag", style: { borderColor: "rgba(192,57,43,.55)", color: "#e07a6e" }, onClick: () => decidi(x, false) }, "✗ Non pubblicare")))));
+}
+function ReputazioneAcquirenteAdmin({ userId }) {
+  const e = React.createElement;
+  const [r, setR] = React.useState(null);
+  React.useEffect(() => {
+    if (!window.supabase || !userId) return;
+    getSB().rpc("reputazione_acquirente", { p_user: userId }).then(({ data }) => setR(data && data[0] ? data[0] : null));
+  }, [userId]);
+  if (!r) return null;
+  const cella = (l, v, rosso) => e("div", { style: { padding: ".4rem .6rem", border: "1px solid rgba(253,250,246,.08)", borderRadius: "2px" } },
+    e("div", { style: { fontSize: ".6rem", textTransform: "uppercase", letterSpacing: ".06em", color: "rgba(253,250,246,.4)" } }, l),
+    e("div", { style: { fontSize: "1rem", color: rosso && Number(v) > 0 ? "#e07070" : "var(--warm)" } }, v));
+  return e("div", { style: { marginTop: ".9rem", padding: ".85rem 1rem", background: "rgba(253,250,246,.04)", border: "1px solid rgba(253,250,246,.1)", borderRadius: "2px", fontSize: ".75rem" } },
+    e("div", { style: { fontSize: ".62rem", letterSpacing: ".08em", textTransform: "uppercase", color: "rgba(253,250,246,.3)", marginBottom: ".55rem" } }, "⭐ Affidabilità come acquirente (visibile solo all'amministrazione)"),
+    e("div", { style: { display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(120px,1fr))", gap: ".4rem" } },
+      cella("Aste partecipate", r.partecipazioni), cella("Aste vinte", r.aste_vinte), cella("Saldate", r.saldate), cella("Saldo in attesa", r.in_attesa),
+      cella("Decadute", r.decadute, true), cella("Cauzioni trattenute", r.cauzioni_trattenute, true), cella("Contestazioni aperte", r.contestazioni, true),
+      cella("Valutazioni ricevute", Number(r.n_valutazioni) ? Number(r.media).toLocaleString("it") + " ★ (" + r.n_valutazioni + ")" : "—")));
+}
+function AvvisiAdminImpostazioni() {
+  const e = React.createElement;
+  const [v, setV] = React.useState(null);
+  const [msg, setMsg] = React.useState("");
+  React.useEffect(() => {
+    getSB().rpc("leggi_avvisi_admin").then(({ data, error }) => { if (error) setMsg(error.message); setV(data && data[0] ? { ...data[0], avvisi_email: data[0].avvisi_email || "" } : { avvisi_email: "", avvisi_iscrizioni: true, avvisi_lotti: true, avvisi_recensioni: true, avvisi_sala: true }); });
+  }, []);
+  if (!v) return null;
+  const salva = async () => {
+    setMsg("");
+    const { error } = await getSB().rpc("salva_avvisi_admin", { p_email: v.avvisi_email, p_iscrizioni: v.avvisi_iscrizioni, p_lotti: v.avvisi_lotti, p_recensioni: v.avvisi_recensioni, p_sala: v.avvisi_sala });
+    setMsg(error ? "⚠ " + String(error.message).replace(/^.*?:\s*/, "") : "✓ Avvisi salvati");
+  };
+  const casella = (k, l) => e("label", { style: { display: "flex", alignItems: "center", gap: ".5rem", fontSize: ".8rem", color: "var(--warm)", cursor: "pointer", padding: ".2rem 0" } },
+    e("input", { type: "checkbox", checked: !!v[k], onChange: x => setV({ ...v, [k]: x.target.checked }) }), l);
+  return e("div", { style: { marginBottom: "1.5rem", padding: "1rem 1.1rem", border: "1px solid rgba(200,133,42,.3)", borderRadius: "3px", background: "rgba(200,133,42,.05)" } },
+    e("div", { style: { fontSize: ".7rem", letterSpacing: ".1em", textTransform: "uppercase", color: "var(--amber)", marginBottom: ".6rem" } }, "🔔 Avvisi per email all'amministrazione"),
+    e("div", { style: { fontSize: ".74rem", color: "rgba(253,250,246,.55)", marginBottom: ".4rem" } }, "Indirizzi a cui mandare gli avvisi (più indirizzi separati da virgola). Se lo lasci vuoto, gli avvisi vanno agli account amministratori."),
+    e("input", { value: v.avvisi_email, onChange: x => setV({ ...v, avvisi_email: x.target.value }), placeholder: "es. info@progess-italia.it", style: { width: "100%", boxSizing: "border-box", padding: ".55rem .7rem", background: "rgba(253,250,246,.06)", border: "1px solid rgba(253,250,246,.18)", borderRadius: "3px", color: "var(--warm)", fontFamily: "inherit", fontSize: ".85rem", marginBottom: ".6rem" } }),
+    casella("avvisi_iscrizioni", "Nuovo iscritto (acquirente) e nuovo venditore"),
+    casella("avvisi_lotti", "Nuovo lotto caricato (anche in asta mista)"),
+    casella("avvisi_recensioni", "Nuova valutazione o risposta da approvare"),
+    casella("avvisi_sala", "Nuova prenotazione della sala"),
+    e("div", { style: { display: "flex", alignItems: "center", gap: ".8rem", marginTop: ".6rem" } },
+      e("button", { className: "baf", onClick: salva }, "Salva avvisi"), msg && e("span", { style: { fontSize: ".78rem", color: msg.startsWith("✓") ? "#7ecba0" : "#e07070" } }, msg)));
+}
+
 function AdminPanel({
   onBack,
   onSegreteria,
@@ -15680,14 +15859,16 @@ function AdminPanel({
       getSB().from("auctions").select("id", { count: "exact", head: true }).in("status", ["bozza", "in_revisione"]),
       getSB().from("bids").select("id", { count: "exact", head: true }).gte("created_at", oggi.toISOString()),
       getSB().from("deposits").select("id", { count: "exact", head: true }).eq("status", "attesa"),
-      getSB().from("profiles").select("id", { count: "exact", head: true })
-    ]).then(([att, rev, off, cau, isc]) => {
+      getSB().from("profiles").select("id", { count: "exact", head: true }),
+      getSB().rpc("recensioni_da_moderare")
+    ]).then(([att, rev, off, cau, isc, rec]) => {
       setStats({
         attive: att.count ?? 0,
         daApprovare: rev.count ?? 0,
         offerteOggi: off.count ?? 0,
         cauzioniDaVerificare: cau.count ?? 0,
-        iscritti: isc.count ?? 0
+        iscritti: isc.count ?? 0,
+        recensioni: rec && rec.data ? rec.data.length : 0
       });
     });
   }, []);
@@ -16136,7 +16317,7 @@ function AdminPanel({
   }, n)))), /*#__PURE__*/React.createElement("div", {
     style: { display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(150px, 1fr))", gap: ".8rem", marginBottom: "2rem" }
   }, [["Aste", [["items", "🔨 Lotti"], ["immobili", "🏠 Immobili"], ["categorie", "🏷 Categorie"]]],
-      ["Persone", [["users", "👥 Iscritti"], ["verifiche", "🪪 Verifiche"], ["richieste", "✉ Richieste"]]],
+      ["Persone", [["users", "👥 Iscritti"], ["verifiche", "🪪 Verifiche"], ["richieste", "✉ Richieste"], ["recensioni", "⭐ Recensioni" + (stats && stats.recensioni ? " (" + stats.recensioni + ")" : "")]]],
       ["Pagamenti", [["cauzione", "🔐 Cauzioni"], ["saldi", "💶 Saldi"], ["contabilita", "📋 Contabilità"]]],
       ["Sistema", [["settings", "⚙️ Impostazioni"], ["royalties", "📈 Royalties"], ["log", "📜 Log attività"]]]].map(([gruppo, voci]) => /*#__PURE__*/React.createElement("div", {
     key: gruppo,
@@ -16590,7 +16771,7 @@ function AdminPanel({
       color: "var(--amber-l)",
       letterSpacing: ".05em"
     }
-  }, selectedUser.iban)), /*#__PURE__*/React.createElement(RuoloUtenteAdmin, { u: selectedUser, onCambia: r => cambiaRuolo(selectedUser, r) }), /*#__PURE__*/React.createElement(DocumentiUtenteAdmin, { userId: selectedUser.id })), /*#__PURE__*/React.createElement("div", {
+  }, selectedUser.iban)), /*#__PURE__*/React.createElement(RuoloUtenteAdmin, { u: selectedUser, onCambia: r => cambiaRuolo(selectedUser, r) }), /*#__PURE__*/React.createElement(DocumentiUtenteAdmin, { userId: selectedUser.id }), /*#__PURE__*/React.createElement(ReputazioneAcquirenteAdmin, { userId: selectedUser.id })), /*#__PURE__*/React.createElement("div", {
     style: {
       background: "rgba(253,250,246,.04)",
       border: "1px solid rgba(253,250,246,.1)",
@@ -16739,7 +16920,7 @@ function AdminPanel({
       fontSize: ".72rem"
     },
     onClick: () => setResetEmailSent(false)
-  }, "Invia di nuovo")))))), tab === "royalties" && /*#__PURE__*/React.createElement(RoyaltiesTab, null), tab === "log" && /*#__PURE__*/React.createElement(RegistroTab, null), tab === "cauzione" && /*#__PURE__*/React.createElement(CauzioneTab, null), tab === "richieste" && /*#__PURE__*/React.createElement(RichiesteTab, null), tab === "saldi" && /*#__PURE__*/React.createElement(SaldiTab, null), tab === "verifiche" && /*#__PURE__*/React.createElement(VerificheTab, null), tab === "categorie" && /*#__PURE__*/React.createElement(CategorieTab, null), tab === "immobili" && /*#__PURE__*/React.createElement(ImmobiliTab, null), tab === "contabilita" && /*#__PURE__*/React.createElement(ContabilitaTab, null), tab === "settings" && /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement("div", {
+  }, "Invia di nuovo")))))), tab === "royalties" && /*#__PURE__*/React.createElement(RoyaltiesTab, null), tab === "log" && /*#__PURE__*/React.createElement(RegistroTab, null), tab === "cauzione" && /*#__PURE__*/React.createElement(CauzioneTab, null), tab === "richieste" && /*#__PURE__*/React.createElement(RichiesteTab, null), tab === "saldi" && /*#__PURE__*/React.createElement(SaldiTab, null), tab === "verifiche" && /*#__PURE__*/React.createElement(VerificheTab, null), tab === "categorie" && /*#__PURE__*/React.createElement(CategorieTab, null), tab === "immobili" && /*#__PURE__*/React.createElement(ImmobiliTab, null), tab === "contabilita" && /*#__PURE__*/React.createElement(ContabilitaTab, null), tab === "recensioni" && /*#__PURE__*/React.createElement(RecensioniAdmin, null), tab === "settings" && /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement(AvvisiAdminImpostazioni, null), /*#__PURE__*/React.createElement("div", {
     className: "admtitle"
   }, "Impostazioni piattaforma"), /*#__PURE__*/React.createElement("p", {
     style: {
@@ -18937,9 +19118,9 @@ function ProfileModal({
   }, "Le mie aste"), /*#__PURE__*/React.createElement(MieAste, {
     userId: base.id || user?.id,
     email: user?.email
-  }), /*#__PURE__*/React.createElement(MieVendite, null)), scheda === "compro" && /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement("div", {
+  }), /*#__PURE__*/React.createElement(MieVendite, null), /*#__PURE__*/React.createElement(ValutazioniProfilo, { ruolo: "venditore" })), scheda === "compro" && /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement("div", {
     style: { fontSize: ".66rem", letterSpacing: ".1em", textTransform: "uppercase", color: "var(--muted)", margin: "1.2rem 0 .6rem" }
-  }, "Aste a cui partecipo"), /*#__PURE__*/React.createElement(AsteACuiPartecipo, null), /*#__PURE__*/React.createElement(MieiAcquisti, null), /*#__PURE__*/React.createElement("div", {
+  }, "Aste a cui partecipo"), /*#__PURE__*/React.createElement(AsteACuiPartecipo, null), /*#__PURE__*/React.createElement(MieiAcquisti, null), /*#__PURE__*/React.createElement(ValutazioniProfilo, { ruolo: "acquirente" }), /*#__PURE__*/React.createElement("div", {
     style: { fontSize: ".66rem", letterSpacing: ".1em", textTransform: "uppercase", color: "var(--muted)", margin: "1.2rem 0 .6rem" }
   }, "I lotti che seguo"), /*#__PURE__*/React.createElement(LottiSeguiti, null)), scheda === "sala" && /*#__PURE__*/React.createElement(MiePrenotazioniSala, null), /*#__PURE__*/React.createElement("div", {
     style: {
