@@ -15402,6 +15402,7 @@ function SegreteriaPanel({ onEsci, onAdmin }) {
   const [lottoId, setLottoId] = React.useState("");
   const [qLotto, setQLotto] = React.useState("");
   const [cambiaPwd, setCambiaPwd] = React.useState(false);
+  const [qDep, setQDep] = React.useState("");
   const [depositi, setDepositi] = React.useState([]);
   const [filtro, setFiltro] = React.useState("lotto");
   const [err, setErr] = React.useState("");
@@ -15424,12 +15425,12 @@ function SegreteriaPanel({ onEsci, onAdmin }) {
     if (!lottoId && data && data[0]) setLottoId(data[0].id);
   };
   const caricaDepositi = async () => {
-    const { data, error } = await getSB().rpc("segreteria_depositi", { p_auction: filtro === "lotto" && lottoId ? lottoId : null });
+    const { data, error } = await getSB().rpc("segreteria_depositi", { p_auction: filtro === "lotto" && lottoId && !qDep.trim() ? lottoId : null });
     if (error) { setErr(error.message); return; }
     setDepositi(data || []);
   };
   React.useEffect(() => { caricaLotti(); }, []);
-  React.useEffect(() => { if (lotti) caricaDepositi(); }, [lottoId, filtro, lotti]);
+  React.useEffect(() => { if (lotti) caricaDepositi(); }, [lottoId, filtro, lotti, !!qDep.trim()]);
   React.useEffect(() => { if (lotto && !d.importo) setD(x => ({ ...x, importo: lotto.cauzione ? String(lotto.cauzione) : "" })); }, [lottoId, lotti]);
   const nomeDi = p => p.ragione_sociale || ((p.nome || "") + " " + (p.cognome || "")).trim() || "#" + String(p.codice || 0).padStart(4, "0");
   const cerca = async () => {
@@ -15508,6 +15509,10 @@ function SegreteriaPanel({ onEsci, onAdmin }) {
   const lottiVisti = (lotti || []).filter(l => { const q = norm(qLotto).trim(); if (!q) return true;
     const testo = norm([l.titolo, l.venditore, l.categoria, l.citta, l.provincia, l.mista_sede, l.id].join(" "));
     return q.split(/\s+/).every(p => testo.includes(p)); });
+  const depVisti = depositi.filter(r => { const q = norm(qDep).trim(); if (!q) return true;
+    const testo = norm([r.ricevuta, r.offerente, r.codice_fiscale, r.lotto, r.numero_sala != null ? "paletta " + String(r.numero_sala).padStart(2, "0") + " " + r.numero_sala : "", nomeTitoloCartaceo(r.titolo_tipo), r.titolo_riferimento, r.doc_numero,
+      r.restituito_at ? "riconsegnato restituito" : r.aggiudicatario ? "aggiudicatario trattenuto" : "custodia"].join(" "));
+    return q.split(/\s+/).every(p => testo.includes(p)); });
   const conclusa = st => st === "conclusa" || st === "aggiudicata" || st === "annullata";
   const campo = (etichetta, val, set, extra = {}) => e("label", { className: "seg-campo" }, e("span", null, etichetta),
     extra.opzioni ? e("select", { value: val, onChange: x => set(x.target.value) }, extra.opzioni.map(([v, l]) => e("option", { key: v, value: v }, l)))
@@ -15584,12 +15589,14 @@ function SegreteriaPanel({ onEsci, onAdmin }) {
       e("div", { className: "seg-card seg-full" },
         e("div", { style: { display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: ".6rem", marginBottom: ".6rem" } },
           e("h2", { style: { margin: 0 } }, "Depositi registrati"),
-          e("select", { value: filtro, onChange: x => setFiltro(x.target.value), style: { padding: ".45rem .6rem", border: "1px solid #d6ccbd", borderRadius: "3px", fontFamily: "inherit" } },
+          e("input", { value: qDep, onChange: x => setQDep(x.target.value), placeholder: "🔍 Cerca offerente, C.F., lotto, ricevuta, paletta, n. assegno…", style: { flex: "1 1 280px", padding: ".45rem .7rem", border: "1px solid #d6ccbd", borderRadius: "3px", fontFamily: "inherit", fontSize: ".85rem" } }),
+          !qDep.trim() && e("select", { value: filtro, onChange: x => setFiltro(x.target.value), style: { padding: ".45rem .6rem", border: "1px solid #d6ccbd", borderRadius: "3px", fontFamily: "inherit" } },
             e("option", { value: "lotto" }, "Solo il lotto scelto"), e("option", { value: "tutti" }, "Tutti i lotti"))),
-        depositi.length === 0 ? e("div", { style: { color: "#888", fontSize: ".85rem" } }, "Nessun deposito.") :
+        qDep.trim() && e("div", { style: { fontSize: ".74rem", color: "#777", marginBottom: ".4rem" } }, "Ricerca su tutti i lotti: " + depVisti.length + " risultati."),
+        depVisti.length === 0 ? e("div", { style: { color: "#888", fontSize: ".85rem" } }, qDep.trim() ? "Nessun deposito corrisponde alla ricerca." : "Nessun deposito.") :
           e("div", { style: { overflowX: "auto" } }, e("table", { className: "seg-tab" },
             e("thead", null, e("tr", null, ["Ricevuta", "Data e ora", "Paletta", "Offerente", "Lotto", "Titolo", "Importo", "Stato", ""].map((t, i) => e("th", { key: i, className: i === 4 ? "nm" : "" }, t)))),
-            e("tbody", null, depositi.map(r => e("tr", { key: r.id },
+            e("tbody", null, depVisti.map(r => e("tr", { key: r.id },
               e("td", null, e("strong", null, r.ricevuta)),
               e("td", null, new Date(r.depositato_at).toLocaleString("it-IT", { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" })),
               e("td", { style: { fontWeight: 700, color: "#8A6420" } }, r.numero_sala != null ? String(r.numero_sala).padStart(2, "0") : "—"),
@@ -15600,7 +15607,7 @@ function SegreteriaPanel({ onEsci, onAdmin }) {
               e("td", { style: { fontSize: ".74rem" } }, r.restituito_at ? e("span", { style: { color: "#2f7a52" } }, "↩ Riconsegnato il " + new Date(r.restituito_at).toLocaleString("it-IT", { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" }))
                 : r.aggiudicatario ? e("span", { style: { color: "#8A6420", fontWeight: 600 } }, "🏆 Aggiudicatario: trattenuto")
                 : conclusa(r.stato_lotto) ? e("button", { className: "seg-btn", style: { padding: ".3rem .6rem", fontSize: ".72rem" }, onClick: () => riconsegna(r) }, "↩ Riconsegna")
-                : e("span", { style: { color: "#777" } }, "In custodia")),
+                : e("span", { style: { color: "#777" }, title: "Il pulsante di riconsegna compare quando la gara del lotto è conclusa o aggiudicata" }, "In custodia", e("div", { style: { fontSize: ".66rem", color: "#aaa" } }, "riconsegna a gara conclusa"))),
               e("td", { style: { whiteSpace: "nowrap" } }, e("button", { className: "seg-btn g", style: { padding: ".3rem .6rem", fontSize: ".72rem" }, onClick: () => stampaRicevutaCartacea(r) }, "🖨 Ricevuta"),
                 r.restituito_at && e("button", { className: "seg-btn g", style: { padding: ".3rem .6rem", fontSize: ".72rem", marginLeft: ".3rem" }, onClick: () => stampaRiconsegnaCartacea(r) }, "🖨 Riconsegna"))))))))));
 }
