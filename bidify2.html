@@ -6885,12 +6885,14 @@ function AbilitazioniLotto() {
     maximumFractionDigits: 2
   });
   const abilita = async (r, acceso) => {
-    if (acceso) {
-      if (!(await chiediOffertaBusta(astaId, r.user_id, r.nome, null, r.offerta_iniziale, r.partecipazione === "presenza"))) return;
-    }
     let nota = null;
+    if (acceso) {
+      const es = await chiediOffertaBusta(astaId, r.user_id, r.nome, null, r.offerta_iniziale, r.partecipazione === "presenza", r.importo_cauzione);
+      if (!es) return;
+      nota = es.nota;
+    }
     const manca = Number(r.cauzione_manca || 0);
-    if (acceso && manca > 0) {
+    if (acceso && !nota && manca > 0) {
       const d = await chiediDialogo({
         titolo: "Abiliti " + r.nome + " sotto il minimo?",
         testo: "Ha versato " + eur(r.importo_cauzione) + " su " + eur(r.cauzione_richiesta) +
@@ -7757,7 +7759,7 @@ function useTimerGara(auctionId, attivo, durataDefault) {
 
 // Offerente cartaceo: l'offerta e nella busta chiusa. All'abilitazione
 // l'operatore ne riporta l'importo, che entra tra le offerte.
-async function chiediOffertaBusta(auctionId, userId, nome, prezzoBase, attuale, cartaceo) {
+async function chiediOffertaBusta(auctionId, userId, nome, prezzoBase, attuale, cartaceo, versata) {
   const d = await chiediDialogo({
     titolo: (cartaceo ? "Offerta nella busta di " : "Conferma l'offerta di ") + nome,
     testo: (cartaceo ? "Apri la busta e riporta l'importo offerto" : (attuale != null ? "Offerta indicata all'iscrizione: € " + Number(attuale).toLocaleString("it") + ". Confermala o correggila" : "Indica l'importo dell'offerta")) +
@@ -7765,10 +7767,31 @@ async function chiediOffertaBusta(auctionId, userId, nome, prezzoBase, attuale, 
     campi: [{ nome: "importo", etichetta: "Importo offerto (€)", tipo: "number", valore: attuale != null ? String(attuale) : "", obbligatorio: true }],
     confermaTesto: "Conferma e abilita"
   });
-  if (!d) return false;
-  const { error } = await getSB().rpc("imposta_offerta_busta", { p_auction: auctionId, p_user: userId, p_importo: parseFloat(String(d.importo).replace(",", ".")) });
-  if (error) { alert("Offerta non registrata: " + String(error.message).replace(/^.*?:\s*/, "")); return false; }
-  return true;
+  if (!d) return null;
+  const importo = parseFloat(String(d.importo).replace(",", "."));
+  const { error } = await getSB().rpc("imposta_offerta_busta", { p_auction: auctionId, p_user: userId, p_importo: importo });
+  if (error) { alert("Offerta non registrata: " + String(error.message).replace(/^.*?:\s*/, "")); return null; }
+  // Controllo: la cauzione versata deve coprire la percentuale dell'offerta confermata
+  try {
+    const { data: a } = await getSB().from("auctions").select("cauzione_mode, cauzione_pct").eq("id", auctionId).single();
+    if (a && a.cauzione_mode !== "fixed") {
+      const pct = Number(a.cauzione_pct || 10);
+      const serve = Math.round(importo * pct) / 100;
+      const vers = Number(versata || 0);
+      if (vers < serve) {
+        const eu = n => "€ " + Number(n || 0).toLocaleString("it", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+        const c = await chiediDialogo({
+          titolo: "Cauzione insufficiente per questa offerta",
+          testo: nome + " ha versato " + eu(vers) + ", ma per un'offerta di " + eu(importo) + " servono " + eu(serve) + " (" + pct + "%).\nMancano " + eu(serve - vers) + ". Se abiliti lo stesso, il motivo resta agli atti.",
+          campi: [{ nome: "motivo", etichetta: "Motivo", valore: "", multilinea: true, max: 200, obbligatorio: true }],
+          confermaTesto: "Abilita lo stesso", pericolo: true
+        });
+        if (!c) return null;
+        return { nota: "Cauzione " + eu(vers) + " sotto il " + pct + "% dell'offerta di " + eu(importo) + ": " + (c.motivo || "").trim() };
+      }
+    }
+  } catch (_) {}
+  return { nota: null };
 }
 // ── Banco: aggiungi un partecipante alla gara ─────────────────────
 // Cerca tra gli iscritti alla piattaforma e li registra su questo
@@ -8860,11 +8883,13 @@ function SchedaGara({
   const abilitaPartecipante = async (p, abilita) => {
     setCaricaErr("");
     if (!garaLive) return;
-    if (abilita) {
-      if (!(await chiediOffertaBusta(asta.id, p.id, p.nome, asta.prezzoBase || asta.basePrice, p.offertaIniziale, (p.canale || p.tipo) === "presenza"))) return;
-    }
     let nota = null;
-    if (abilita && Number(p.manca || 0) > 0) {
+    if (abilita) {
+      const es = await chiediOffertaBusta(asta.id, p.id, p.nome, asta.prezzoBase || asta.basePrice, p.offertaIniziale, (p.canale || p.tipo) === "presenza", p.versata);
+      if (!es) return;
+      nota = es.nota;
+    }
+    if (abilita && !nota && Number(p.manca || 0) > 0) {
       const eur = n => "\u20AC " + Number(n || 0).toLocaleString("it");
       const d = await chiediDialogo({
         titolo: "Abiliti " + p.nome + " sotto il minimo?",
