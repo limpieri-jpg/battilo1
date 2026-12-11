@@ -15713,7 +15713,7 @@ function AdminPanel({
           email: u.email || "—",
           emailConfermata: u.email_confermata === true,
           codice: u.codice || "",
-          type: u.ruolo === "admin" ? "admin" : u.ruolo === "venditore" ? "venditore" : "acquirente",
+          type: u.ruolo === "admin" ? "admin" : u.ruolo === "venditore" ? "venditore" : u.ruolo === "segreteria" ? "segreteria" : "acquirente",
           status: u.status || "attivo",
           regDate: u.created_at ? new Date(u.created_at).toLocaleDateString("it") : "—",
           lastLogin: u.ultimo_accesso ? new Date(u.ultimo_accesso).toLocaleDateString("it") : "mai",
@@ -15851,7 +15851,7 @@ function AdminPanel({
 
   const MOCK_USERS = sbUsers.length > 0 ? sbUsers : propUsers || [];
   const filteredUsers = MOCK_USERS.filter(u => {
-    const matchType = userFilter === "tutti" || userFilter === "acquirenti" && (u.type === "acquirente" || u.type === "admin") || userFilter === "venditori" && u.type === "venditore";
+    const matchType = userFilter === "tutti" || userFilter === "acquirenti" && (u.type === "acquirente" || u.type === "admin") || userFilter === "venditori" && u.type === "venditore" || userFilter === "segreteria" && u.type === "segreteria";
     const s = userSearch.toLowerCase();
     const matchSearch = !s || u.name.toLowerCase().includes(s) || (u.email || "").toLowerCase().includes(s) || (u.id || "").toLowerCase().includes(s);
     return matchType && matchSearch;
@@ -16108,7 +16108,7 @@ function AdminPanel({
     className: "admtitle"
   }, "👥 Iscritti — venditori"), /*#__PURE__*/React.createElement("div", {
     style: { display: "flex", gap: ".4rem", marginBottom: "1.2rem" }
-  }, [["tutti", "Tutti"], ["acquirenti", "👤 Acquirenti"], ["venditori", "🏪 Venditori"]].map(([v, l]) => /*#__PURE__*/React.createElement("button", {
+  }, [["tutti", "Tutti"], ["acquirenti", "👤 Acquirenti"], ["venditori", "🏪 Venditori"], ["segreteria", "🗂 Segreteria"]].map(([v, l]) => /*#__PURE__*/React.createElement("button", {
     key: v,
     style: { padding: ".35rem .85rem", fontSize: ".72rem", border: `1px solid ${userFilter === v ? "var(--amber)" : "rgba(253,250,246,.15)"}`,
       background: userFilter === v ? "rgba(200,133,42,.15)" : "transparent", color: "var(--warm)", borderRadius: "2px", cursor: "pointer", letterSpacing: ".05em" },
@@ -16141,7 +16141,7 @@ function AdminPanel({
       display: "flex",
       gap: ".4rem"
     }
-  }, [["tutti", "Tutti"], ["acquirenti", "👤 Acquirenti"], ["venditori", "🏪 Venditori"]].map(([v, l]) => /*#__PURE__*/React.createElement("button", {
+  }, [["tutti", "Tutti"], ["acquirenti", "👤 Acquirenti"], ["venditori", "🏪 Venditori"], ["segreteria", "🗂 Segreteria"]].map(([v, l]) => /*#__PURE__*/React.createElement("button", {
     key: v,
     style: {
       padding: ".35rem .85rem",
@@ -16260,7 +16260,7 @@ function AdminPanel({
       letterSpacing: ".06em",
       textTransform: "uppercase"
     }
-  }, u.type === "admin" ? "⚙️ Admin" : u.type === "venditore" ? "🏪 Venditore" : "👤 Acquirente", u.entityType === "societa" ? " 🏢" : "")), /*#__PURE__*/React.createElement("td", {
+  }, u.type === "admin" ? "⚙️ Admin" : u.type === "venditore" ? "🏪 Venditore" : u.type === "segreteria" ? "🗂 Segreteria" : "👤 Acquirente", u.entityType === "societa" ? " 🏢" : "")), /*#__PURE__*/React.createElement("td", {
     style: {
       padding: ".6rem .7rem"
     }
