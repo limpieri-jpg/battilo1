@@ -1519,7 +1519,7 @@ function ItemCard({
     className: "cmeta"
   }, /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("div", {
     className: "plbl"
-  }, item.aggiudicato ? "Asta conclusa" : "Offerta attuale"), /*#__PURE__*/React.createElement("div", {
+  }, item.aggiudicato ? "Asta conclusa" : item.bids > 0 ? "Offerta attuale" : "Prezzo base"), /*#__PURE__*/React.createElement("div", {
     className: "pval"
   }, item.aggiudicato ? /*#__PURE__*/React.createElement("span", { style: { color: "#1e7a3c", fontSize: "1.05rem" } }, "Aggiudicato") : /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement("span", null, "€ "), item.price.toLocaleString("it")))), !item.aggiudicato && /*#__PURE__*/React.createElement("div", {
     className: "cbids"
@@ -9133,7 +9133,7 @@ function SchedaGara({
       color: "rgba(253,250,246,.4)",
       marginBottom: ".5rem"
     }
-  }, "🏆 Offerta Corrente"), /*#__PURE__*/React.createElement("div", {
+  }, offerte.length ? "🏆 Offerta Corrente" : "Prezzo base"), /*#__PURE__*/React.createElement("div", {
     style: {
       fontFamily: "Georgia,serif",
       fontSize: "3.5rem",
