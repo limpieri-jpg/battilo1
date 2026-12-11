@@ -10063,11 +10063,14 @@ function statoLotto(a) {
   if (ini && ini > ora) return "programma";
   return "corso";
 }
-function filtraLotti(aste, fStato, fTipo) {
-  return aste.filter(a => (fStato === "tutte" || statoLotto(a) === fStato) && (fTipo === "tutte" || a.auctionType === fTipo));
+const normTesto = t => String(t || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+function filtraLotti(aste, fStato, fTipo, q) {
+  const parole = normTesto(q).trim().split(/\s+/).filter(Boolean);
+  return aste.filter(a => (fStato === "tutte" || statoLotto(a) === fStato) && (fTipo === "tutte" || a.auctionType === fTipo) &&
+    (!parole.length || (() => { const t = normTesto([a.title, a.seller, a.cat, a.sottocat, a.citta, a.provincia, a.desc, a.id].join(" ")); return parole.every(p => t.includes(p)); })()));
 }
-function FiltriLotti({ aste, fStato, setFStato, fTipo, setFTipo }) {
-  const conta = (st, tp) => filtraLotti(aste, st, tp).length;
+function FiltriLotti({ aste, fStato, setFStato, fTipo, setFTipo, q }) {
+  const conta = (st, tp) => filtraLotti(aste, st, tp, q).length;
   const bottone = (attivo, onClick, testo, n) => /*#__PURE__*/React.createElement("button", {
     key: testo,
     onClick: onClick,
@@ -10091,6 +10094,7 @@ function ItemsTab() {
   const [erroreDB, setErroreDB] = React.useState("");
   const [fStato, setFStato] = React.useState("tutte");
   const [fTipo, setFTipo] = React.useState("tutte");
+  const [fTesto, setFTesto] = React.useState("");
   const [stat, setStat] = React.useState({});
 
   const ricarica = React.useCallback(() => {
@@ -10268,17 +10272,21 @@ function ItemsTab() {
       fontSize: ".78rem",
       color: "#e07070"
     }
-  }, erroreDB), /*#__PURE__*/React.createElement(FiltriLotti, {
-    aste: aste, fStato: fStato, setFStato: setFStato, fTipo: fTipo, setFTipo: setFTipo
+  }, erroreDB), /*#__PURE__*/React.createElement("input", {
+    value: fTesto, onChange: e => setFTesto(e.target.value),
+    placeholder: "🔍 Cerca lotto per oggetto, venditore, categoria, città o codice…",
+    style: { width: "100%", boxSizing: "border-box", padding: ".6rem .8rem", marginBottom: ".7rem", background: "rgba(253,250,246,.06)", border: "1px solid rgba(253,250,246,.18)", borderRadius: "3px", color: "var(--warm)", fontFamily: "inherit", fontSize: ".85rem" }
+  }), /*#__PURE__*/React.createElement(FiltriLotti, {
+    aste: aste, fStato: fStato, setFStato: setFStato, fTipo: fTipo, setFTipo: setFTipo, q: fTesto
   }), !caricamento && aste.length === 0 && /*#__PURE__*/React.createElement("div", {
     style: {
       padding: "1.5rem",
       fontSize: ".82rem",
       color: "rgba(253,250,246,.45)"
     }
-  }, "Nessuna asta presente."), !caricamento && aste.length > 0 && filtraLotti(aste, fStato, fTipo).length === 0 && /*#__PURE__*/React.createElement("div", {
+  }, "Nessuna asta presente."), !caricamento && aste.length > 0 && filtraLotti(aste, fStato, fTipo, fTesto).length === 0 && /*#__PURE__*/React.createElement("div", {
     style: { padding: "1.2rem", fontSize: ".8rem", color: "rgba(253,250,246,.45)" }
-  }, "Nessun lotto con questi filtri."), filtraLotti(aste, fStato, fTipo).map(a => /*#__PURE__*/React.createElement("div", {
+  }, "Nessun lotto con questi filtri."), filtraLotti(aste, fStato, fTipo, fTesto).map(a => /*#__PURE__*/React.createElement("div", {
     key: a.id,
     style: {
       background: "rgba(253,250,246,.03)",
