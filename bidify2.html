@@ -631,7 +631,8 @@ body{font-family:'DM Sans',sans-serif;background:var(--cream);color:var(--char);
 .welc{background:linear-gradient(135deg,var(--amber-p),var(--cream));border:1px solid var(--border);border-radius:3px;padding:1.15rem 1.4rem;margin-bottom:2rem;display:flex;justify-content:space-between;align-items:center;gap:1rem;flex-wrap:wrap;}
 html{-webkit-text-size-adjust:100%;text-size-adjust:100%;}
 @media(max-width:600px){
-body{overflow-x:hidden;}
+html,body{overflow-x:hidden;max-width:100%;}
+@supports (overflow:clip){html,body{overflow-x:clip;}}
 .nav{padding:0 .8rem;gap:.5rem;height:58px;}
 .nav-actions{gap:.35rem;}
 .nav-actions .btn-ghost,.nav-actions .btn-primary{padding:.42rem .6rem;font-size:.64rem;letter-spacing:.03em;white-space:nowrap;}
@@ -648,6 +649,14 @@ body{overflow-x:hidden;}
 .sh{flex-wrap:wrap;gap:.5rem;}
 .fin{grid-template-columns:1fr!important;gap:1.6rem!important;}
 .fin>*{min-width:0;overflow-wrap:anywhere;}
+}
+.nav-links a{white-space:nowrap;}
+@media(min-width:601px) and (max-width:1100px){
+.nav{padding:0 1.2rem;gap:1rem;}
+.nav-links{gap:1rem;}
+.nav-links a{font-size:.7rem;letter-spacing:.04em;}
+.fin{grid-template-columns:1fr 1fr!important;gap:2rem!important;}
+.fin>*:first-child{grid-column:1/-1;}
 }
 @media(max-width:768px){.hero-inner,.mbody{grid-template-columns:1fr;}.fin{grid-template-columns:1fr 1fr;}.admstats,.sg{grid-template-columns:1fr 1fr;}.frow,.afrow{grid-template-columns:1fr;}.nav-links{display:none;}}
 `;
@@ -8611,7 +8620,7 @@ function SchedaGara({
     return entraInGara(asta.id, utenteId);
   }, [asta.id, utenteId, isOperatore, mode]);
   const collegati = usePresenzeGara(asta.id, isOperatore && garaLive);
-  const stretto = useSchermoStretto(760);
+  const stretto = useSchermoStretto(900);
   // Recapiti di un partecipante online, per chiamarlo se non si è ancora collegato
   const mostraContatti = async p => {
     let tel = "", mail = "", pec = "";
@@ -8987,21 +8996,17 @@ function SchedaGara({
       alignItems: "center",
       gap: "1rem"
     }
-  }, /*#__PURE__*/React.createElement("span", {
-    style: {
-      fontFamily: "Georgia,serif",
-      fontSize: "1.1rem",
-      color: "#C8852A",
-      fontWeight: 600
-    }
-  }, "⚖ Bidify.it"), /*#__PURE__*/React.createElement("span", {
+  }, /*#__PURE__*/React.createElement(Logo, {
+    size: stretto ? 19 : 22,
+    dark: true
+  }), !stretto && /*#__PURE__*/React.createElement("span", {
     style: {
       fontSize: ".65rem",
       letterSpacing: ".1em",
       textTransform: "uppercase",
       color: "rgba(253,250,246,.35)"
     }
-  }, "Scheda di Gara"), /*#__PURE__*/React.createElement("span", {
+  }, "Scheda di Gara"), !stretto && /*#__PURE__*/React.createElement("span", {
     style: {
       fontSize: ".68rem",
       padding: ".15rem .6rem",
@@ -9017,12 +9022,12 @@ function SchedaGara({
       gap: stretto ? ".4rem" : ".8rem",
       flexWrap: "wrap"
     }
-  }, asta.auctionType === "mista" && asta.mistaSede && /*#__PURE__*/React.createElement("span", {
+  }, false && /*#__PURE__*/React.createElement("span", {
     style: {
       fontSize: ".72rem",
       color: "rgba(253,250,246,.4)"
     }
-  }, "📍 ", asta.mistaSede), /*#__PURE__*/React.createElement("span", {
+  }, "📍 ", asta.mistaSede), !stretto && /*#__PURE__*/React.createElement("span", {
     style: {
       fontSize: ".72rem",
       padding: ".28rem .85rem",
@@ -13619,7 +13624,9 @@ function AutobidBox({
       fontSize: ".76rem",
       lineHeight: 1.55
     }
-  }, attivo ? /*#__PURE__*/React.createElement("div", null, "🤖 Offerta automatica attiva fino a ", /*#__PURE__*/React.createElement("strong", null, "€ ", Number(mio.massimo).toLocaleString("it-IT")), ".", " ", /*#__PURE__*/React.createElement("span", {
+  }, attivo ? /*#__PURE__*/React.createElement("div", null, "🤖 Offerta automatica attiva fino a ", /*#__PURE__*/React.createElement("strong", null, "€ ", Number(mio.massimo).toLocaleString("it-IT")), ".", /*#__PURE__*/React.createElement("div", {
+    style: { textAlign: "center", marginTop: ".35rem" }
+  }, /*#__PURE__*/React.createElement("span", {
     onClick: () => setAperto(!aperto),
     style: {
       color: "var(--amber)",
@@ -13631,7 +13638,7 @@ function AutobidBox({
       color: "#C0392B",
       cursor: "pointer"
     }
-  }, "Ritira")) : /*#__PURE__*/React.createElement("span", {
+  }, "Ritira"))) : /*#__PURE__*/React.createElement("span", {
     onClick: () => setAperto(!aperto),
     style: {
       color: "var(--amber)",
@@ -14202,7 +14209,8 @@ function PannelloRilancio({
     style: {
       display: "flex",
       gap: ".6rem",
-      flexWrap: "wrap"
+      flexWrap: "wrap",
+      justifyContent: "center"
     }
   }, /*#__PURE__*/React.createElement("input", {
     type: "number",
