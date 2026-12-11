@@ -655,7 +655,12 @@ html,body{overflow-x:hidden;max-width:100%;}
 .fiducia{padding:.6rem 1rem!important;}
 .fiducia-in{gap:.35rem 1.2rem!important;}
 .fiducia-sep{display:none;}
+.pills{display:grid!important;grid-template-columns:1fr 1fr;gap:.5rem!important;}
+.pills>.pill,.pills>span{display:none!important;}
+.pills>select{width:100%;max-width:none!important;min-width:0;}
+.cat-sel{display:block!important;}
 }
+.cat-sel{display:none;padding:.42rem .6rem;border:1px solid var(--border);border-radius:20px;background:#fff;font-size:.78rem;color:var(--char);font-family:inherit;cursor:pointer;}
 .nav-links a{white-space:nowrap;}
 @media(min-width:601px) and (max-width:1100px){
 .nav{padding:0 1.2rem;gap:1rem;}
@@ -8487,7 +8492,14 @@ function SchedaGara({
   const [partecipanti, setPartecipanti] = React.useState(() => window.supabase ? [] : DEMO_PARTECIPANTI);
   const [numPartecipanti, setNumPartecipanti] = React.useState(0);
   const [caricaErr, setCaricaErr] = React.useState("");
-  const [audioOn, setAudioOn] = React.useState(false);
+  const [audioOn, setAudioOn] = React.useState(true);
+  // il browser consente l'audio solo dopo un primo tocco/clic: lo sblocchiamo lì
+  React.useEffect(() => {
+    const sb = () => { try { const ctx = ctxAudio(); if (ctx) { if (ctx.resume) ctx.resume(); nota(880, 0, 0.02, 0.0001); } } catch (e) {} };
+    window.addEventListener("pointerdown", sb, { once: true });
+    window.addEventListener("keydown", sb, { once: true });
+    return () => { window.removeEventListener("pointerdown", sb); window.removeEventListener("keydown", sb); };
+  }, []);
   const nOfferteRef = React.useRef(null);
   const sogliaRef = React.useRef(null);
 
@@ -19428,7 +19440,17 @@ function App() {
     style: { border: "none", borderLeft: "1px solid var(--border)", background: "none", paddingLeft: ".6rem", fontFamily: "'DM Sans',sans-serif", fontSize: ".8rem", color: tipoF ? "var(--char)" : "var(--muted)", cursor: "pointer", outline: "none" }
   }, /*#__PURE__*/React.createElement("option", { value: "" }, "Tutti i tipi di asta"), /*#__PURE__*/React.createElement("option", { value: "sincrona" }, "⏱ Sincrona (online dal vivo)"), /*#__PURE__*/React.createElement("option", { value: "asincrona" }, "📋 Asincrona (a tempo)"), /*#__PURE__*/React.createElement("option", { value: "mista" }, "🏛️ Mista (in sala e online)"))), /*#__PURE__*/React.createElement("div", {
     className: "pills"
-  }, cats.map(c => { const sub = sottocategorieDi(c); if (!sub.length) return /*#__PURE__*/React.createElement("button", {
+  }, /*#__PURE__*/React.createElement("select", {
+    className: "cat-sel",
+    "aria-label": "Categoria",
+    value: filter + (sottoF ? "|" + sottoF : ""),
+    onChange: e => { const [c, x] = e.target.value.split("|"); setFilter(c); setSottoF(x || ""); setMenuCat(null); }
+  }, cats.map(c => { const sub = sottocategorieDi(c); const nome = c === "Tutto" ? "🏷️ Tutte le categorie" : c;
+    if (!sub.length) return /*#__PURE__*/React.createElement("option", { key: c, value: c }, nome);
+    return /*#__PURE__*/React.createElement("optgroup", { key: c, label: c },
+      /*#__PURE__*/React.createElement("option", { value: c }, "Tutto in " + c),
+      sub.map(x => /*#__PURE__*/React.createElement("option", { key: x, value: c + "|" + x }, x)));
+  })), cats.map(c => { const sub = sottocategorieDi(c); if (!sub.length) return /*#__PURE__*/React.createElement("button", {
     key: c,
     className: `pill ${filter === c ? "on" : ""}`,
     onClick: () => { setFilter(c); setSottoF(""); }
