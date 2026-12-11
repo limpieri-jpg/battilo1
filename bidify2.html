@@ -13250,7 +13250,7 @@ function RuoloUtenteAdmin({ u, onCambia }) {
     getSB().auth.getUser().then(({ data }) => setIo(data && data.user ? data.user.id : null));
   }, []);
   const ruolo = u.ruolo || u.type;
-  const voci = [["acquirente", "👤 Acquirente"], ["venditore", "🏪 Venditore"], ["admin", "🛡 Amministratore"]];
+  const voci = [["acquirente", "👤 Acquirente"], ["venditore", "🏪 Venditore"], ["segreteria", "🗂 Segreteria"], ["admin", "🛡 Amministratore"]];
   const bloccato = r => io === u.id || ((r === "admin" || ruolo === "admin") && !sup);
   return /*#__PURE__*/React.createElement("div", { style: { marginTop: ".9rem", padding: ".85rem 1rem", background: "rgba(253,250,246,.04)", border: "1px solid rgba(253,250,246,.1)", borderRadius: "2px", fontSize: ".75rem" } },
     /*#__PURE__*/React.createElement("div", { style: { fontSize: ".62rem", letterSpacing: ".08em", textTransform: "uppercase", color: "rgba(253,250,246,.3)", marginBottom: ".55rem" } }, "🔑 Ruolo"),
@@ -15313,6 +15313,233 @@ function SaldiTab() {
 }
 
 
+// ── Segreteria: offerte cartacee ───────────────────────────────────
+// Utenza con un solo compito: registrare chi deposita l'offerta in
+// busta e rilasciare la ricevuta del deposito (due copie).
+const TITOLI_CARTACEI = [
+  ["assegno_circolare", "Assegno circolare non trasferibile"],
+  ["vaglia_postale", "Vaglia postale circolare"],
+  ["contanti", "Contanti"],
+  ["bonifico", "Bonifico (contabile esibita)"]
+];
+const nomeTitoloCartaceo = t => (TITOLI_CARTACEI.find(x => x[0] === t) || [t, t])[1];
+function stampaRicevutaCartacea(r) {
+  const w = window.open("", "_blank");
+  if (!w) { alert("Il browser ha bloccato la nuova finestra: consenti i popup per questo sito e riprova."); return; }
+  const h = v => String(v == null ? "" : v).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+  const eu = v => { const [i, d] = Number(v || 0).toFixed(2).split("."); return "€ " + i.replace(/\B(?=(\d{3})+(?!\d))/g, ".") + "," + d; };
+  const quando = new Date(r.depositato_at);
+  const data = quando.toLocaleDateString("it-IT", { day: "2-digit", month: "2-digit", year: "numeric", timeZone: "Europe/Rome" });
+  const ora = quando.toLocaleTimeString("it-IT", { hour: "2-digit", minute: "2-digit", timeZone: "Europe/Rome" });
+  const gara = r.mista_data ? new Date(r.mista_data + "T12:00:00").toLocaleDateString("it-IT", { weekday: "long", day: "numeric", month: "long", year: "numeric" }) + (r.mista_ora ? " ore " + String(r.mista_ora).slice(0, 5) : "") : "—";
+  const paletta = r.numero_sala != null ? String(r.numero_sala).padStart(2, "0") : "—";
+  const copia = etichetta => "<section class='ric'>" +
+    "<div class='top'><div><div class='marchio'>Bidify.it</div><div class='soc'>Procedure Gestite e Servizi S.r.l. · Via Giuseppe Parini 29, 23900 Lecco · C.F./P.IVA 03546380134</div></div>" +
+    "<div class='cop'>" + h(etichetta) + "</div></div>" +
+    "<h1>Ricevuta di deposito offerta cartacea <span>n. " + h(r.ricevuta) + "</span></h1>" +
+    "<div class='riga'><div class='box'><div class='k'>Data del deposito</div><div class='v'>" + data + "</div></div>" +
+    "<div class='box'><div class='k'>Ora</div><div class='v'>" + ora + "</div></div>" +
+    "<div class='box pal'><div class='k'>Numero paletta</div><div class='v'>" + paletta + "</div></div></div>" +
+    "<table>" +
+    "<tr><td>Offerente</td><td><strong>" + h(r.offerente) + "</strong>" + (r.codice_fiscale ? " — C.F. " + h(r.codice_fiscale) : "") + "</td></tr>" +
+    "<tr><td>Documento esibito</td><td>" + h([r.doc_tipo, r.doc_numero].filter(Boolean).join(" n. ")) + "</td></tr>" +
+    "<tr><td>Lotto</td><td><strong>" + h(r.lotto) + "</strong></td></tr>" +
+    "<tr><td>Data della gara</td><td>" + h(gara) + (r.mista_sede ? " — " + h(r.mista_sede) : "") + "</td></tr>" +
+    "<tr><td>Tipo di titolo</td><td>" + h(nomeTitoloCartaceo(r.titolo_tipo)) + "</td></tr>" +
+    "<tr><td>Estremi del titolo</td><td>" + (r.titolo_riferimento ? h(r.titolo_riferimento) : "—") + "</td></tr>" +
+    "<tr><td>Importo del deposito</td><td class='imp'>" + eu(r.importo) + "</td></tr>" +
+    "</table>" +
+    "<p class='nota'>Si attesta il ricevimento della busta contenente l'offerta e del titolo indicato, a titolo di cauzione. Il titolo resta in custodia e sarà restituito all'offerente non aggiudicatario al termine della gara. Il giorno della gara l'offerente si presenta in sala con un documento d'identità; in gara comparirà con il numero di paletta indicato.</p>" +
+    "<div class='firme'><div>Firma di chi deposita</div><div>Firma di chi riceve" + (r.operatore ? "<br><small>" + h(r.operatore) + "</small>" : "") + "</div></div>" +
+    "</section>";
+  w.document.write("<!DOCTYPE html><html lang='it'><head><meta charset='utf-8'><title>Ricevuta " + h(r.ricevuta) + "</title><style>" +
+    "@page{size:A4;margin:10mm 14mm}*{box-sizing:border-box}body{font-family:Georgia,'Times New Roman',serif;color:#111;margin:0;font-size:10pt}" +
+    ".ric{height:133mm;padding:2mm 0;display:flex;flex-direction:column}.taglio{border-top:1px dashed #999;margin:3mm 0;text-align:center;font:8pt sans-serif;color:#999}" +
+    ".top{display:flex;justify-content:space-between;align-items:flex-start;border-bottom:2px solid #8A6420;padding-bottom:2mm}" +
+    ".marchio{font-size:16pt;color:#8A6420}.soc{font:7.5pt sans-serif;color:#555}.cop{font:bold 8pt sans-serif;text-transform:uppercase;letter-spacing:.08em;border:1px solid #8A6420;color:#8A6420;padding:1mm 3mm}" +
+    "h1{font-size:13pt;margin:3mm 0}h1 span{float:right;font-family:sans-serif;font-size:11pt}" +
+    ".riga{display:flex;gap:3mm;margin-bottom:3mm}.box{flex:1;border:1px solid #bbb;padding:1.5mm 3mm}.box .k{font:7.5pt sans-serif;text-transform:uppercase;color:#666}.box .v{font-size:14pt;font-weight:bold}.pal .v{font-size:20pt;color:#8A6420}" +
+    "table{width:100%;border-collapse:collapse}td{border-bottom:1px solid #ddd;padding:1.2mm 1mm;vertical-align:top}td:first-child{width:38mm;font:8.5pt sans-serif;color:#555}.imp{font-size:13pt;font-weight:bold}" +
+    ".nota{font:7.5pt sans-serif;color:#444;margin:2.5mm 0}.firme{display:flex;gap:10mm;margin-top:auto}.firme div{flex:1;border-top:1px solid #333;padding-top:1mm;font:8pt sans-serif;text-align:center;margin-top:12mm}" +
+    "@media screen{body{background:#eee}main{background:#fff;width:210mm;margin:5mm auto;padding:10mm 14mm}}" +
+    "</style></head><body><main>" + copia("Copia per l'offerente") + "<div class='taglio'>✂ - - - - - - - - - - - - - - - - - - - -</div>" + copia("Copia per l'archivio") +
+    "</main><script>setTimeout(function(){window.print()},400)<\/script></body></html>");
+  w.document.close();
+}
+function SegreteriaPanel({ onEsci }) {
+  const e = React.createElement;
+  const [lotti, setLotti] = React.useState(null);
+  const [lottoId, setLottoId] = React.useState("");
+  const [depositi, setDepositi] = React.useState([]);
+  const [filtro, setFiltro] = React.useState("lotto");
+  const [err, setErr] = React.useState("");
+  const [ok, setOk] = React.useState("");
+  const [q, setQ] = React.useState("");
+  const [ris, setRis] = React.useState(null);
+  const [scelto, setScelto] = React.useState(null);
+  const [nuovo, setNuovo] = React.useState(false);
+  const [busy, setBusy] = React.useState(false);
+  const vuotoN = { nome: "", cognome: "", codice_fiscale: "", telefono: "", email: "" };
+  const [n, setN] = React.useState(vuotoN);
+  const vuotoD = { doc_tipo: "Carta d'identità", doc_numero: "", titolo_tipo: "assegno_circolare", riferimento: "", importo: "" };
+  const [d, setD] = React.useState(vuotoD);
+  const lotto = (lotti || []).find(l => l.id === lottoId);
+  const eur = v => "€ " + Number(v || 0).toLocaleString("it-IT", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const caricaLotti = async () => {
+    const { data, error } = await getSB().rpc("segreteria_lotti");
+    if (error) { setErr(error.message); setLotti([]); return; }
+    setLotti(data || []);
+    if (!lottoId && data && data[0]) setLottoId(data[0].id);
+  };
+  const caricaDepositi = async () => {
+    const { data, error } = await getSB().rpc("segreteria_depositi", { p_auction: filtro === "lotto" && lottoId ? lottoId : null });
+    if (error) { setErr(error.message); return; }
+    setDepositi(data || []);
+  };
+  React.useEffect(() => { caricaLotti(); }, []);
+  React.useEffect(() => { if (lotti) caricaDepositi(); }, [lottoId, filtro, lotti]);
+  React.useEffect(() => { if (lotto && !d.importo) setD(x => ({ ...x, importo: lotto.cauzione ? String(lotto.cauzione) : "" })); }, [lottoId, lotti]);
+  const nomeDi = p => p.ragione_sociale || ((p.nome || "") + " " + (p.cognome || "")).trim() || "#" + String(p.codice || 0).padStart(4, "0");
+  const cerca = async () => {
+    setErr(""); setRis(null);
+    if (q.trim().length < 2) { setErr("Scrivi almeno due caratteri del nome, del cognome o del codice fiscale."); return; }
+    const { data, error } = await getSB().rpc("segreteria_cerca", { p_q: q.trim() });
+    if (error) { setErr(error.message); return; }
+    setRis(data || []);
+  };
+  const creaIscritto = async () => {
+    setErr("");
+    if (!n.nome.trim() || !n.cognome.trim()) { setErr("Nome e cognome sono obbligatori."); return; }
+    if (!n.codice_fiscale.trim()) { setErr("Il codice fiscale è obbligatorio per l'offerta."); return; }
+    if (n.email.trim() && !n.email.includes("@")) { setErr("L'email non sembra valida: correggila o lasciala vuota."); return; }
+    setBusy(true);
+    try {
+      const { data: res, error } = await getSB().functions.invoke("registra-al-banco", { body: {
+        email: n.email.trim(), nome: n.nome.trim(), cognome: n.cognome.trim(),
+        codice_fiscale: n.codice_fiscale.trim().toUpperCase(), telefono: n.telefono.trim() || null,
+        documento: d.doc_tipo + " " + d.doc_numero
+      } });
+      let msg = res && res.error || error && error.message;
+      if (error && error.context && typeof error.context.text === "function") {
+        try { const t = await error.context.text(); let j = null; try { j = JSON.parse(t); } catch (_) {} msg = (j && (j.error || j.message)) || t || msg; } catch (_) {}
+      }
+      if (msg) { setErr("Iscrizione non riuscita: " + msg); return; }
+      setScelto({ id: res.user_id, codice: res.codice, nome: n.nome.trim(), cognome: n.cognome.trim(), codice_fiscale: n.codice_fiscale.trim().toUpperCase() });
+      setNuovo(false); setN(vuotoN);
+    } catch (x) { setErr(String(x.message || x)); } finally { setBusy(false); }
+  };
+  const registra = async () => {
+    setErr(""); setOk("");
+    if (!lotto) { setErr("Scegli il lotto."); return; }
+    if (!scelto) { setErr("Scegli o registra l'offerente."); return; }
+    if (!d.doc_numero.trim()) { setErr("Annota il numero del documento esibito."); return; }
+    const imp = parseFloat(String(d.importo).replace(",", "."));
+    if (!imp || imp <= 0) { setErr("Indica l'importo del deposito."); return; }
+    if ((d.titolo_tipo === "assegno_circolare" || d.titolo_tipo === "vaglia_postale") && !d.riferimento.trim()) { setErr("Indica numero e banca del titolo."); return; }
+    if (lotto.cauzione && imp < Number(lotto.cauzione)) {
+      const c = await chiediDialogo({ titolo: "Importo sotto la cauzione richiesta", testo: "Il deposito è di " + eur(imp) + " ma la cauzione richiesta è " + eur(lotto.cauzione) + ".\nVuoi registrarlo lo stesso?", confermaTesto: "Registra", pericolo: true });
+      if (!c) return;
+    }
+    setBusy(true);
+    try {
+      const { data: id, error } = await getSB().rpc("registra_deposito_cartaceo", {
+        p_auction: lotto.id, p_user: scelto.id, p_doc_tipo: d.doc_tipo, p_doc_numero: d.doc_numero.trim(),
+        p_importo: imp, p_titolo_tipo: d.titolo_tipo, p_riferimento: d.riferimento.trim() || null
+      });
+      if (error) { setErr("Deposito non registrato: " + String(error.message).replace(/^.*?:\s*/, "")); return; }
+      const { data: righe } = await getSB().rpc("segreteria_depositi", { p_auction: lotto.id });
+      const r = (righe || []).find(x => x.id === id);
+      setOk("Ricevuta n. " + (r ? r.ricevuta : "") + " registrata" + (r && r.numero_sala != null ? " · paletta " + String(r.numero_sala).padStart(2, "0") : "") + ".");
+      if (r) stampaRicevutaCartacea(r);
+      setScelto(null); setRis(null); setQ(""); setD({ ...vuotoD, importo: lotto.cauzione ? String(lotto.cauzione) : "" });
+      caricaLotti(); caricaDepositi();
+    } finally { setBusy(false); }
+  };
+  const campo = (etichetta, val, set, extra = {}) => e("label", { className: "seg-campo" }, e("span", null, etichetta),
+    extra.opzioni ? e("select", { value: val, onChange: x => set(x.target.value) }, extra.opzioni.map(([v, l]) => e("option", { key: v, value: v }, l)))
+      : e("input", { value: val, onChange: x => set(x.target.value), type: extra.tipo || "text", placeholder: extra.ph || "", inputMode: extra.im }));
+  const dataGara = l => l.mista_data ? new Date(l.mista_data + "T12:00:00").toLocaleDateString("it-IT", { day: "numeric", month: "short", year: "numeric" }) + (l.mista_ora ? " ore " + String(l.mista_ora).slice(0, 5) : "") : "data da definire";
+  const scaduto = lotto && lotto.termine_iscrizioni && new Date(lotto.termine_iscrizioni) < new Date();
+  return e("div", { className: "seg" },
+    e("style", null, `.seg{min-height:100vh;background:var(--cream,#F7F3EE);font-family:'DM Sans',sans-serif;color:#1C1A17}
+.seg-top{display:flex;align-items:center;gap:1rem;flex-wrap:wrap;padding:.8rem 1.5rem;background:#1C1A17;border-bottom:1px solid rgba(200,133,42,.3)}
+.seg-top .t{font-family:Georgia,serif;color:rgba(253,250,246,.55);font-size:1rem}
+.seg-wrap{max-width:1150px;margin:0 auto;padding:1.5rem;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:1.4rem}
+.seg-card{background:#fff;border:1px solid var(--border,#e4dccf);border-radius:4px;padding:1.2rem 1.3rem}
+.seg-card h2{font-family:Georgia,serif;font-weight:400;font-size:1.25rem;margin:0 0 .9rem}
+.seg-card h3{font-size:.68rem;letter-spacing:.1em;text-transform:uppercase;color:#8A6420;margin:1.1rem 0 .5rem}
+.seg-campo{display:flex;flex-direction:column;gap:.25rem;font-size:.74rem;color:#666;flex:1 1 180px}
+.seg-campo input,.seg-campo select{padding:.6rem .7rem;border:1px solid #d6ccbd;border-radius:3px;font-size:.92rem;font-family:inherit;color:#1C1A17;background:#fff}
+.seg-riga{display:flex;gap:.7rem;flex-wrap:wrap;margin-bottom:.7rem}
+.seg-btn{padding:.6rem 1.1rem;border-radius:3px;border:1px solid #C8852A;background:#C8852A;color:#fff;font-family:inherit;font-size:.85rem;cursor:pointer;font-weight:600}
+.seg-btn.g{background:transparent;color:#8A6420}
+.seg-btn:disabled{opacity:.5;cursor:default}
+.seg-big{width:100%;padding:.9rem;font-size:1rem;margin-top:.6rem}
+.seg-lot{padding:.7rem .8rem;border:1px solid #e4dccf;border-radius:3px;margin-bottom:.45rem;cursor:pointer;display:flex;justify-content:space-between;gap:.6rem;align-items:center}
+.seg-lot.on{border-color:#C8852A;background:#fdf6ea;box-shadow:inset 3px 0 0 #C8852A}
+.seg-off{padding:.55rem .7rem;border:1px solid #e4dccf;border-radius:3px;margin-bottom:.35rem;display:flex;justify-content:space-between;align-items:center;gap:.5rem;cursor:pointer;font-size:.86rem}
+.seg-off:hover{background:#fdf6ea}
+.seg-sel{background:#eef7f1;border:1px solid #7ecba0;border-radius:3px;padding:.7rem .8rem;display:flex;justify-content:space-between;align-items:center;gap:.6rem}
+.seg-err{background:#fdecea;color:#b3261e;border-radius:3px;padding:.6rem .8rem;font-size:.84rem;margin-bottom:.8rem}
+.seg-ok{background:#eef7f1;color:#2f7a52;border-radius:3px;padding:.6rem .8rem;font-size:.84rem;margin-bottom:.8rem}
+.seg-tab{width:100%;border-collapse:collapse;font-size:.8rem}.seg-tab th{text-align:left;font-size:.64rem;text-transform:uppercase;letter-spacing:.06em;color:#888;border-bottom:1px solid #e4dccf;padding:.4rem}.seg-tab td{border-bottom:1px solid #f0ebe3;padding:.45rem .4rem;vertical-align:top}
+.seg-full{grid-column:1/-1}
+@media(max-width:860px){.seg-wrap{grid-template-columns:1fr;padding:1rem}.seg-tab .nm{display:none}}`),
+    e("div", { className: "seg-top" }, e(Logo, { size: 26, dark: true }), e("span", { className: "t" }, "/ Segreteria · offerte cartacee"),
+      e("button", { className: "bag", style: { marginLeft: "auto", borderColor: "rgba(192,57,43,.55)", color: "#e07a6e" }, onClick: onEsci }, "⎋ Esci")),
+    e("div", { className: "seg-wrap" },
+      (err || ok) && e("div", { className: "seg-full" }, err && e("div", { className: "seg-err" }, "⚠ " + err), ok && e("div", { className: "seg-ok" }, "✓ " + ok)),
+      e("div", { className: "seg-card" },
+        e("h2", null, "1 · Lotto"),
+        lotti === null ? "Carico i lotti…" : lotti.length === 0 ? e("div", { style: { color: "#888", fontSize: ".85rem" } }, "Nessun lotto con gara in sala aperto ai depositi.") :
+          lotti.map(l => e("div", { key: l.id, className: "seg-lot" + (l.id === lottoId ? " on" : ""), onClick: () => { setLottoId(l.id); setOk(""); setD(x => ({ ...x, importo: l.cauzione ? String(l.cauzione) : "" })); } },
+            e("div", null, e("div", { style: { fontWeight: 600, fontSize: ".9rem" } }, l.titolo),
+              e("div", { style: { fontSize: ".74rem", color: "#777" } }, "Gara: " + dataGara(l) + (l.mista_sede ? " · " + l.mista_sede : "")),
+              l.termine_iscrizioni && e("div", { style: { fontSize: ".72rem", color: new Date(l.termine_iscrizioni) < new Date() ? "#b3261e" : "#777" } }, "Depositi entro il " + new Date(l.termine_iscrizioni).toLocaleString("it-IT", { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" }))),
+            e("div", { style: { textAlign: "right", fontSize: ".74rem", color: "#777", whiteSpace: "nowrap" } }, "Cauzione", e("br"), e("strong", { style: { color: "#1C1A17", fontSize: ".88rem" } }, eur(l.cauzione)), e("br"), l.depositi + " depositi")))),
+      e("div", { className: "seg-card" },
+        e("h2", null, "2 · Offerente e deposito"),
+        scaduto && e("div", { className: "seg-err" }, "Il termine per i depositi su questo lotto è scaduto: il sistema non accetta la registrazione."),
+        e("h3", null, "Offerente"),
+        scelto ? e("div", { className: "seg-sel" }, e("div", null, e("strong", null, nomeDi(scelto)), e("div", { style: { fontSize: ".75rem", color: "#555" } }, (scelto.codice_fiscale || "C.F. non indicato") + (scelto.codice ? " · #" + String(scelto.codice).padStart(4, "0") : ""))),
+          e("button", { className: "seg-btn g", onClick: () => setScelto(null) }, "Cambia")) :
+        nuovo ? e("div", null,
+          e("div", { className: "seg-riga" }, campo("Nome *", n.nome, v => setN({ ...n, nome: v })), campo("Cognome *", n.cognome, v => setN({ ...n, cognome: v }))),
+          e("div", { className: "seg-riga" }, campo("Codice fiscale *", n.codice_fiscale, v => setN({ ...n, codice_fiscale: v.toUpperCase() })), campo("Telefono", n.telefono, v => setN({ ...n, telefono: v }), { tipo: "tel" })),
+          e("div", { className: "seg-riga" }, campo("Email (facoltativa)", n.email, v => setN({ ...n, email: v }), { tipo: "email" })),
+          e("div", { className: "seg-riga" }, e("button", { className: "seg-btn", disabled: busy, onClick: creaIscritto }, busy ? "…" : "Registra offerente"), e("button", { className: "seg-btn g", onClick: () => setNuovo(false) }, "Annulla"))) :
+        e("div", null,
+          e("div", { className: "seg-riga" }, e("label", { className: "seg-campo", style: { flex: "1 1 220px" } }, e("span", null, "Cerca per nome, cognome o codice fiscale"),
+            e("input", { value: q, onChange: x => setQ(x.target.value), onKeyDown: x => { if (x.key === "Enter") cerca(); }, placeholder: "es. Rossi o RSSMRA…" })),
+            e("div", { style: { display: "flex", alignItems: "flex-end", gap: ".5rem" } }, e("button", { className: "seg-btn", onClick: cerca }, "Cerca"), e("button", { className: "seg-btn g", onClick: () => { setNuovo(true); setRis(null); } }, "＋ Nuovo"))),
+          ris && (ris.length === 0 ? e("div", { style: { fontSize: ".82rem", color: "#777" } }, "Nessun iscritto trovato: usa “＋ Nuovo” per registrarlo.") :
+            ris.map(p => e("div", { key: p.id, className: "seg-off", onClick: () => setScelto(p) }, e("span", null, e("strong", null, nomeDi(p)), " ", e("span", { style: { color: "#888" } }, p.codice_fiscale || "")), e("span", { style: { color: "#8A6420", fontSize: ".78rem" } }, "Scegli →"))))),
+        e("h3", null, "Documento esibito"),
+        e("div", { className: "seg-riga" }, campo("Tipo", d.doc_tipo, v => setD({ ...d, doc_tipo: v }), { opzioni: [["Carta d'identità", "Carta d'identità"], ["Patente", "Patente"], ["Passaporto", "Passaporto"]] }), campo("Numero *", d.doc_numero, v => setD({ ...d, doc_numero: v.toUpperCase() }))),
+        e("h3", null, "Deposito"),
+        e("div", { className: "seg-riga" }, campo("Tipo di titolo", d.titolo_tipo, v => setD({ ...d, titolo_tipo: v }), { opzioni: TITOLI_CARTACEI }), campo("Importo (€) *", d.importo, v => setD({ ...d, importo: v }), { tipo: "number", im: "decimal" })),
+        d.titolo_tipo !== "contanti" && e("div", { className: "seg-riga" }, campo(d.titolo_tipo === "bonifico" ? "Estremi del bonifico (CRO/TRN)" : "Numero e banca del titolo *", d.riferimento, v => setD({ ...d, riferimento: v }), { ph: d.titolo_tipo === "bonifico" ? "es. TRN 0123…" : "es. n. 1234567 — Banca Intesa" })),
+        d.titolo_tipo === "contanti" && e("div", { style: { fontSize: ".74rem", color: "#b3261e", marginBottom: ".5rem" } }, "Contanti: in tutto meno di 5.000 € per offerente (limite di legge)."),
+        e("button", { className: "seg-btn seg-big", disabled: busy || !lotto || !scelto || scaduto, onClick: registra }, busy ? "Registro…" : "Registra deposito e stampa ricevuta")),
+      e("div", { className: "seg-card seg-full" },
+        e("div", { style: { display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: ".6rem", marginBottom: ".6rem" } },
+          e("h2", { style: { margin: 0 } }, "Depositi registrati"),
+          e("select", { value: filtro, onChange: x => setFiltro(x.target.value), style: { padding: ".45rem .6rem", border: "1px solid #d6ccbd", borderRadius: "3px", fontFamily: "inherit" } },
+            e("option", { value: "lotto" }, "Solo il lotto scelto"), e("option", { value: "tutti" }, "Tutti i lotti"))),
+        depositi.length === 0 ? e("div", { style: { color: "#888", fontSize: ".85rem" } }, "Nessun deposito.") :
+          e("div", { style: { overflowX: "auto" } }, e("table", { className: "seg-tab" },
+            e("thead", null, e("tr", null, ["Ricevuta", "Data e ora", "Paletta", "Offerente", "Lotto", "Titolo", "Importo", ""].map((t, i) => e("th", { key: i, className: i === 4 ? "nm" : "" }, t)))),
+            e("tbody", null, depositi.map(r => e("tr", { key: r.id },
+              e("td", null, e("strong", null, r.ricevuta)),
+              e("td", null, new Date(r.depositato_at).toLocaleString("it-IT", { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" })),
+              e("td", { style: { fontWeight: 700, color: "#8A6420" } }, r.numero_sala != null ? String(r.numero_sala).padStart(2, "0") : "—"),
+              e("td", null, r.offerente, e("div", { style: { fontSize: ".7rem", color: "#888" } }, r.codice_fiscale || "")),
+              e("td", { className: "nm" }, r.lotto),
+              e("td", null, nomeTitoloCartaceo(r.titolo_tipo), r.titolo_riferimento && e("div", { style: { fontSize: ".7rem", color: "#888" } }, r.titolo_riferimento)),
+              e("td", { style: { whiteSpace: "nowrap" } }, eur(r.importo)),
+              e("td", null, e("button", { className: "seg-btn g", style: { padding: ".3rem .6rem", fontSize: ".72rem" }, onClick: () => stampaRicevutaCartacea(r) }, "🖨 Ristampa"))))))))));
+}
+
 function AdminPanel({
   onBack,
   registeredUsers: propUsers,
@@ -15475,7 +15702,7 @@ function AdminPanel({
     setRicaricaU(x => x + 1);
   };
   const cambiaRuolo = async (u, ruolo) => {
-    const nomi = { admin: "Amministratore", venditore: "Venditore", acquirente: "Acquirente" };
+    const nomi = { admin: "Amministratore", venditore: "Venditore", acquirente: "Acquirente", segreteria: "Segreteria" };
     const d = await chiediDialogo({ titolo: "Cambiare ruolo a " + u.name + "?", testo: "Da " + (nomi[u.ruolo] || u.ruolo) + " a " + nomi[ruolo] + ".", confermaTesto: "Cambia ruolo", pericolo: ruolo === "admin" || u.ruolo === "admin" });
     if (!d) return;
     const { error } = await getSB().rpc("imposta_ruolo", { p_user: u.id, p_ruolo: ruolo });
@@ -18774,10 +19001,10 @@ function App() {
         const u = data && data.session && data.session.user;
         if (u) {
           const { data: profile } = await getSB().from("profiles").select("ruolo,status,nome,cognome").eq("id", u.id).single();
-          if (vivo && profile && profile.ruolo === "admin" && profile.status !== "sospeso") {
+          if (vivo && profile && (profile.ruolo === "admin" || profile.ruolo === "segreteria") && profile.status !== "sospeso") {
             setSbUser(u);
             setSbProfile(profile);
-            setPage("admin");
+            setPage(profile.ruolo === "segreteria" ? "segreteria" : "admin");
           }
         }
       } catch (_) {}
@@ -18816,10 +19043,10 @@ function App() {
           error: pe
         } = await getSB().from("profiles").select("ruolo,status,nome,cognome").eq("id", data.user.id).single();
         console.log("Admin profile:", profile, pe);
-        if (profile && profile.ruolo === "admin" && profile.status !== "sospeso") {
+        if (profile && (profile.ruolo === "admin" || profile.ruolo === "segreteria") && profile.status !== "sospeso") {
           setSbUser(data.user);
           setSbProfile(profile);
-          setPage("admin");
+          setPage(profile.ruolo === "segreteria" ? "segreteria" : "admin");
         } else {
           await sbAuth.signOut();
           setAdminError(true);
@@ -18919,6 +19146,7 @@ function App() {
           data: profile
         } = await sbDB.getProfile(session.user.id);
         setSbProfile(profile);
+        if (profile?.ruolo === "segreteria" && profile?.status !== "sospeso") setPage("segreteria");
         setUser({
           name: profile?.ragione_sociale || ((profile?.nome || "") + " " + (profile?.cognome || "")).trim() || session.user.email,
           email: session.user.email,
@@ -19304,6 +19532,13 @@ function App() {
       window.history.pushState({}, "", window.location.pathname);
     }
   }, "← Torna al sito pubblico"))));
+  if (page === "segreteria") return /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("style", null, CSS), /*#__PURE__*/React.createElement(SegreteriaPanel, {
+    onEsci: async () => {
+      if (!window.confirm("Vuoi uscire dall'area segreteria e disconnetterti?")) return;
+      try { await sbAuth.signOut(); } catch (e) {}
+      window.location.href = window.location.pathname;
+    }
+  }));
   if (page === "admin") return /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("style", null, CSS), /*#__PURE__*/React.createElement(AdminPanel, {
     onBack: () => setPage("home"),
     registeredUsers: registeredUsers,
