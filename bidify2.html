@@ -16069,7 +16069,7 @@ function AdminPanel({
     onClick: async () => {
       if (!window.confirm("Vuoi uscire dall'area admin e disconnetterti?")) return;
       try { await sbAuth.signOut(); } catch (e) {}
-      try { sessionStorage.removeItem("bidify_admin_tab"); } catch (e) {}
+      try { sessionStorage.removeItem("bidify_admin_tab"); sessionStorage.removeItem("bidify_pagina"); } catch (e) {}
       window.location.href = window.location.pathname;
     }
   }, "⎋ Esci")), /*#__PURE__*/React.createElement("div", {
@@ -19094,7 +19094,8 @@ function App() {
           if (vivo && profile && (profile.ruolo === "admin" || profile.ruolo === "segreteria") && profile.status !== "sospeso") {
             setSbUser(u);
             setSbProfile(profile);
-            setPage(profile.ruolo === "segreteria" ? "segreteria" : "admin");
+            let eraSegr = false; try { eraSegr = sessionStorage.getItem("bidify_pagina") === "segreteria"; } catch (_) {}
+            setPage(profile.ruolo === "segreteria" || eraSegr ? "segreteria" : "admin");
           }
         }
       } catch (_) {}
@@ -19624,16 +19625,17 @@ function App() {
   }, "← Torna al sito pubblico"))));
   const modalePassword = linkAuth && sbUser && /*#__PURE__*/React.createElement(ScegliPassword, { tipo: linkAuth, onFatto: () => { setLinkAuth(null); alert("Password salvata: d'ora in poi entri con la tua email e questa password."); } });
   if (page === "segreteria") return /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("style", null, CSS), modalePassword, /*#__PURE__*/React.createElement(SegreteriaPanel, {
-    onAdmin: sbProfile && sbProfile.ruolo === "admin" ? () => setPage("admin") : null,
+    onAdmin: sbProfile && sbProfile.ruolo === "admin" ? () => { try { sessionStorage.removeItem("bidify_pagina"); } catch (_) {} setPage("admin"); } : null,
     onEsci: async () => {
       if (!window.confirm("Vuoi uscire dall'area segreteria e disconnetterti?")) return;
+      try { sessionStorage.removeItem("bidify_pagina"); } catch (e) {}
       try { await sbAuth.signOut(); } catch (e) {}
       window.location.href = window.location.pathname;
     }
   }));
   if (page === "admin") return /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("style", null, CSS), modalePassword, /*#__PURE__*/React.createElement(AdminPanel, {
     onBack: () => setPage("home"),
-    onSegreteria: () => setPage("segreteria"),
+    onSegreteria: () => { try { sessionStorage.setItem("bidify_pagina", "segreteria"); } catch (_) {} setPage("segreteria"); },
     registeredUsers: registeredUsers,
     setRegisteredUsers: setRegisteredUsers
   }));
