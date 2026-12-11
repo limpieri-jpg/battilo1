@@ -15366,6 +15366,35 @@ function stampaRicevutaCartacea(r) {
     "</main><script>setTimeout(function(){window.print()},400)<\/script></body></html>");
   w.document.close();
 }
+function stampaRiconsegnaCartacea(r) {
+  const w = window.open("", "_blank");
+  if (!w) { alert("Il browser ha bloccato la nuova finestra: consenti i popup per questo sito e riprova."); return; }
+  const h = v => String(v == null ? "" : v).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+  const eu = v => { const [i, d] = Number(v || 0).toFixed(2).split("."); return "€ " + i.replace(/\B(?=(\d{3})+(?!\d))/g, ".") + "," + d; };
+  const q = new Date(r.restituito_at || Date.now());
+  const data = q.toLocaleDateString("it-IT", { day: "2-digit", month: "2-digit", year: "numeric", timeZone: "Europe/Rome" });
+  const ora = q.toLocaleTimeString("it-IT", { hour: "2-digit", minute: "2-digit", timeZone: "Europe/Rome" });
+  const dep = new Date(r.depositato_at).toLocaleString("it-IT", { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit", timeZone: "Europe/Rome" });
+  w.document.write("<!DOCTYPE html><html lang='it'><head><meta charset='utf-8'><title>Riconsegna " + h(r.ricevuta) + "</title><style>" +
+    "@page{size:A4;margin:14mm 16mm}body{font-family:Georgia,'Times New Roman',serif;color:#111;font-size:10.5pt;margin:0}" +
+    ".top{display:flex;justify-content:space-between;border-bottom:2px solid #8A6420;padding-bottom:2mm}.marchio{font-size:16pt;color:#8A6420}.soc{font:7.5pt sans-serif;color:#555}" +
+    "h1{font-size:14pt;margin:5mm 0 4mm}table{width:100%;border-collapse:collapse}td{border-bottom:1px solid #ddd;padding:1.6mm 1mm;vertical-align:top}td:first-child{width:45mm;font:9pt sans-serif;color:#555}" +
+    ".nota{font:9pt sans-serif;color:#333;margin:5mm 0}.firme{display:flex;gap:12mm;margin-top:22mm}.firme div{flex:1;border-top:1px solid #333;padding-top:1mm;font:8.5pt sans-serif;text-align:center}" +
+    "@media screen{body{background:#eee}main{background:#fff;width:210mm;margin:5mm auto;padding:14mm 16mm}}</style></head><body><main>" +
+    "<div class='top'><div><div class='marchio'>Bidify.it</div><div class='soc'>Procedure Gestite e Servizi S.r.l. · Via Giuseppe Parini 29, 23900 Lecco · C.F./P.IVA 03546380134</div></div></div>" +
+    "<h1>Ricevuta di riconsegna del deposito</h1><table>" +
+    "<tr><td>Riconsegnato il</td><td><strong>" + data + " ore " + ora + "</strong></td></tr>" +
+    "<tr><td>Offerente</td><td><strong>" + h(r.offerente) + "</strong>" + (r.codice_fiscale ? " — C.F. " + h(r.codice_fiscale) : "") + "</td></tr>" +
+    "<tr><td>Lotto</td><td>" + h(r.lotto) + "</td></tr>" +
+    "<tr><td>Ricevuta di deposito</td><td>n. " + h(r.ricevuta) + " del " + dep + " · paletta " + (r.numero_sala != null ? String(r.numero_sala).padStart(2, "0") : "—") + "</td></tr>" +
+    "<tr><td>Titolo restituito</td><td>" + h(nomeTitoloCartaceo(r.titolo_tipo)) + (r.titolo_riferimento ? " — " + h(r.titolo_riferimento) : "") + "</td></tr>" +
+    "<tr><td>Importo</td><td><strong>" + eu(r.importo) + "</strong></td></tr>" +
+    (r.restituito_nota ? "<tr><td>Note</td><td>" + h(r.restituito_nota) + "</td></tr>" : "") +
+    "</table><p class='nota'>L'offerente, non aggiudicatario, dichiara di aver ricevuto in restituzione il titolo sopra indicato depositato a titolo di cauzione, e di non avere altro a pretendere in relazione al deposito.</p>" +
+    "<div class='firme'><div>Firma dell'offerente per ricevuta</div><div>Firma di chi riconsegna" + (r.restituito_operatore ? "<br><small>" + h(r.restituito_operatore) + "</small>" : "") + "</div></div>" +
+    "</main><script>setTimeout(function(){window.print()},400)<\/script></body></html>");
+  w.document.close();
+}
 function SegreteriaPanel({ onEsci }) {
   const e = React.createElement;
   const [lotti, setLotti] = React.useState(null);
@@ -15455,11 +15484,29 @@ function SegreteriaPanel({ onEsci }) {
       caricaLotti(); caricaDepositi();
     } finally { setBusy(false); }
   };
+  const riconsegna = async r => {
+    setErr(""); setOk("");
+    const c = await chiediDialogo({
+      titolo: "Riconsegna del deposito a " + r.offerente,
+      testo: nomeTitoloCartaceo(r.titolo_tipo) + (r.titolo_riferimento ? " — " + r.titolo_riferimento : "") + "\nImporto " + eur(r.importo) + " · ricevuta n. " + r.ricevuta + "\nControlla il documento di chi ritira: se non è l'offerente, annota la delega.",
+      campi: [{ nome: "nota", etichetta: "Note (es. ritirato da delegato con delega e documento)", max: 200 }],
+      confermaTesto: "Registra la riconsegna"
+    });
+    if (!c) return;
+    const { error } = await getSB().rpc("registra_riconsegna_cartacea", { p_id: r.id, p_nota: c.nota || null });
+    if (error) { setErr("Riconsegna non registrata: " + String(error.message).replace(/^.*?:\s*/, "")); return; }
+    const { data: righe } = await getSB().rpc("segreteria_depositi", { p_auction: r.auction_id });
+    const nuovo = (righe || []).find(x => x.id === r.id);
+    setOk("Riconsegna registrata per la ricevuta n. " + r.ricevuta + ".");
+    if (nuovo) stampaRiconsegnaCartacea(nuovo);
+    caricaLotti(); caricaDepositi();
+  };
+  const conclusa = st => st === "conclusa" || st === "aggiudicata" || st === "annullata";
   const campo = (etichetta, val, set, extra = {}) => e("label", { className: "seg-campo" }, e("span", null, etichetta),
     extra.opzioni ? e("select", { value: val, onChange: x => set(x.target.value) }, extra.opzioni.map(([v, l]) => e("option", { key: v, value: v }, l)))
       : e("input", { value: val, onChange: x => set(x.target.value), type: extra.tipo || "text", placeholder: extra.ph || "", inputMode: extra.im }));
   const dataGara = l => l.mista_data ? new Date(l.mista_data + "T12:00:00").toLocaleDateString("it-IT", { day: "numeric", month: "short", year: "numeric" }) + (l.mista_ora ? " ore " + String(l.mista_ora).slice(0, 5) : "") : "data da definire";
-  const scaduto = lotto && lotto.termine_iscrizioni && new Date(lotto.termine_iscrizioni) < new Date();
+  const scaduto = lotto && ((lotto.termine_iscrizioni && new Date(lotto.termine_iscrizioni) < new Date()) || lotto.accetta === false);
   return e("div", { className: "seg" },
     e("style", null, `.seg{min-height:100vh;background:var(--cream,#F7F3EE);font-family:'DM Sans',sans-serif;color:#1C1A17}
 .seg-top{display:flex;align-items:center;gap:1rem;flex-wrap:wrap;padding:.8rem 1.5rem;background:#1C1A17;border-bottom:1px solid rgba(200,133,42,.3)}
@@ -15496,10 +15543,10 @@ function SegreteriaPanel({ onEsci }) {
             e("div", null, e("div", { style: { fontWeight: 600, fontSize: ".9rem" } }, l.titolo),
               e("div", { style: { fontSize: ".74rem", color: "#777" } }, "Gara: " + dataGara(l) + (l.mista_sede ? " · " + l.mista_sede : "")),
               l.termine_iscrizioni && e("div", { style: { fontSize: ".72rem", color: new Date(l.termine_iscrizioni) < new Date() ? "#b3261e" : "#777" } }, "Depositi entro il " + new Date(l.termine_iscrizioni).toLocaleString("it-IT", { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" }))),
-            e("div", { style: { textAlign: "right", fontSize: ".74rem", color: "#777", whiteSpace: "nowrap" } }, "Cauzione", e("br"), e("strong", { style: { color: "#1C1A17", fontSize: ".88rem" } }, eur(l.cauzione)), e("br"), l.depositi + " depositi")))),
+            e("div", { style: { textAlign: "right", fontSize: ".74rem", color: "#777", whiteSpace: "nowrap" } }, l.accetta === false ? e("span", { style: { color: "#8A6420", fontWeight: 600 } }, "Gara conclusa", e("br"), l.da_restituire + " da riconsegnare") : e(React.Fragment, null, "Cauzione", e("br"), e("strong", { style: { color: "#1C1A17", fontSize: ".88rem" } }, eur(l.cauzione)), e("br"), l.depositi + " depositi"))))),
       e("div", { className: "seg-card" },
         e("h2", null, "2 · Offerente e deposito"),
-        scaduto && e("div", { className: "seg-err" }, "Il termine per i depositi su questo lotto è scaduto: il sistema non accetta la registrazione."),
+        scaduto && e("div", { className: "seg-err" }, lotto.accetta === false ? "La gara di questo lotto è conclusa: qui puoi solo riconsegnare i titoli, dall'elenco in basso." : "Il termine per i depositi su questo lotto è scaduto: il sistema non accetta la registrazione."),
         e("h3", null, "Offerente"),
         scelto ? e("div", { className: "seg-sel" }, e("div", null, e("strong", null, nomeDi(scelto)), e("div", { style: { fontSize: ".75rem", color: "#555" } }, (scelto.codice_fiscale || "C.F. non indicato") + (scelto.codice ? " · #" + String(scelto.codice).padStart(4, "0") : ""))),
           e("button", { className: "seg-btn g", onClick: () => setScelto(null) }, "Cambia")) :
@@ -15528,7 +15575,7 @@ function SegreteriaPanel({ onEsci }) {
             e("option", { value: "lotto" }, "Solo il lotto scelto"), e("option", { value: "tutti" }, "Tutti i lotti"))),
         depositi.length === 0 ? e("div", { style: { color: "#888", fontSize: ".85rem" } }, "Nessun deposito.") :
           e("div", { style: { overflowX: "auto" } }, e("table", { className: "seg-tab" },
-            e("thead", null, e("tr", null, ["Ricevuta", "Data e ora", "Paletta", "Offerente", "Lotto", "Titolo", "Importo", ""].map((t, i) => e("th", { key: i, className: i === 4 ? "nm" : "" }, t)))),
+            e("thead", null, e("tr", null, ["Ricevuta", "Data e ora", "Paletta", "Offerente", "Lotto", "Titolo", "Importo", "Stato", ""].map((t, i) => e("th", { key: i, className: i === 4 ? "nm" : "" }, t)))),
             e("tbody", null, depositi.map(r => e("tr", { key: r.id },
               e("td", null, e("strong", null, r.ricevuta)),
               e("td", null, new Date(r.depositato_at).toLocaleString("it-IT", { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" })),
@@ -15537,7 +15584,12 @@ function SegreteriaPanel({ onEsci }) {
               e("td", { className: "nm" }, r.lotto),
               e("td", null, nomeTitoloCartaceo(r.titolo_tipo), r.titolo_riferimento && e("div", { style: { fontSize: ".7rem", color: "#888" } }, r.titolo_riferimento)),
               e("td", { style: { whiteSpace: "nowrap" } }, eur(r.importo)),
-              e("td", null, e("button", { className: "seg-btn g", style: { padding: ".3rem .6rem", fontSize: ".72rem" }, onClick: () => stampaRicevutaCartacea(r) }, "🖨 Ristampa"))))))))));
+              e("td", { style: { fontSize: ".74rem" } }, r.restituito_at ? e("span", { style: { color: "#2f7a52" } }, "↩ Riconsegnato il " + new Date(r.restituito_at).toLocaleString("it-IT", { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" }))
+                : r.aggiudicatario ? e("span", { style: { color: "#8A6420", fontWeight: 600 } }, "🏆 Aggiudicatario: trattenuto")
+                : conclusa(r.stato_lotto) ? e("button", { className: "seg-btn", style: { padding: ".3rem .6rem", fontSize: ".72rem" }, onClick: () => riconsegna(r) }, "↩ Riconsegna")
+                : e("span", { style: { color: "#777" } }, "In custodia")),
+              e("td", { style: { whiteSpace: "nowrap" } }, e("button", { className: "seg-btn g", style: { padding: ".3rem .6rem", fontSize: ".72rem" }, onClick: () => stampaRicevutaCartacea(r) }, "🖨 Ricevuta"),
+                r.restituito_at && e("button", { className: "seg-btn g", style: { padding: ".3rem .6rem", fontSize: ".72rem", marginLeft: ".3rem" }, onClick: () => stampaRiconsegnaCartacea(r) }, "🖨 Riconsegna"))))))))));
 }
 
 function AdminPanel({
@@ -15682,7 +15734,7 @@ function AdminPanel({
     const d = await chiediDialogo({
       titolo: "Nuovo utente",
       testo: "Riceverà una mail di invito con un link per scegliere la sua password: tu non la vedi mai. Scegli il ruolo:",
-      scelte: [{ campo: "ruolo", valore: "acquirente", etichetta: "👤 Acquirente" }, { campo: "ruolo", valore: "venditore", etichetta: "🏪 Venditore" }].concat(sup ? [{ campo: "ruolo", valore: "admin", etichetta: "🛡 Amministratore" }] : []),
+      scelte: [{ campo: "ruolo", valore: "acquirente", etichetta: "👤 Acquirente" }, { campo: "ruolo", valore: "venditore", etichetta: "🏪 Venditore" }, { campo: "ruolo", valore: "segreteria", etichetta: "🗂 Segreteria" }].concat(sup ? [{ campo: "ruolo", valore: "admin", etichetta: "🛡 Amministratore" }] : []),
       campi: [
         { nome: "email", etichetta: "Email", tipo: "email", obbligatorio: true, max: 120 },
         { nome: "nome", etichetta: "Nome", max: 60 },
@@ -15693,11 +15745,16 @@ function AdminPanel({
       confermaTesto: "Crea e invia l'invito"
     });
     if (!d) return;
-    if (!d.ruolo) { alert("Utente non creato: scegli il ruolo (Acquirente, Venditore" + (sup ? " o Amministratore" : "") + ")."); return; }
-    const { data: res, error } = await getSB().functions.invoke("crea-utente", { body: { ...d, redirect: window.location.origin + window.location.pathname } });
+    if (!d.ruolo) { alert("Utente non creato: scegli il ruolo (Acquirente, Venditore, Segreteria" + (sup ? " o Amministratore" : "") + ")."); return; }
+    const segr = d.ruolo === "segreteria";
+    const { data: res, error } = await getSB().functions.invoke("crea-utente", { body: { ...d, ruolo: segr ? "acquirente" : d.ruolo, redirect: window.location.origin + window.location.pathname } });
     let msg = res && res.error;
     if (!msg && error) { try { const j = await error.context.json(); msg = j && j.error; } catch (e) {} msg = msg || error.message || String(error); }
     if (msg) { alert("Utente non creato: " + msg); return; }
+    if (segr && res && res.user_id) {
+      const { error: eR } = await getSB().rpc("imposta_ruolo", { p_user: res.user_id, p_ruolo: "segreteria" });
+      if (eR) { alert("Utente creato, ma il ruolo Segreteria non è stato assegnato: " + eR.message + "\nAssegnalo dalla scheda dell'utente."); setRicaricaU(x => x + 1); return; }
+    }
     alert("Utente creato. L'invito è partito verso " + d.email.trim() + ": entrerà dal link e sceglierà la sua password.");
     setRicaricaU(x => x + 1);
   };
