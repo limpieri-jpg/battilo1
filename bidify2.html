@@ -15742,7 +15742,20 @@ function AdminPanel({
       onBack();
       if (typeof window !== "undefined") window.history.pushState({}, "", window.location.pathname);
     }
-  }, "← Sito pubblico")), /*#__PURE__*/React.createElement("div", {
+  }, "← Sito pubblico"), /*#__PURE__*/React.createElement("button", {
+    className: "bag",
+    style: {
+      marginLeft: ".6rem",
+      borderColor: "rgba(192,57,43,.55)",
+      color: "#e07a6e"
+    },
+    onClick: async () => {
+      if (!window.confirm("Vuoi uscire dall'area admin e disconnetterti?")) return;
+      try { await sbAuth.signOut(); } catch (e) {}
+      try { sessionStorage.removeItem("bidify_admin_tab"); } catch (e) {}
+      window.location.href = window.location.pathname;
+    }
+  }, "⎋ Esci")), /*#__PURE__*/React.createElement("div", {
     className: "admcont"
   }, /*#__PURE__*/React.createElement("div", {
     className: "admstats"
