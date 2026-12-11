@@ -14387,7 +14387,7 @@ async function caricaCategorie() {
 let SOTTOCAT_DB = [];
 // Arrivo da un link di invito o di recupero password: va letto prima che Supabase pulisca l'indirizzo
 const TIPO_LINK_AUTH = ((window.location.hash + window.location.search).match(/type=(invite|recovery)/) || [])[1] || null;
-function ScegliPassword({ tipo, onFatto }) {
+function ScegliPassword({ tipo, onFatto, onAnnulla }) {
   const [p1, setP1] = React.useState("");
   const [p2, setP2] = React.useState("");
   const [err, setErr] = React.useState("");
@@ -14410,7 +14410,8 @@ function ScegliPassword({ tipo, onFatto }) {
       /*#__PURE__*/React.createElement("input", { type: "password", autoComplete: "new-password", placeholder: "Password (almeno 8 caratteri)", value: p1, onChange: e => setP1(e.target.value), style: campo }),
       /*#__PURE__*/React.createElement("input", { type: "password", autoComplete: "new-password", placeholder: "Ripeti la password", value: p2, onChange: e => setP2(e.target.value), onKeyDown: e => { if (e.key === "Enter") salva(); }, style: campo }),
       err && /*#__PURE__*/React.createElement("div", { style: { color: "#C0392B", fontSize: ".78rem", marginBottom: ".6rem" } }, err),
-      /*#__PURE__*/React.createElement("button", { className: "btn-primary", disabled: busy, onClick: salva, style: { width: "100%" } }, busy ? "Salvo…" : "Salva la password")));
+      /*#__PURE__*/React.createElement("button", { className: "btn-primary", disabled: busy, onClick: salva, style: { width: "100%" } }, busy ? "Salvo…" : "Salva la password"),
+      onAnnulla && /*#__PURE__*/React.createElement("button", { type: "button", onClick: onAnnulla, style: { width: "100%", marginTop: ".5rem", background: "transparent", border: "none", color: "rgba(0,0,0,.5)", cursor: "pointer", fontFamily: "inherit", fontSize: ".82rem" } }, "Annulla")));
 }
 const sottocategorieDi = cat => SOTTOCAT_DB.filter(x => x.categoria === cat).map(x => x.nome);
 const nomeCategoria = (cat, sotto) => sotto ? cat + " › " + sotto : cat;
@@ -15400,6 +15401,7 @@ function SegreteriaPanel({ onEsci, onAdmin }) {
   const [lotti, setLotti] = React.useState(null);
   const [lottoId, setLottoId] = React.useState("");
   const [qLotto, setQLotto] = React.useState("");
+  const [cambiaPwd, setCambiaPwd] = React.useState(false);
   const [depositi, setDepositi] = React.useState([]);
   const [filtro, setFiltro] = React.useState("lotto");
   const [err, setErr] = React.useState("");
@@ -15538,8 +15540,10 @@ function SegreteriaPanel({ onEsci, onAdmin }) {
 .seg-full{grid-column:1/-1}
 @media(max-width:860px){.seg-wrap{grid-template-columns:1fr;padding:1rem}.seg-tab .nm{display:none}}`),
     e("div", { className: "seg-top" }, e(Logo, { size: 26, dark: true }), e("span", { className: "t" }, "/ Segreteria · offerte cartacee"),
-      onAdmin && e("button", { className: "bag", style: { marginLeft: "auto" }, onClick: onAdmin }, "← Pannello admin"),
-      e("button", { className: "bag", style: { marginLeft: onAdmin ? ".6rem" : "auto", borderColor: "rgba(192,57,43,.55)", color: "#e07a6e" }, onClick: onEsci }, "⎋ Esci")),
+      e("button", { className: "bag", style: { marginLeft: "auto" }, onClick: () => setCambiaPwd(true) }, "🔑 Password"),
+      onAdmin && e("button", { className: "bag", style: { marginLeft: ".6rem" }, onClick: onAdmin }, "← Pannello admin"),
+      e("button", { className: "bag", style: { marginLeft: ".6rem", borderColor: "rgba(192,57,43,.55)", color: "#e07a6e" }, onClick: onEsci }, "⎋ Esci")),
+    cambiaPwd && e(ScegliPassword, { tipo: "cambio", onAnnulla: () => setCambiaPwd(false), onFatto: () => { setCambiaPwd(false); setOk("Password cambiata: dalla prossima volta entri con la nuova."); } }),
     e("div", { className: "seg-wrap" },
       (err || ok) && e("div", { className: "seg-full" }, err && e("div", { className: "seg-err" }, "⚠ " + err), ok && e("div", { className: "seg-ok" }, "✓ " + ok)),
       e("div", { className: "seg-card" },
