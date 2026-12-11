@@ -19333,6 +19333,30 @@ function App() {
       setLoadingAuctions(false);
     }).catch(() => setLoadingAuctions(false));
   }, []);
+  // Home e schede in diretta: quando cambiano le offerte di un lotto
+  // (nuova offerta, abilitazione, annullamento) si rileggono i conteggi.
+  useEffect(() => {
+    if (!window.supabase) return;
+    let timer = null, vivo = true, canale = null;
+    const aggiorna = async () => {
+      const { data: stat } = await getSB().rpc("statistiche_aste");
+      if (!vivo || !stat) return;
+      const per = {};
+      stat.forEach(x => { per[x.auction_id] = x; });
+      setItems(prev => prev.map(it => {
+        const x = per[it.id];
+        const migliore = x ? Number(x.migliore) : it.basePrice;
+        const n = x ? x.n_offerte : 0;
+        const ha = x ? !!x.ha_riserva : false, ok = x ? !!x.raggiunta : false;
+        if (it.price === migliore && it.bids === n && it.hasRes === ha && it.res === ok) return it;
+        return { ...it, price: migliore, bestBid: migliore, bids: n, hasRes: ha, res: ok };
+      }));
+    };
+    const presto = () => { clearTimeout(timer); timer = setTimeout(aggiorna, 400); };
+    canale = getSB().channel("aste-offerte").on("broadcast", { event: "offerta" }, presto).subscribe();
+    const ripasso = setInterval(aggiorna, 30000);
+    return () => { vivo = false; clearTimeout(timer); clearInterval(ripasso); if (canale) getSB().removeChannel(canale); };
+  }, []);
   // Shared user registry — populated by registrations, passed to AdminPanel
   const [registeredUsers, setRegisteredUsers] = useState([{
     id: "U001",
