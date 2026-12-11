@@ -6885,6 +6885,9 @@ function AbilitazioniLotto() {
     maximumFractionDigits: 2
   });
   const abilita = async (r, acceso) => {
+    if (acceso && r.partecipazione === "presenza" && r.offerta_iniziale == null) {
+      if (!(await chiediOffertaBusta(astaId, r.user_id, r.nome, null))) return;
+    }
     let nota = null;
     const manca = Number(r.cauzione_manca || 0);
     if (acceso && manca > 0) {
@@ -7752,6 +7755,20 @@ function useTimerGara(auctionId, attivo, durataDefault) {
   };
 }
 
+// Offerente cartaceo: l'offerta e nella busta chiusa. All'abilitazione
+// l'operatore ne riporta l'importo, che entra tra le offerte.
+async function chiediOffertaBusta(auctionId, userId, nome, prezzoBase) {
+  const d = await chiediDialogo({
+    titolo: "Offerta nella busta di " + nome,
+    testo: "Apri la busta e riporta l'importo offerto" + (prezzoBase ? " (almeno il prezzo base di € " + Number(prezzoBase).toLocaleString("it") + ")" : "") + ".\nAll'abilitazione entra tra le offerte con l'orario di abilitazione.",
+    campi: [{ nome: "importo", etichetta: "Importo offerto (€)", tipo: "number", obbligatorio: true }],
+    confermaTesto: "Registra e abilita"
+  });
+  if (!d) return false;
+  const { error } = await getSB().rpc("imposta_offerta_busta", { p_auction: auctionId, p_user: userId, p_importo: parseFloat(String(d.importo).replace(",", ".")) });
+  if (error) { alert("Offerta non registrata: " + String(error.message).replace(/^.*?:\s*/, "")); return false; }
+  return true;
+}
 // ── Banco: aggiungi un partecipante alla gara ─────────────────────
 // Cerca tra gli iscritti alla piattaforma e li registra su questo
 // lotto: presenza in sala e, se serve, cauzione consegnata al banco.
@@ -8563,6 +8580,7 @@ function SchedaGara({
       manca: a.cauzione_manca,
       sottoSoglia: a.sotto_soglia,
       nota: a.abilitato_nota,
+      offertaIniziale: a.offerta_iniziale,
       presente: a.stato_iscrizione === "presente"
     })));
     // Al banco i nomi sono in chiaro; la proiezione pubblica resta anonima
@@ -8841,6 +8859,9 @@ function SchedaGara({
   const abilitaPartecipante = async (p, abilita) => {
     setCaricaErr("");
     if (!garaLive) return;
+    if (abilita && (p.canale || p.tipo) === "presenza" && p.offertaIniziale == null) {
+      if (!(await chiediOffertaBusta(asta.id, p.id, p.nome, asta.prezzoBase || asta.basePrice))) return;
+    }
     let nota = null;
     if (abilita && Number(p.manca || 0) > 0) {
       const eur = n => "\u20AC " + Number(n || 0).toLocaleString("it");
