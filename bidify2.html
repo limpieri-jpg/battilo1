@@ -15395,10 +15395,11 @@ function stampaRiconsegnaCartacea(r) {
     "</main><script>setTimeout(function(){window.print()},400)<\/script></body></html>");
   w.document.close();
 }
-function SegreteriaPanel({ onEsci }) {
+function SegreteriaPanel({ onEsci, onAdmin }) {
   const e = React.createElement;
   const [lotti, setLotti] = React.useState(null);
   const [lottoId, setLottoId] = React.useState("");
+  const [qLotto, setQLotto] = React.useState("");
   const [depositi, setDepositi] = React.useState([]);
   const [filtro, setFiltro] = React.useState("lotto");
   const [err, setErr] = React.useState("");
@@ -15501,6 +15502,10 @@ function SegreteriaPanel({ onEsci }) {
     if (nuovo) stampaRiconsegnaCartacea(nuovo);
     caricaLotti(); caricaDepositi();
   };
+  const norm = t => String(t || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+  const lottiVisti = (lotti || []).filter(l => { const q = norm(qLotto).trim(); if (!q) return true;
+    const testo = norm([l.titolo, l.venditore, l.categoria, l.citta, l.provincia, l.mista_sede, l.id].join(" "));
+    return q.split(/\s+/).every(p => testo.includes(p)); });
   const conclusa = st => st === "conclusa" || st === "aggiudicata" || st === "annullata";
   const campo = (etichetta, val, set, extra = {}) => e("label", { className: "seg-campo" }, e("span", null, etichetta),
     extra.opzioni ? e("select", { value: val, onChange: x => set(x.target.value) }, extra.opzioni.map(([v, l]) => e("option", { key: v, value: v }, l)))
@@ -15533,14 +15538,18 @@ function SegreteriaPanel({ onEsci }) {
 .seg-full{grid-column:1/-1}
 @media(max-width:860px){.seg-wrap{grid-template-columns:1fr;padding:1rem}.seg-tab .nm{display:none}}`),
     e("div", { className: "seg-top" }, e(Logo, { size: 26, dark: true }), e("span", { className: "t" }, "/ Segreteria · offerte cartacee"),
-      e("button", { className: "bag", style: { marginLeft: "auto", borderColor: "rgba(192,57,43,.55)", color: "#e07a6e" }, onClick: onEsci }, "⎋ Esci")),
+      onAdmin && e("button", { className: "bag", style: { marginLeft: "auto" }, onClick: onAdmin }, "← Pannello admin"),
+      e("button", { className: "bag", style: { marginLeft: onAdmin ? ".6rem" : "auto", borderColor: "rgba(192,57,43,.55)", color: "#e07a6e" }, onClick: onEsci }, "⎋ Esci")),
     e("div", { className: "seg-wrap" },
       (err || ok) && e("div", { className: "seg-full" }, err && e("div", { className: "seg-err" }, "⚠ " + err), ok && e("div", { className: "seg-ok" }, "✓ " + ok)),
       e("div", { className: "seg-card" },
         e("h2", null, "1 · Lotto"),
+        lotti && lotti.length > 0 && e("input", { value: qLotto, onChange: x => setQLotto(x.target.value), placeholder: "🔍 Cerca per nome del bene, venditore, categoria, città…", style: { width: "100%", padding: ".6rem .7rem", border: "1px solid #d6ccbd", borderRadius: "3px", fontSize: ".9rem", fontFamily: "inherit", marginBottom: ".7rem", boxSizing: "border-box" } }),
         lotti === null ? "Carico i lotti…" : lotti.length === 0 ? e("div", { style: { color: "#888", fontSize: ".85rem" } }, "Nessun lotto con gara in sala aperto ai depositi.") :
-          lotti.map(l => e("div", { key: l.id, className: "seg-lot" + (l.id === lottoId ? " on" : ""), onClick: () => { setLottoId(l.id); setOk(""); setD(x => ({ ...x, importo: l.cauzione ? String(l.cauzione) : "" })); } },
+          lottiVisti.length === 0 ? e("div", { style: { color: "#888", fontSize: ".85rem" } }, "Nessun lotto corrisponde alla ricerca.") :
+          lottiVisti.map(l => e("div", { key: l.id, className: "seg-lot" + (l.id === lottoId ? " on" : ""), onClick: () => { setLottoId(l.id); setOk(""); setD(x => ({ ...x, importo: l.cauzione ? String(l.cauzione) : "" })); } },
             e("div", null, e("div", { style: { fontWeight: 600, fontSize: ".9rem" } }, l.titolo),
+              e("div", { style: { fontSize: ".74rem", color: "#777" } }, [l.categoria, l.venditore && "Venditore: " + l.venditore, l.citta && l.citta + (l.provincia ? " (" + l.provincia + ")" : "")].filter(Boolean).join(" · ")),
               e("div", { style: { fontSize: ".74rem", color: "#777" } }, "Gara: " + dataGara(l) + (l.mista_sede ? " · " + l.mista_sede : "")),
               l.termine_iscrizioni && e("div", { style: { fontSize: ".72rem", color: new Date(l.termine_iscrizioni) < new Date() ? "#b3261e" : "#777" } }, "Depositi entro il " + new Date(l.termine_iscrizioni).toLocaleString("it-IT", { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" }))),
             e("div", { style: { textAlign: "right", fontSize: ".74rem", color: "#777", whiteSpace: "nowrap" } }, l.accetta === false ? e("span", { style: { color: "#8A6420", fontWeight: 600 } }, "Gara conclusa", e("br"), l.da_restituire + " da riconsegnare") : e(React.Fragment, null, "Cauzione", e("br"), e("strong", { style: { color: "#1C1A17", fontSize: ".88rem" } }, eur(l.cauzione)), e("br"), l.depositi + " depositi"))))),
@@ -15594,6 +15603,7 @@ function SegreteriaPanel({ onEsci }) {
 
 function AdminPanel({
   onBack,
+  onSegreteria,
   registeredUsers: propUsers,
   setRegisteredUsers
 }) {
@@ -15739,6 +15749,7 @@ function AdminPanel({
         { nome: "email", etichetta: "Email", tipo: "email", obbligatorio: true, max: 120 },
         { nome: "nome", etichetta: "Nome", max: 60 },
         { nome: "cognome", etichetta: "Cognome", max: 60 },
+        { nome: "codice_fiscale", etichetta: "Codice fiscale", max: 16 },
         { nome: "ragione_sociale", etichetta: "Ragione sociale (solo per le aziende)", max: 120 },
         { nome: "telefono", etichetta: "Telefono", tipo: "tel", max: 30 }
       ],
@@ -15746,11 +15757,18 @@ function AdminPanel({
     });
     if (!d) return;
     if (!d.ruolo) { alert("Utente non creato: scegli il ruolo (Acquirente, Venditore, Segreteria" + (sup ? " o Amministratore" : "") + ")."); return; }
+    const cfNuovo = String(d.codice_fiscale || "").trim().toUpperCase();
+    if (cfNuovo && !/^([A-Z0-9]{16}|\d{11})$/.test(cfNuovo)) { alert("Utente non creato: il codice fiscale deve avere 16 caratteri (o 11 cifre per un'azienda)."); return; }
+    delete d.codice_fiscale;
     const segr = d.ruolo === "segreteria";
     const { data: res, error } = await getSB().functions.invoke("crea-utente", { body: { ...d, ruolo: segr ? "acquirente" : d.ruolo, redirect: window.location.origin + window.location.pathname } });
     let msg = res && res.error;
     if (!msg && error) { try { const j = await error.context.json(); msg = j && j.error; } catch (e) {} msg = msg || error.message || String(error); }
     if (msg) { alert("Utente non creato: " + msg); return; }
+    if (cfNuovo && res && res.user_id) {
+      const { error: eCf } = await getSB().from("profiles").update({ codice_fiscale: cfNuovo }).eq("id", res.user_id);
+      if (eCf) alert("Utente creato, ma il codice fiscale non è stato salvato: " + eCf.message + "\nInseriscilo dalla scheda dell'utente.");
+    }
     if (segr && res && res.user_id) {
       const { error: eR } = await getSB().rpc("imposta_ruolo", { p_user: res.user_id, p_ruolo: "segreteria" });
       if (eR) { alert("Utente creato, ma il ruolo Segreteria non è stato assegnato: " + eR.message + "\nAssegnalo dalla scheda dell'utente."); setRicaricaU(x => x + 1); return; }
@@ -16026,7 +16044,11 @@ function AdminPanel({
       onBack();
       if (typeof window !== "undefined") window.history.pushState({}, "", window.location.pathname);
     }
-  }, "← Sito pubblico"), /*#__PURE__*/React.createElement("button", {
+  }, "← Sito pubblico"), onSegreteria && /*#__PURE__*/React.createElement("button", {
+    className: "bag",
+    style: { marginLeft: ".6rem" },
+    onClick: onSegreteria
+  }, "🗂 Segreteria"), /*#__PURE__*/React.createElement("button", {
     className: "bag",
     style: {
       marginLeft: ".6rem",
@@ -19590,6 +19612,7 @@ function App() {
     }
   }, "← Torna al sito pubblico"))));
   if (page === "segreteria") return /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("style", null, CSS), /*#__PURE__*/React.createElement(SegreteriaPanel, {
+    onAdmin: sbProfile && sbProfile.ruolo === "admin" ? () => setPage("admin") : null,
     onEsci: async () => {
       if (!window.confirm("Vuoi uscire dall'area segreteria e disconnetterti?")) return;
       try { await sbAuth.signOut(); } catch (e) {}
@@ -19598,6 +19621,7 @@ function App() {
   }));
   if (page === "admin") return /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("style", null, CSS), /*#__PURE__*/React.createElement(AdminPanel, {
     onBack: () => setPage("home"),
+    onSegreteria: () => setPage("segreteria"),
     registeredUsers: registeredUsers,
     setRegisteredUsers: setRegisteredUsers
   }));
