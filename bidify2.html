@@ -19611,7 +19611,8 @@ function App() {
       window.history.pushState({}, "", window.location.pathname);
     }
   }, "← Torna al sito pubblico"))));
-  if (page === "segreteria") return /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("style", null, CSS), /*#__PURE__*/React.createElement(SegreteriaPanel, {
+  const modalePassword = linkAuth && sbUser && /*#__PURE__*/React.createElement(ScegliPassword, { tipo: linkAuth, onFatto: () => { setLinkAuth(null); alert("Password salvata: d'ora in poi entri con la tua email e questa password."); } });
+  if (page === "segreteria") return /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("style", null, CSS), modalePassword, /*#__PURE__*/React.createElement(SegreteriaPanel, {
     onAdmin: sbProfile && sbProfile.ruolo === "admin" ? () => setPage("admin") : null,
     onEsci: async () => {
       if (!window.confirm("Vuoi uscire dall'area segreteria e disconnetterti?")) return;
@@ -19619,7 +19620,7 @@ function App() {
       window.location.href = window.location.pathname;
     }
   }));
-  if (page === "admin") return /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("style", null, CSS), /*#__PURE__*/React.createElement(AdminPanel, {
+  if (page === "admin") return /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("style", null, CSS), modalePassword, /*#__PURE__*/React.createElement(AdminPanel, {
     onBack: () => setPage("home"),
     onSegreteria: () => setPage("segreteria"),
     registeredUsers: registeredUsers,
