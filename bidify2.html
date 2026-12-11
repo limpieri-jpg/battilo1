@@ -15875,7 +15875,14 @@ function AdminPanel({
   setRegisteredUsers
 }) {
   // La scheda aperta sopravvive al ricaricamento della pagina (F5)
-  const [tab, setTabStato] = useState(() => { try { return sessionStorage.getItem("bidify_admin_tab") || "items"; } catch (_) { return "items"; } });
+  const [tab, setTabStato] = useState(() => {
+    // Link dalle mail di avviso: ?admin&tab=... apre direttamente la sezione
+    try {
+      const t = new URLSearchParams(window.location.search).get("tab");
+      if (t) { sessionStorage.setItem("bidify_admin_tab", t); window.history.replaceState({}, "", window.location.pathname + "?admin"); return t; }
+    } catch (_) {}
+    try { return sessionStorage.getItem("bidify_admin_tab") || "items"; } catch (_) { return "items"; }
+  });
   const setTab = t => { setTabStato(t); try { sessionStorage.setItem("bidify_admin_tab", t); } catch (_) {} };
 
   // Conteggi veri: prima erano numeri inventati, e un cruscotto
