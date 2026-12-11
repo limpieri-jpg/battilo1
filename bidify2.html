@@ -6885,8 +6885,8 @@ function AbilitazioniLotto() {
     maximumFractionDigits: 2
   });
   const abilita = async (r, acceso) => {
-    if (acceso && r.partecipazione === "presenza" && r.offerta_iniziale == null) {
-      if (!(await chiediOffertaBusta(astaId, r.user_id, r.nome, null))) return;
+    if (acceso) {
+      if (!(await chiediOffertaBusta(astaId, r.user_id, r.nome, null, r.offerta_iniziale, r.partecipazione === "presenza"))) return;
     }
     let nota = null;
     const manca = Number(r.cauzione_manca || 0);
@@ -7757,12 +7757,13 @@ function useTimerGara(auctionId, attivo, durataDefault) {
 
 // Offerente cartaceo: l'offerta e nella busta chiusa. All'abilitazione
 // l'operatore ne riporta l'importo, che entra tra le offerte.
-async function chiediOffertaBusta(auctionId, userId, nome, prezzoBase) {
+async function chiediOffertaBusta(auctionId, userId, nome, prezzoBase, attuale, cartaceo) {
   const d = await chiediDialogo({
-    titolo: "Offerta nella busta di " + nome,
-    testo: "Apri la busta e riporta l'importo offerto" + (prezzoBase ? " (almeno il prezzo base di € " + Number(prezzoBase).toLocaleString("it") + ")" : "") + ".\nAll'abilitazione entra tra le offerte con l'orario di abilitazione.",
-    campi: [{ nome: "importo", etichetta: "Importo offerto (€)", tipo: "number", obbligatorio: true }],
-    confermaTesto: "Registra e abilita"
+    titolo: (cartaceo ? "Offerta nella busta di " : "Conferma l'offerta di ") + nome,
+    testo: (cartaceo ? "Apri la busta e riporta l'importo offerto" : (attuale != null ? "Offerta indicata all'iscrizione: € " + Number(attuale).toLocaleString("it") + ". Confermala o correggila" : "Indica l'importo dell'offerta")) +
+      (prezzoBase ? " (almeno il prezzo base di € " + Number(prezzoBase).toLocaleString("it") + ")" : "") + ".\nAll'abilitazione entra tra le offerte con l'orario di abilitazione.",
+    campi: [{ nome: "importo", etichetta: "Importo offerto (€)", tipo: "number", valore: attuale != null ? String(attuale) : "", obbligatorio: true }],
+    confermaTesto: "Conferma e abilita"
   });
   if (!d) return false;
   const { error } = await getSB().rpc("imposta_offerta_busta", { p_auction: auctionId, p_user: userId, p_importo: parseFloat(String(d.importo).replace(",", ".")) });
@@ -8859,8 +8860,8 @@ function SchedaGara({
   const abilitaPartecipante = async (p, abilita) => {
     setCaricaErr("");
     if (!garaLive) return;
-    if (abilita && (p.canale || p.tipo) === "presenza" && p.offertaIniziale == null) {
-      if (!(await chiediOffertaBusta(asta.id, p.id, p.nome, asta.prezzoBase || asta.basePrice))) return;
+    if (abilita) {
+      if (!(await chiediOffertaBusta(asta.id, p.id, p.nome, asta.prezzoBase || asta.basePrice, p.offertaIniziale, (p.canale || p.tipo) === "presenza"))) return;
     }
     let nota = null;
     if (abilita && Number(p.manca || 0) > 0) {
