@@ -3488,6 +3488,7 @@ function RegisterModal({
   const canStep2 = !!(sf.indirizzo.trim() && sf.cap.trim() && sf.citta.trim());
   const doSuccess = () => {
     onSuccess({
+      newsletter: !!f.newsletter,
       name: f.name,
       email: f.email,
       pwd: f.pwd,
@@ -4118,7 +4119,11 @@ function RegisterModal({
       marginTop: ".25rem",
       display: "block"
     }
-  }, isSocieta ? "7 caratteri obbligatori per B2B" : "Per privati senza SDI usa 0000000")))), /*#__PURE__*/React.createElement("div", {
+  }, isSocieta ? "7 caratteri obbligatori per B2B" : "Per privati senza SDI usa 0000000")))), /*#__PURE__*/React.createElement("label", {
+    className: "chrow", style: { marginTop: "1rem" }
+  }, /*#__PURE__*/React.createElement("input", {
+    type: "checkbox", checked: !!f.newsletter, onChange: e => setF(p => ({ ...p, newsletter: e.target.checked }))
+  }), /*#__PURE__*/React.createElement("span", null, "📬 Voglio ricevere la newsletter di Bidify (nuove aste, eventi, aste di beneficenza). Facoltativo: posso disiscrivermi quando voglio.")), /*#__PURE__*/React.createElement("div", {
     className: "sacts"
   }, /*#__PURE__*/React.createElement("button", {
     className: "sback",
@@ -15868,6 +15873,165 @@ function AvvisiAdminImpostazioni() {
       e("button", { className: "baf", onClick: salva }, "Salva avvisi"), msg && e("span", { style: { fontSize: ".78rem", color: msg.startsWith("✓") ? "#7ecba0" : "#e07070" } }, msg)));
 }
 
+// ── Newsletter ────────────────────────────────────────────────────
+function NewsletterHome({ user }) {
+  const e = React.createElement;
+  const [email, setEmail] = React.useState("");
+  const [ok, setOk] = React.useState(false);
+  const [msg, setMsg] = React.useState("");
+  const [busy, setBusy] = React.useState(false);
+  React.useEffect(() => { if (user && user.email && !String(user.email).endsWith(".invalid")) setEmail(user.email); }, [user]);
+  const invia = async () => {
+    setMsg("");
+    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email.trim())) { setMsg("Scrivi un indirizzo email valido."); return; }
+    if (!ok) { setMsg("Per iscriverti devi dare il consenso."); return; }
+    if (!window.supabase) { setMsg("✓ Iscrizione simulata."); return; }
+    setBusy(true);
+    const { data, error } = await getSB().rpc("iscrivi_newsletter", { p_email: email.trim(), p_nome: user && user.name ? user.name : null });
+    setBusy(false);
+    if (error) { setMsg("⚠ " + String(error.message).replace(/^.*?:\s*/, "")); return; }
+    setMsg(data === "iscritto" ? "✓ Fatto: sei iscritto alla newsletter." : data === "gia_iscritto" ? "✓ Questo indirizzo è già iscritto." : "✓ Ti abbiamo mandato una mail: apri il link per confermare l'iscrizione.");
+  };
+  return e("section", { className: "nl-home", style: { background: "var(--amber-p)", borderTop: "1px solid var(--border)", padding: "2rem 1.2rem" } },
+    e("div", { style: { maxWidth: "760px", margin: "0 auto", textAlign: "center" } },
+      e("div", { style: { fontFamily: "'Cormorant Garamond',Georgia,serif", fontSize: "1.6rem", color: "var(--char)" } }, "📬 Resta aggiornato"),
+      e("div", { style: { fontSize: ".86rem", color: "var(--muted)", margin: ".3rem 0 1rem" } }, "Nuove aste, eventi e aste di beneficenza: iscriviti alla newsletter di Bidify. Puoi disiscriverti quando vuoi."),
+      e("div", { style: { display: "flex", gap: ".5rem", flexWrap: "wrap", justifyContent: "center" } },
+        e("input", { type: "email", value: email, onChange: x => setEmail(x.target.value), placeholder: "La tua email", onKeyDown: x => { if (x.key === "Enter") invia(); },
+          style: { flex: "1 1 260px", maxWidth: "380px", padding: ".7rem .9rem", border: "1px solid var(--border)", borderRadius: "3px", fontSize: ".95rem", fontFamily: "inherit", background: "#fff" } }),
+        e("button", { className: "btn-primary", disabled: busy, onClick: invia, style: { padding: ".7rem 1.4rem" } }, busy ? "…" : "Iscriviti")),
+      e("label", { style: { display: "flex", gap: ".5rem", alignItems: "flex-start", justifyContent: "center", marginTop: ".7rem", fontSize: ".74rem", color: "var(--muted)", cursor: "pointer", textAlign: "left" } },
+        e("input", { type: "checkbox", checked: ok, onChange: x => setOk(x.target.checked), style: { marginTop: ".15rem" } }),
+        e("span", null, "Acconsento a ricevere per email la newsletter di Bidify (Procedure Gestite e Servizi S.r.l.) secondo l'informativa privacy.")),
+      msg && e("div", { style: { marginTop: ".6rem", fontSize: ".82rem", color: msg.startsWith("✓") ? "var(--green)" : "#C0392B" } }, msg)));
+}
+function NewsletterProfilo() {
+  const e = React.createElement;
+  const [stato, setStato] = React.useState(null);
+  const [msg, setMsg] = React.useState("");
+  React.useEffect(() => { if (window.supabase) getSB().rpc("newsletter_mio").then(({ data }) => setStato(!!data)); }, []);
+  if (stato === null) return null;
+  const cambia = async v => {
+    setMsg("");
+    const { error } = await getSB().rpc("imposta_newsletter_mio", { p_attivo: v });
+    if (error) { setMsg("⚠ " + String(error.message).replace(/^.*?:\s*/, "")); return; }
+    setStato(v); setMsg(v ? "✓ Iscritto alla newsletter" : "✓ Non riceverai più la newsletter");
+  };
+  return e("div", { style: { marginTop: "1rem", padding: ".8rem 1rem", border: "1px solid var(--border)", borderRadius: "3px", fontSize: ".82rem" } },
+    e("label", { style: { display: "flex", gap: ".6rem", alignItems: "flex-start", cursor: "pointer" } },
+      e("input", { type: "checkbox", checked: stato, onChange: x => cambia(x.target.checked), style: { marginTop: ".15rem" } }),
+      e("span", null, e("strong", null, "📬 Newsletter di Bidify"), e("br"), e("span", { style: { color: "var(--muted)", fontSize: ".76rem" } }, "Voglio ricevere per email nuove aste, eventi e aste di beneficenza. Posso disiscrivermi quando voglio."))),
+    msg && e("div", { style: { marginTop: ".4rem", fontSize: ".76rem", color: msg.startsWith("✓") ? "var(--green)" : "#C0392B" } }, msg));
+}
+// Link dalle mail: ?newsletter_conferma=… e ?disiscrivi=…
+function EsitoLinkNewsletter() {
+  const e = React.createElement;
+  const [esito, setEsito] = React.useState(null);
+  React.useEffect(() => {
+    const p = new URLSearchParams(window.location.search);
+    const conf = p.get("newsletter_conferma"), dis = p.get("disiscrivi");
+    if (!conf && !dis) return;
+    window.history.replaceState({}, "", window.location.pathname);
+    if (!window.supabase) return;
+    getSB().rpc(conf ? "conferma_newsletter" : "disiscrivi_newsletter", { p_token: conf || dis }).then(({ data, error }) => {
+      if (error) setEsito({ ok: false, t: "Il link non è valido o è già stato usato." });
+      else setEsito({ ok: true, t: conf ? "Iscrizione confermata: riceverai la newsletter di Bidify all'indirizzo " + data + "." : "Fatto: l'indirizzo " + data + " non riceverà più la newsletter di Bidify." });
+    });
+  }, []);
+  if (!esito) return null;
+  return e("div", { style: { position: "fixed", inset: 0, background: "rgba(28,26,23,.55)", zIndex: 9000, display: "flex", alignItems: "center", justifyContent: "center", padding: "1rem" }, onClick: () => setEsito(null) },
+    e("div", { style: { background: "#fff", borderRadius: "6px", padding: "1.5rem", maxWidth: "420px", textAlign: "center", color: "#1C1A17" } },
+      e("div", { style: { fontSize: "2rem" } }, esito.ok ? "📬" : "⚠"),
+      e("div", { style: { fontSize: ".95rem", margin: ".6rem 0 1rem" } }, esito.t),
+      e("button", { className: "btn-primary", onClick: () => setEsito(null) }, "Chiudi")));
+}
+const MODELLI_NEWSLETTER = {
+  evento: ["Evento", "📅 Un evento da non perdere su Bidify", "Ciao {nome},\n\nti segnaliamo un evento speciale su Bidify:\n\n[descrivi l'evento: data, luogo, lotti]\n\nTi aspettiamo!\n\nIl team di Bidify"],
+  notizia: ["Notizia", "📰 Novità da Bidify", "Ciao {nome},\n\nabbiamo una novità da condividere con te:\n\n[scrivi la notizia]\n\nA presto,\nil team di Bidify"],
+  beneficenza: ["Asta di beneficenza", "🎗 Asta di beneficenza: partecipa anche tu", "Ciao {nome},\n\nè in programma un'asta di beneficenza: il ricavato andrà a [beneficiario].\n\nLotti: [elenco]\nQuando: [data e ora]\n\nOgni offerta aiuta. Grazie!\n\nIl team di Bidify"],
+  auguri: ["Auguri", "🎄 Buone feste da Bidify", "Ciao {nome},\n\ntutto il team di Bidify ti augura buone feste e un sereno anno nuovo.\n\nGrazie per averci accompagnato quest'anno!\n\nIl team di Bidify"]
+};
+function NewsletterAdmin() {
+  const e = React.createElement;
+  const [lista, setLista] = React.useState(null);
+  const [storico, setStorico] = React.useState([]);
+  const [q, setQ] = React.useState("");
+  const [esclusi, setEsclusi] = React.useState({});
+  const [ogg, setOgg] = React.useState("");
+  const [corpo, setCorpo] = React.useState("");
+  const [cat, setCat] = React.useState("");
+  const [msg, setMsg] = React.useState("");
+  const [busy, setBusy] = React.useState(false);
+  const carica = async () => {
+    const [{ data: a, error }, { data: b }] = await Promise.all([getSB().rpc("newsletter_elenco"), getSB().rpc("newsletter_storico")]);
+    if (error) setMsg("⚠ " + error.message);
+    setLista(a || []); setStorico(b || []);
+  };
+  React.useEffect(() => { carica(); }, []);
+  const attivi = (lista || []).filter(x => x.attivo && x.confermato_at);
+  const nDest = attivi.filter(x => !esclusi[x.email]).length;
+  const visti = (lista || []).filter(x => { const t = q.trim().toLowerCase(); return !t || (x.email + " " + (x.nome || "")).toLowerCase().includes(t); });
+  const modello = k => { const m = MODELLI_NEWSLETTER[k]; setCat(k); setOgg(m[1]); setCorpo(m[2]); };
+  const invia = async prova => {
+    setMsg("");
+    if (!ogg.trim() || !corpo.trim()) { setMsg("⚠ Scrivi oggetto e testo."); return; }
+    if (!prova) {
+      const c = await chiediDialogo({ titolo: "Inviare a " + nDest + " iscritti?", testo: "Oggetto: " + ogg + "\nL'invio non si può annullare." + (Object.values(esclusi).filter(Boolean).length ? "\nEsclusi: " + Object.values(esclusi).filter(Boolean).length : ""), confermaTesto: "Invia a tutti", pericolo: true });
+      if (!c) return;
+    }
+    setBusy(true);
+    const { data, error } = await getSB().rpc("invia_newsletter", { p_oggetto: ogg, p_corpo: corpo, p_categoria: cat || null, p_prova: prova, p_esclusi: Object.keys(esclusi).filter(k => esclusi[k]) });
+    setBusy(false);
+    if (error) { setMsg("⚠ " + String(error.message).replace(/^.*?:\s*/, "")); return; }
+    setMsg(prova ? "✓ Prova inviata alla tua email: controlla come appare." : "✓ Newsletter messa in invio a " + data + " iscritti.");
+    if (!prova) carica();
+  };
+  const esporta = () => {
+    const righe = [["email", "nome", "stato", "origine", "iscritto_il", "confermato_il", "disiscritto_il"]].concat((lista || []).map(x => [x.email, x.nome || "", x.attivo ? "attivo" : x.confermato_at ? "disiscritto" : "da confermare", x.origine, x.created_at, x.confermato_at || "", x.disiscritto_at || ""]));
+    const csv = righe.map(r => r.map(v => '"' + String(v).replace(/"/g, '""') + '"').join(";")).join("\n");
+    const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob(["﻿" + csv], { type: "text/csv" })); a.download = "iscritti-newsletter.csv"; a.click();
+  };
+  const campo = { width: "100%", boxSizing: "border-box", padding: ".55rem .7rem", background: "rgba(253,250,246,.06)", border: "1px solid rgba(253,250,246,.18)", borderRadius: "3px", color: "var(--warm)", fontFamily: "inherit", fontSize: ".85rem" };
+  const box = { border: "1px solid rgba(253,250,246,.1)", borderRadius: "3px", padding: "1rem 1.1rem", marginBottom: "1.2rem" };
+  const tit = t => e("div", { style: { fontSize: ".7rem", letterSpacing: ".1em", textTransform: "uppercase", color: "var(--amber)", marginBottom: ".6rem" } }, t);
+  const stato = x => x.attivo && x.confermato_at ? ["attivo", "#7ecba0"] : x.confermato_at ? ["disiscritto", "#e07070"] : ["da confermare", "rgba(253,250,246,.45)"];
+  return e("div", { style: { color: "var(--warm)" } },
+    e("h3", { style: { fontFamily: "'Cormorant Garamond',serif", fontWeight: 400, fontSize: "1.4rem", marginBottom: ".2rem" } }, "📣 Newsletter"),
+    e("div", { style: { fontSize: ".76rem", color: "rgba(253,250,246,.5)", marginBottom: "1rem" } }, (lista ? attivi.length : "…") + " iscritti attivi · " + (lista ? lista.length : "…") + " indirizzi in totale"),
+    msg && e("div", { style: { marginBottom: ".8rem", fontSize: ".82rem", color: msg.startsWith("✓") ? "#7ecba0" : "#e07070" } }, msg),
+    e("div", { style: box }, tit("Nuovo invio"),
+      e("div", { style: { display: "flex", gap: ".4rem", flexWrap: "wrap", marginBottom: ".6rem" } },
+        e("span", { style: { fontSize: ".74rem", color: "rgba(253,250,246,.5)", alignSelf: "center" } }, "Modelli:"),
+        Object.keys(MODELLI_NEWSLETTER).map(k => e("button", { key: k, className: "bag", style: { padding: ".3rem .7rem", fontSize: ".72rem", borderColor: cat === k ? "var(--amber)" : undefined }, onClick: () => modello(k) }, MODELLI_NEWSLETTER[k][0]))),
+      e("input", { value: ogg, onChange: x => setOgg(x.target.value), placeholder: "Oggetto della mail", style: { ...campo, marginBottom: ".5rem" } }),
+      e("textarea", { value: corpo, onChange: x => setCorpo(x.target.value), rows: 10, placeholder: "Testo della mail. Scrivi {nome} per mettere il nome dell'iscritto.", style: { ...campo, fontFamily: "inherit", lineHeight: 1.5 } }),
+      e("div", { style: { fontSize: ".7rem", color: "rgba(253,250,246,.45)", margin: ".3rem 0 .7rem" } }, "In fondo a ogni mail viene aggiunto in automatico il link per disiscriversi."),
+      e("div", { style: { display: "flex", gap: ".6rem", flexWrap: "wrap", alignItems: "center" } },
+        e("button", { className: "bag", disabled: busy, onClick: () => invia(true) }, "✉ Invia una prova a me"),
+        e("button", { className: "baf", disabled: busy || !nDest, onClick: () => invia(false) }, busy ? "Invio…" : "📣 Invia a " + nDest + " iscritti"),
+        Object.values(esclusi).some(Boolean) && e("span", { style: { fontSize: ".74rem", color: "#e0b070" } }, Object.values(esclusi).filter(Boolean).length + " esclusi da questo invio"))),
+    e("div", { style: box },
+      e("div", { style: { display: "flex", justifyContent: "space-between", alignItems: "center", gap: ".6rem", flexWrap: "wrap", marginBottom: ".6rem" } },
+        tit("Iscritti"),
+        e("div", { style: { display: "flex", gap: ".5rem" } },
+          e("input", { value: q, onChange: x => setQ(x.target.value), placeholder: "🔍 Cerca email o nome", style: { ...campo, width: "220px" } }),
+          e("button", { className: "bag", style: { padding: ".3rem .7rem", fontSize: ".72rem" }, onClick: esporta }, "⬇ Esporta CSV"))),
+      e("div", { style: { fontSize: ".7rem", color: "rgba(253,250,246,.45)", marginBottom: ".4rem" } }, "Togli la spunta \"Invia\" per escludere un iscritto dal prossimo invio (resta iscritto)."),
+      lista === null ? "Carico…" : visti.length === 0 ? e("div", { style: { color: "rgba(253,250,246,.45)", fontSize: ".82rem" } }, "Nessun iscritto.") :
+        e("div", { style: { maxHeight: "360px", overflowY: "auto" } }, e("table", { style: { width: "100%", borderCollapse: "collapse", fontSize: ".78rem" } },
+          e("thead", null, e("tr", null, ["Invia", "Email", "Nome", "Stato", "Da", "Iscritto il"].map(t => e("th", { key: t, style: { textAlign: "left", padding: ".35rem", color: "rgba(253,250,246,.4)", fontWeight: 400, fontSize: ".64rem", textTransform: "uppercase", borderBottom: "1px solid rgba(253,250,246,.1)" } }, t)))),
+          e("tbody", null, visti.map(x => { const [st, col] = stato(x); const ok = x.attivo && x.confermato_at; return e("tr", { key: x.email, style: { borderBottom: "1px solid rgba(253,250,246,.05)", opacity: ok ? 1 : .55 } },
+            e("td", { style: { padding: ".35rem" } }, ok ? e("input", { type: "checkbox", checked: !esclusi[x.email], onChange: ev => setEsclusi({ ...esclusi, [x.email]: !ev.target.checked }) }) : "—"),
+            e("td", { style: { padding: ".35rem" } }, x.email, x.registrato && e("span", { title: "Utente registrato", style: { marginLeft: ".3rem" } }, "👤")),
+            e("td", { style: { padding: ".35rem" } }, x.nome || ""),
+            e("td", { style: { padding: ".35rem", color: col } }, st),
+            e("td", { style: { padding: ".35rem" } }, x.origine),
+            e("td", { style: { padding: ".35rem" } }, new Date(x.created_at).toLocaleDateString("it-IT"))); }))))),
+    storico.length > 0 && e("div", { style: box }, tit("Invii precedenti"),
+      storico.map((x, i) => e("div", { key: i, style: { fontSize: ".78rem", padding: ".35rem 0", borderBottom: "1px solid rgba(253,250,246,.05)" } },
+        new Date(x.created_at).toLocaleString("it-IT", { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" }), " · ", e("strong", null, x.oggetto), " · ", x.destinatari, " destinatari", x.inviata_da ? " · " + x.inviata_da : ""))));
+}
+
 function AdminPanel({
   onBack,
   onSegreteria,
@@ -16354,7 +16518,7 @@ function AdminPanel({
   }, n)))), /*#__PURE__*/React.createElement("div", {
     style: { display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(150px, 1fr))", gap: ".8rem", marginBottom: "2rem" }
   }, [["Aste", [["items", "🔨 Lotti"], ["immobili", "🏠 Immobili"], ["categorie", "🏷 Categorie"]]],
-      ["Persone", [["users", "👥 Iscritti"], ["verifiche", "🪪 Verifiche"], ["richieste", "✉ Richieste"], ["recensioni", "⭐ Recensioni" + (stats && stats.recensioni ? " (" + stats.recensioni + ")" : "")]]],
+      ["Persone", [["users", "👥 Iscritti"], ["verifiche", "🪪 Verifiche"], ["richieste", "✉ Richieste"], ["recensioni", "⭐ Recensioni" + (stats && stats.recensioni ? " (" + stats.recensioni + ")" : "")], ["newsletter", "📣 Newsletter"]]],
       ["Pagamenti", [["cauzione", "🔐 Cauzioni"], ["saldi", "💶 Saldi"], ["contabilita", "📋 Contabilità"]]],
       ["Sistema", [["settings", "⚙️ Impostazioni"], ["royalties", "📈 Royalties"], ["log", "📜 Log attività"]]]].map(([gruppo, voci]) => /*#__PURE__*/React.createElement("div", {
     key: gruppo,
@@ -16957,7 +17121,7 @@ function AdminPanel({
       fontSize: ".72rem"
     },
     onClick: () => setResetEmailSent(false)
-  }, "Invia di nuovo")))))), tab === "royalties" && /*#__PURE__*/React.createElement(RoyaltiesTab, null), tab === "log" && /*#__PURE__*/React.createElement(RegistroTab, null), tab === "cauzione" && /*#__PURE__*/React.createElement(CauzioneTab, null), tab === "richieste" && /*#__PURE__*/React.createElement(RichiesteTab, null), tab === "saldi" && /*#__PURE__*/React.createElement(SaldiTab, null), tab === "verifiche" && /*#__PURE__*/React.createElement(VerificheTab, null), tab === "categorie" && /*#__PURE__*/React.createElement(CategorieTab, null), tab === "immobili" && /*#__PURE__*/React.createElement(ImmobiliTab, null), tab === "contabilita" && /*#__PURE__*/React.createElement(ContabilitaTab, null), tab === "recensioni" && /*#__PURE__*/React.createElement(RecensioniAdmin, null), tab === "settings" && /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement(AvvisiAdminImpostazioni, null), /*#__PURE__*/React.createElement("div", {
+  }, "Invia di nuovo")))))), tab === "royalties" && /*#__PURE__*/React.createElement(RoyaltiesTab, null), tab === "log" && /*#__PURE__*/React.createElement(RegistroTab, null), tab === "cauzione" && /*#__PURE__*/React.createElement(CauzioneTab, null), tab === "richieste" && /*#__PURE__*/React.createElement(RichiesteTab, null), tab === "saldi" && /*#__PURE__*/React.createElement(SaldiTab, null), tab === "verifiche" && /*#__PURE__*/React.createElement(VerificheTab, null), tab === "categorie" && /*#__PURE__*/React.createElement(CategorieTab, null), tab === "immobili" && /*#__PURE__*/React.createElement(ImmobiliTab, null), tab === "contabilita" && /*#__PURE__*/React.createElement(ContabilitaTab, null), tab === "recensioni" && /*#__PURE__*/React.createElement(RecensioniAdmin, null), tab === "newsletter" && /*#__PURE__*/React.createElement(NewsletterAdmin, null), tab === "settings" && /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement(AvvisiAdminImpostazioni, null), /*#__PURE__*/React.createElement("div", {
     className: "admtitle"
   }, "Impostazioni piattaforma"), /*#__PURE__*/React.createElement("p", {
     style: {
@@ -19150,7 +19314,7 @@ function ProfileModal({
     }
   }, "Iscritto dal ", new Date(base.created_at).toLocaleDateString("it-IT")), /*#__PURE__*/React.createElement(VerificaAccount, {
     user: { id: base.id || user?.id }
-  })), scheda === "vendo" && /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement("div", {
+  }), /*#__PURE__*/React.createElement(NewsletterProfilo, null)), scheda === "vendo" && /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement("div", {
     style: { fontSize: ".66rem", letterSpacing: ".1em", textTransform: "uppercase", color: "var(--muted)", margin: "1.2rem 0 .6rem" }
   }, "Le mie aste"), /*#__PURE__*/React.createElement(MieAste, {
     userId: base.id || user?.id,
@@ -19751,7 +19915,8 @@ function App() {
         ragione_sociale: regData.companyName || "",
         partita_iva: regData.piva || "",
         ruolo: regData.isSeller ? "venditore" : "acquirente",
-        status: regData.isSeller ? "sospeso" : "attivo"
+        status: regData.isSeller ? "sospeso" : "attivo",
+        newsletter: regData.newsletter ? "true" : ""
       });
       if (error) {
         alert("Errore registrazione: " + error.message);
@@ -19939,7 +20104,7 @@ function App() {
       });
     } catch (e) {}
   }
-  return /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("style", null, CSS), linkAuth && sbUser && /*#__PURE__*/React.createElement(ScegliPassword, { tipo: linkAuth, onFatto: () => { setLinkAuth(null); alert("Password salvata: d'ora in poi entri con la tua email e questa password."); } }), /*#__PURE__*/React.createElement("nav", {
+  return /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("style", null, CSS), linkAuth && sbUser && /*#__PURE__*/React.createElement(ScegliPassword, { tipo: linkAuth, onFatto: () => { setLinkAuth(null); alert("Password salvata: d'ora in poi entri con la tua email e questa password."); } }), /*#__PURE__*/React.createElement(EsitoLinkNewsletter, null), /*#__PURE__*/React.createElement("nav", {
     className: "nav"
   }, /*#__PURE__*/React.createElement(Logo, {
     size: 40
@@ -20169,7 +20334,7 @@ function App() {
     key: it.id,
     item: it,
     onClick: () => setSelItem(it)
-  })))), /*#__PURE__*/React.createElement("footer", {
+  })))), /*#__PURE__*/React.createElement(NewsletterHome, { user: user }), /*#__PURE__*/React.createElement("footer", {
     className: "footer"
   }, /*#__PURE__*/React.createElement("div", {
     className: "fin"
