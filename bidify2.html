@@ -15819,30 +15819,52 @@ function ReputazioneAcquirenteAdmin({ userId }) {
       cella("Decadute", r.decadute, true), cella("Cauzioni trattenute", r.cauzioni_trattenute, true), cella("Contestazioni aperte", r.contestazioni, true),
       cella("Valutazioni ricevute", Number(r.n_valutazioni) ? Number(r.media).toLocaleString("it") + " ★ (" + r.n_valutazioni + ")" : "—")));
 }
+const VOCI_AVVISI = [
+  ["Persone", [["iscrizioni", "Nuovo iscritto"], ["venditori", "Nuovo venditore"], ["documenti", "Documento d'identità o visura caricati da verificare"], ["richieste", "Richiesta di correzione dati"]]],
+  ["Lotti", [["lotti", "Nuovo lotto caricato (anche in asta mista)"], ["lotti_revisione", "Lotto da approvare (in revisione)"], ["foto", "Nuova foto proposta dal venditore"], ["visite", "Richiesta di visita a un immobile"]]],
+  ["Aste e pagamenti", [["iscrizioni_asta", "Nuova iscrizione a un'asta"], ["cauzioni", "Cauzione online da verificare"], ["cartacei", "Deposito cartaceo registrato in segreteria"], ["aggiudicazioni", "Lotto aggiudicato (anche con Compra subito)"], ["chiusure", "Asta chiusa senza aggiudicazione"], ["saldi_pagati", "Saldo del prezzo registrato"], ["saldi_scaduti", "Saldo scaduto o decaduto"]]],
+  ["Dopo la vendita", [["consegne_contestate", "Consegna contestata"], ["consegne_confermate", "Consegna confermata"], ["recensioni", "Nuova valutazione o risposta da approvare"]]],
+  ["Sala e gara", [["sala", "Nuova prenotazione della sala"], ["chat", "Messaggio di un partecipante nella chat di gara"]]]
+];
+const AVVISI_SPENTI = ["iscrizioni_asta", "cartacei", "saldi_pagati", "consegne_confermate", "chat"];
 function AvvisiAdminImpostazioni() {
   const e = React.createElement;
-  const [v, setV] = React.useState(null);
+  const [email, setEmail] = React.useState("");
+  const [av, setAv] = React.useState(null);
   const [msg, setMsg] = React.useState("");
+  const tutte = VOCI_AVVISI.flatMap(([, v]) => v.map(x => x[0]));
   React.useEffect(() => {
-    getSB().rpc("leggi_avvisi_admin").then(({ data, error }) => { if (error) setMsg(error.message); setV(data && data[0] ? { ...data[0], avvisi_email: data[0].avvisi_email || "" } : { avvisi_email: "", avvisi_iscrizioni: true, avvisi_lotti: true, avvisi_recensioni: true, avvisi_sala: true }); });
+    getSB().rpc("leggi_avvisi_admin").then(({ data, error }) => {
+      if (error) setMsg("⚠ " + error.message);
+      const r = data && data[0] ? data[0] : {};
+      const salvati = r.avvisi || {};
+      const m = {}; tutte.forEach(k => { m[k] = k in salvati ? !!salvati[k] : !AVVISI_SPENTI.includes(k); });
+      setEmail(r.avvisi_email || ""); setAv(m);
+    });
   }, []);
-  if (!v) return null;
+  if (!av) return null;
   const salva = async () => {
     setMsg("");
-    const { error } = await getSB().rpc("salva_avvisi_admin", { p_email: v.avvisi_email, p_iscrizioni: v.avvisi_iscrizioni, p_lotti: v.avvisi_lotti, p_recensioni: v.avvisi_recensioni, p_sala: v.avvisi_sala });
+    const { error } = await getSB().rpc("salva_avvisi_admin", { p_email: email, p_avvisi: av });
     setMsg(error ? "⚠ " + String(error.message).replace(/^.*?:\s*/, "") : "✓ Avvisi salvati");
   };
-  const casella = (k, l) => e("label", { style: { display: "flex", alignItems: "center", gap: ".5rem", fontSize: ".8rem", color: "var(--warm)", cursor: "pointer", padding: ".2rem 0" } },
-    e("input", { type: "checkbox", checked: !!v[k], onChange: x => setV({ ...v, [k]: x.target.checked }) }), l);
+  const tutti = val => { const m = {}; tutte.forEach(k => { m[k] = val; }); setAv(m); };
+  const casella = (k, l) => e("label", { key: k, style: { display: "flex", alignItems: "center", gap: ".5rem", fontSize: ".8rem", color: "var(--warm)", cursor: "pointer", padding: ".18rem 0" } },
+    e("input", { type: "checkbox", checked: !!av[k], onChange: x => setAv({ ...av, [k]: x.target.checked }) }), l);
+  const piccolo = { padding: ".25rem .6rem", fontSize: ".68rem" };
   return e("div", { style: { marginBottom: "1.5rem", padding: "1rem 1.1rem", border: "1px solid rgba(200,133,42,.3)", borderRadius: "3px", background: "rgba(200,133,42,.05)" } },
     e("div", { style: { fontSize: ".7rem", letterSpacing: ".1em", textTransform: "uppercase", color: "var(--amber)", marginBottom: ".6rem" } }, "🔔 Avvisi per email all'amministrazione"),
     e("div", { style: { fontSize: ".74rem", color: "rgba(253,250,246,.55)", marginBottom: ".4rem" } }, "Indirizzi a cui mandare gli avvisi (più indirizzi separati da virgola). Se lo lasci vuoto, gli avvisi vanno agli account amministratori."),
-    e("input", { value: v.avvisi_email, onChange: x => setV({ ...v, avvisi_email: x.target.value }), placeholder: "es. info@progess-italia.it", style: { width: "100%", boxSizing: "border-box", padding: ".55rem .7rem", background: "rgba(253,250,246,.06)", border: "1px solid rgba(253,250,246,.18)", borderRadius: "3px", color: "var(--warm)", fontFamily: "inherit", fontSize: ".85rem", marginBottom: ".6rem" } }),
-    casella("avvisi_iscrizioni", "Nuovo iscritto (acquirente) e nuovo venditore"),
-    casella("avvisi_lotti", "Nuovo lotto caricato (anche in asta mista)"),
-    casella("avvisi_recensioni", "Nuova valutazione o risposta da approvare"),
-    casella("avvisi_sala", "Nuova prenotazione della sala"),
-    e("div", { style: { display: "flex", alignItems: "center", gap: ".8rem", marginTop: ".6rem" } },
+    e("input", { value: email, onChange: x => setEmail(x.target.value), placeholder: "es. info@progess-italia.it", style: { width: "100%", boxSizing: "border-box", padding: ".55rem .7rem", background: "rgba(253,250,246,.06)", border: "1px solid rgba(253,250,246,.18)", borderRadius: "3px", color: "var(--warm)", fontFamily: "inherit", fontSize: ".85rem", marginBottom: ".7rem" } }),
+    e("div", { style: { display: "flex", gap: ".5rem", alignItems: "center", marginBottom: ".6rem", flexWrap: "wrap" } },
+      e("span", { style: { fontSize: ".74rem", color: "rgba(253,250,246,.55)" } }, "Scegli per quali eventi ricevere una mail:"),
+      e("button", { className: "bag", style: piccolo, onClick: () => tutti(true) }, "Seleziona tutti"),
+      e("button", { className: "bag", style: piccolo, onClick: () => tutti(false) }, "Nessuno")),
+    e("div", { style: { display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(260px,1fr))", gap: ".9rem" } },
+      VOCI_AVVISI.map(([gruppo, voci]) => e("div", { key: gruppo },
+        e("div", { style: { fontSize: ".62rem", letterSpacing: ".1em", textTransform: "uppercase", color: "rgba(253,250,246,.4)", marginBottom: ".3rem", borderBottom: "1px solid rgba(253,250,246,.08)", paddingBottom: ".25rem" } }, gruppo),
+        voci.map(([k, l]) => casella(k, l))))),
+    e("div", { style: { display: "flex", alignItems: "center", gap: ".8rem", marginTop: ".8rem" } },
       e("button", { className: "baf", onClick: salva }, "Salva avvisi"), msg && e("span", { style: { fontSize: ".78rem", color: msg.startsWith("✓") ? "#7ecba0" : "#e07070" } }, msg)));
 }
 
