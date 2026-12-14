@@ -1570,17 +1570,35 @@ const METODI_CAUZIONE = [{
   attivo: false
 }];
 // ── "Migliora con AI": titolo e descrizione riscritti dal server ─────
-function MiglioraConAI({ titolo, descrizione, categoria, condizioni, sottocategoria, onApplica, scuro }) {
+// Le foto partono rimpicciolite (lato lungo 1024 px): veloci e poco costose.
+async function fotoPerAI(lista) {
+  const out = [];
+  for (const src of (lista || []).filter(Boolean).slice(0, 4)) {
+    if (/^https:\/\//.test(src)) { out.push(src); continue; }
+    try {
+      const img = await new Promise((ok, ko) => { const i = new Image(); i.onload = () => ok(i); i.onerror = ko; i.src = src; });
+      const k = Math.min(1, 1024 / Math.max(img.naturalWidth || 1, img.naturalHeight || 1));
+      const c = document.createElement("canvas");
+      c.width = Math.round(img.naturalWidth * k); c.height = Math.round(img.naturalHeight * k);
+      c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
+      out.push(c.toDataURL("image/jpeg", 0.8));
+    } catch (_) {}
+  }
+  return out;
+}
+function MiglioraConAI({ titolo, descrizione, categoria, condizioni, sottocategoria, onApplica, scuro, foto, onPrezzi }) {
   const e = React.createElement;
   const [stato, setStato] = React.useState("");
   const [prop, setProp] = React.useState(null);
   const [err, setErr] = React.useState("");
   const chiedi = async () => {
     setErr(""); setProp(null);
-    if (!(titolo || "").trim() && !(descrizione || "").trim()) { setErr("Scrivi prima almeno il titolo o due righe di descrizione."); return; }
+    const nFoto = (foto || []).filter(Boolean).length;
+    if (!(titolo || "").trim() && !(descrizione || "").trim() && !nFoto) { setErr("Scrivi prima almeno il titolo o due righe di descrizione, oppure carica qualche foto."); return; }
     setStato("lavoro");
     try {
-      const { data, error } = await getSB().functions.invoke("migliora-annuncio", { body: { titolo, descrizione, categoria, condizioni, sottocategoria } });
+      const immagini = await fotoPerAI(foto);
+      const { data, error } = await getSB().functions.invoke("migliora-annuncio", { body: { titolo, descrizione, categoria, condizioni, sottocategoria, foto: immagini } });
       if (error) {
         let m = error.message;
         try { const j = await error.context.json(); if (j && j.errore) m = j.errore; } catch (_) {}
@@ -1597,7 +1615,8 @@ function MiglioraConAI({ titolo, descrizione, categoria, condizioni, sottocatego
     e("button", { type: "button", onClick: chiedi, disabled: stato === "lavoro", className: scuro ? "bag" : undefined,
       style: scuro ? { fontSize: ".72rem", padding: ".3rem .75rem" } : { fontSize: ".78rem", padding: ".4rem .85rem", borderRadius: "2px", cursor: "pointer", border: "1px solid var(--amber)", background: "var(--amber-p)", color: "var(--amber)", fontWeight: 600 } },
       stato === "lavoro" ? "✨ Sto riscrivendo…" : "✨ Migliora con AI"),
-    !scuro && e("span", { style: { fontSize: ".68rem", color: "var(--muted)", marginLeft: ".6rem" } }, "Riscrive titolo e descrizione in modo chiaro, senza inventare nulla."),
+    !scuro && e("span", { style: { fontSize: ".68rem", color: "var(--muted)", marginLeft: ".6rem" } },
+      (foto || []).filter(Boolean).length ? "Guarda anche le prime " + Math.min(4, (foto || []).filter(Boolean).length) + " foto per notare dettagli e segni d'uso, senza inventare nulla." : "Riscrive titolo e descrizione in modo chiaro, senza inventare nulla. Dopo aver caricato le foto può usarle per notare dettagli e segni d'uso."),
     err && e("div", { style: { fontSize: ".74rem", color: "#b3261e", marginTop: ".35rem" } }, err),
     prop && e("div", { style: { marginTop: ".6rem", border: "1px solid rgba(200,133,42,.4)", background: fondo, borderRadius: "2px", padding: ".75rem .85rem", color: testo } },
       e("div", { style: { fontSize: ".66rem", letterSpacing: ".1em", textTransform: "uppercase", color: "var(--amber)", marginBottom: ".35rem" } }, "Proposta"),
@@ -1605,6 +1624,25 @@ function MiglioraConAI({ titolo, descrizione, categoria, condizioni, sottocatego
       e("div", { style: { fontSize: ".8rem", lineHeight: 1.55, whiteSpace: "pre-line" } }, prop.descrizione),
       (prop.suggerimenti || []).length > 0 && e("div", { style: { marginTop: ".55rem", fontSize: ".74rem", opacity: .8 } },
         e("strong", null, "Per vendere meglio, aggiungi: "), prop.suggerimenti.join(" · ")),
+      (prop.osservazioni_foto || []).length > 0 && e("div", { style: { marginTop: ".6rem", fontSize: ".74rem", borderLeft: "2px solid var(--amber)", paddingLeft: ".6rem" } },
+        e("strong", null, "🔎 Dalle foto, da verificare:"),
+        e("ul", { style: { margin: ".25rem 0 0 1rem", padding: 0 } }, prop.osservazioni_foto.map((o, i) => e("li", { key: i, style: { marginBottom: ".15rem" } }, o))),
+        e("div", { style: { fontSize: ".68rem", opacity: .7, marginTop: ".25rem" } }, "Non sono state aggiunte al testo: se sono vere, scrivile tu nella descrizione. Dichiarare i difetti evita contestazioni alla consegna.")),
+      prop.prezzi && e("div", { style: { marginTop: ".7rem", borderTop: "1px solid rgba(200,133,42,.25)", paddingTop: ".6rem", fontSize: ".78rem" } },
+        e("div", { style: { fontSize: ".66rem", letterSpacing: ".1em", textTransform: "uppercase", color: "var(--amber)", marginBottom: ".3rem" } }, "\ud83d\udcb6 Prezzi suggeriti"),
+        (prop.prezzi.valore_min || prop.prezzi.valore_max) && e("div", null, "Valore commerciale stimato: ",
+          e("strong", null, prop.prezzi.valore_min && prop.prezzi.valore_max && prop.prezzi.valore_min !== prop.prezzi.valore_max
+            ? "\u20ac " + prop.prezzi.valore_min.toLocaleString("it-IT") + " \u2013 " + prop.prezzi.valore_max.toLocaleString("it-IT")
+            : "\u20ac " + (prop.prezzi.valore_max || prop.prezzi.valore_min).toLocaleString("it-IT"))),
+        e("div", { style: { marginTop: ".25rem" } }, "Per attirare offerenti ti suggerisco di metterlo in vendita a ",
+          e("strong", null, "\u20ac " + prop.prezzi.base.toLocaleString("it-IT")), ", con riserva a ",
+          e("strong", null, "\u20ac " + prop.prezzi.riserva.toLocaleString("it-IT")), " e \u00abacquista subito\u00bb a ",
+          e("strong", null, "\u20ac " + prop.prezzi.compra_subito.toLocaleString("it-IT")), "."),
+        prop.prezzi.motivazione && e("div", { style: { marginTop: ".25rem", opacity: .75, fontSize: ".72rem" } }, prop.prezzi.motivazione),
+        (prop.prezzi.fonti || []).length > 0 && e("div", { style: { marginTop: ".2rem", fontSize: ".68rem", opacity: .7 } }, "Fonti: ",
+          prop.prezzi.fonti.map((u, i) => e(React.Fragment, { key: i }, i > 0 && " \u00b7 ", e("a", { href: u, target: "_blank", rel: "noopener noreferrer", style: { color: "var(--amber)" } }, (() => { try { return new URL(u).hostname.replace(/^www\./, ""); } catch (_) { return "link"; } })())))),
+        e("div", { style: { marginTop: ".3rem", fontSize: ".68rem", opacity: .7 } }, "Stima indicativa fatta dall'AI, non una perizia: i prezzi li decide il venditore."),
+        onPrezzi && e("button", { type: "button", className: "bag", style: { fontSize: ".72rem", padding: ".3rem .7rem", marginTop: ".45rem" }, onClick: () => onPrezzi(prop.prezzi) }, "Usa questi prezzi")),
       e("div", { style: { display: "flex", gap: ".45rem", marginTop: ".7rem", flexWrap: "wrap" } },
         e("button", { type: "button", className: "baf", style: { fontSize: ".74rem", padding: ".35rem .8rem" }, onClick: () => { onApplica(prop.titolo, prop.descrizione); setProp(null); } }, "Usa questo testo"),
         e("button", { type: "button", className: "bag", style: { fontSize: ".74rem", padding: ".35rem .8rem" }, onClick: () => setProp(null) }, "Lascia il mio"))));
@@ -4848,8 +4886,9 @@ function SellModal({
     placeholder: "Materiali, dimensioni, età, provenienza, eventuali difetti da dichiarare...",
     value: f.desc,
     onChange: e => upd("desc", e.target.value)
-  }), /*#__PURE__*/React.createElement(MiglioraConAI, { titolo: f.title, descrizione: f.desc, categoria: f.cat, condizioni: f.cond, sottocategoria: f.sottocat,
-    onApplica: (t, d) => { upd("title", t); upd("desc", d); } })), /*#__PURE__*/React.createElement("div", {
+  }), /*#__PURE__*/React.createElement(MiglioraConAI, { titolo: f.title, descrizione: f.desc, categoria: f.cat, condizioni: f.cond, sottocategoria: f.sottocat, foto: f.photos,
+    onApplica: (t, d) => { upd("title", t); upd("desc", d); },
+    onPrezzi: p => { upd("base", String(p.base)); upd("reserve", String(p.riserva)); upd("buyNow", true); upd("buyNowPrice", String(p.compra_subito)); } })), /*#__PURE__*/React.createElement("div", {
     style: {
       borderTop: "1px solid var(--border)",
       paddingTop: "1rem",
@@ -5249,7 +5288,12 @@ function SellModal({
   /*#__PURE__*/React.createElement("div", { style: { fontSize: ".74rem", color: "var(--muted)", lineHeight: 1.6, marginTop: ".2rem" } },
     "Se li hai già, pubblicarli è ", /*#__PURE__*/React.createElement("strong", null, "gratuito"), ": incolla qui il link. ",
     f.cat === "Immobili" ? "Se invece vuoi che li realizziamo noi, scegli sopra il servizio: in quel caso è a pagamento." : "Il video va caricato prima su YouTube o Vimeo (anche come «non in elenco»)."),
-  /*#__PURE__*/React.createElement(CampiVideoTour, { video: f.videoUrl, tour: f.tourUrl, onVideo: v => upd("videoUrl", v), onTour: v => upd("tourUrl", v) })), step === 2 && /*#__PURE__*/React.createElement("div", {
+  /*#__PURE__*/React.createElement(CampiVideoTour, { video: f.videoUrl, tour: f.tourUrl, onVideo: v => upd("videoUrl", v), onTour: v => upd("tourUrl", v) })), f.photos.length > 0 && /*#__PURE__*/React.createElement("div", {
+    style: { marginTop: "1rem", padding: ".8rem .9rem", border: "1px solid rgba(200,133,42,.35)", borderRadius: "2px" }
+  }, /*#__PURE__*/React.createElement("div", { style: { fontWeight: 600, fontSize: ".85rem" } }, "Titolo e descrizione, con l'aiuto delle foto"),
+  /*#__PURE__*/React.createElement(MiglioraConAI, { titolo: f.title, descrizione: f.desc, categoria: f.cat, condizioni: f.cond, sottocategoria: f.sottocat, foto: f.photos,
+    onApplica: (t, d) => { upd("title", t); upd("desc", d); },
+    onPrezzi: p => { upd("base", String(p.base)); upd("reserve", String(p.riserva)); upd("buyNow", true); upd("buyNowPrice", String(p.compra_subito)); } })), step === 2 && /*#__PURE__*/React.createElement("div", {
     className: "sbody"
   }, /*#__PURE__*/React.createElement("div", {
     className: "stitle"
@@ -10723,8 +10767,9 @@ function ItemsTab() {
   }, /*#__PURE__*/React.createElement("label", { className: "afl" }, "Titolo"), /*#__PURE__*/React.createElement("input", { className: "afi", type: "text", value: editF.title ?? "", onChange: e => upd("title", e.target.value) })), /*#__PURE__*/React.createElement("div", {
     className: "afg",
     style: { gridColumn: "1/-1" }
-  }, /*#__PURE__*/React.createElement("label", { className: "afl" }, "Descrizione"), /*#__PURE__*/React.createElement("textarea", { className: "afi", rows: 3, value: editF.descrizione || "", onChange: e => upd("descrizione", e.target.value) }), /*#__PURE__*/React.createElement(MiglioraConAI, { scuro: true, titolo: editF.title, descrizione: editF.descrizione, categoria: editF.categoria, condizioni: editF.condizioni, sottocategoria: editF.sottocategoria,
-    onApplica: (t, d) => { upd("title", t); upd("descrizione", d); } })), /*#__PURE__*/React.createElement("div", {
+  }, /*#__PURE__*/React.createElement("label", { className: "afl" }, "Descrizione"), /*#__PURE__*/React.createElement("textarea", { className: "afi", rows: 3, value: editF.descrizione || "", onChange: e => upd("descrizione", e.target.value) }), /*#__PURE__*/React.createElement(MiglioraConAI, { scuro: true, foto: editF.fotoUrls, titolo: editF.title, descrizione: editF.descrizione, categoria: editF.categoria, condizioni: editF.condizioni, sottocategoria: editF.sottocategoria,
+    onApplica: (t, d) => { upd("title", t); upd("descrizione", d); },
+    onPrezzi: p => { upd("prezzoBase", p.base); upd("prezzoRiserva", p.riserva); } })), /*#__PURE__*/React.createElement("div", {
     className: "afg",
     style: { gridColumn: "1/-1" }
   }, editF.fotoService && editF.fotoService !== "self" && /*#__PURE__*/React.createElement("div", { style: { fontSize: ".72rem", color: "var(--amber-l)", marginBottom: ".3rem" } },
