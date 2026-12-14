@@ -1560,6 +1560,39 @@ const METODI_CAUZIONE = [{
   nota: "Non ancora attivo",
   attivo: false
 }];
+// ── Video e virtual tour ───────────────────────────────────────────
+const RE_VIDEO = /^https:\/\/(www\.|m\.)?(youtube\.com\/(watch\?v=|shorts\/|embed\/|live\/)[A-Za-z0-9_-]{6,}|youtu\.be\/[A-Za-z0-9_-]{6,}|(player\.)?vimeo\.com\/(video\/)?[0-9]{5,})/i;
+const RE_TOUR = /^https:\/\/([a-z0-9-]+\.)*(matterport\.com|kuula\.co|momento360\.com|roundme\.com|3dvista\.com|panoee\.com|cloudpano\.com|theasys\.io|teliportme\.com|klapty\.com|lapentor\.com)(\/|$)/i;
+function embedVideo(url) {
+  const u = String(url || "");
+  let m = u.match(/(?:youtube\.com\/(?:watch\?v=|shorts\/|embed\/|live\/)|youtu\.be\/)([A-Za-z0-9_-]{6,})/i);
+  if (m) return "https://www.youtube-nocookie.com/embed/" + m[1] + "?rel=0";
+  m = u.match(/vimeo\.com\/(?:video\/)?([0-9]{5,})/i);
+  if (m) return "https://player.vimeo.com/video/" + m[1] + "?dnt=1";
+  return null;
+}
+function VideoLotto({ url }) {
+  const src = embedVideo(url);
+  if (!src) return null;
+  return React.createElement("div", { style: { marginTop: ".7rem" } },
+    React.createElement("div", { style: { position: "relative", paddingTop: "56.25%", borderRadius: "2px", overflow: "hidden", background: "#000" } },
+      React.createElement("iframe", { src, title: "Video del lotto", loading: "lazy", allow: "accelerometer; encrypted-media; gyroscope; picture-in-picture; fullscreen", allowFullScreen: true, referrerPolicy: "strict-origin-when-cross-origin",
+        style: { position: "absolute", inset: 0, width: "100%", height: "100%", border: 0 } })));
+}
+function CampiVideoTour({ video, tour, onVideo, onTour, scuro }) {
+  const lab = { display: "block", fontSize: ".72rem", fontWeight: 600, marginBottom: ".2rem", color: scuro ? "rgba(253,250,246,.6)" : "var(--char)" };
+  const inp = scuro ? { className: "afi" } : { className: "fi" };
+  const errV = video && !RE_VIDEO.test(video.trim()), errT = tour && !RE_TOUR.test(tour.trim());
+  const nota = t => React.createElement("div", { style: { fontSize: ".68rem", color: "#b3261e", marginTop: ".2rem" } }, t);
+  return React.createElement("div", { style: { marginTop: "1rem" } },
+    React.createElement("label", { style: lab }, "🎬 Video (facoltativo)"),
+    React.createElement("input", { ...inp, type: "url", value: video || "", placeholder: "https://www.youtube.com/watch?v=… oppure https://vimeo.com/…", onChange: e => onVideo(e.target.value), style: { width: "100%" } }),
+    errV && nota("Incolla il link di un video YouTube o Vimeo."),
+    React.createElement("label", { style: { ...lab, marginTop: ".7rem" } }, "🔮 Virtual tour (facoltativo)"),
+    React.createElement("input", { ...inp, type: "url", value: tour || "", placeholder: "https://my.matterport.com/show/?m=… (anche Kuula, Momento360, 3DVista…)", onChange: e => onTour(e.target.value), style: { width: "100%" } }),
+    errT && nota("Il link deve essere di un servizio di virtual tour (Matterport, Kuula, Momento360, 3DVista…)."));
+}
+const videoTourValidi = (v, t) => (!v || RE_VIDEO.test(v.trim())) && (!t || RE_TOUR.test(t.trim()));
 // Scadenze della cauzione sui giorni lavorativi: conta l'ACCREDITO,
 // non il giorno in cui si ordina il bonifico.
 function BoxScadenzeCauzione({ auctionId }) {
@@ -2781,7 +2814,7 @@ function DetailModal({
     src: src,
     alt: "",
     onClick: () => setTh(i)
-  }))), item.matterport && /*#__PURE__*/React.createElement("a", {
+  }))), item.video && /*#__PURE__*/React.createElement(VideoLotto, { url: item.video }), item.matterport && /*#__PURE__*/React.createElement("a", {
     href: item.matterport,
     target: "_blank",
     rel: "noopener noreferrer",
@@ -2808,13 +2841,13 @@ function DetailModal({
       fontWeight: 600,
       letterSpacing: ".03em"
     }
-  }, "Virtual Tour 3D — Matterport"), /*#__PURE__*/React.createElement("div", {
+  }, "Virtual tour 3D"), /*#__PURE__*/React.createElement("div", {
     style: {
       fontSize: ".68rem",
       color: "rgba(100,160,210,.7)",
       marginTop: ".1rem"
     }
-  }, "Esplora l'immobile in 3D prima di fare offerta")), /*#__PURE__*/React.createElement("span", {
+  }, (item.cat === "Immobili" ? "Esplora l'immobile" : "Guarda il bene") + " in 3D prima di fare un'offerta")), /*#__PURE__*/React.createElement("span", {
     style: {
       marginLeft: "auto",
       fontSize: ".72rem",
@@ -4450,6 +4483,8 @@ function SellModal({
     classeEnergetica: "",
     photoService: "self",
     photoServiceNote: "",
+    videoUrl: "",
+    tourUrl: "",
     // Tipo e parametri asta
     auctionType: "sincrona",
     // Sincrona: durata in minuti, trigger restart, durata restart
@@ -4552,6 +4587,9 @@ function SellModal({
         saldo_giorni: f.cat === "Immobili" && f.saldoGiorni ? parseInt(f.saldoGiorni, 10) : null,
         classe_energetica: f.cat === "Immobili" ? f.classeEnergetica || null : null,
         foto_urls: foto,
+        video_url: (f.videoUrl || "").trim() || null,
+        matterport_url: (f.tourUrl || "").trim() || null,
+        foto_service: f.photoService === "foto_imm" ? "foto" : ["tour", "bundle"].includes(f.photoService) ? f.photoService : "self",
         is_lotto: !!f.lot,
         lotto_nome: f.lot ? f.lotName : null,
         lotto_elementi: f.lot ? f.lotEx : null,
@@ -4623,7 +4661,7 @@ function SellModal({
   }, [user?.id]);
   const canNext = () => {
     if (step === 0) return f.title.trim() && f.desc.trim() && (sottocategorieDi(f.cat).length === 0 || f.sottocat) && f.provenance && f.citta.trim() && f.provincia;
-    if (step === 1) return f.photos.length >= 1 || f.photoService !== "self";
+    if (step === 1) return (f.photos.length >= 1 || f.photoService !== "self") && videoTourValidi(f.videoUrl, f.tourUrl);
     if (step === 2) return (f.auctionType !== "mista" || mistaValida(f.sala, f.mistaData, f.mistaOra)) && (!f.termineIscr || !f.start || f.termineIscr <= f.start) && f.base && f.reserve && parseFloat(f.reserve) >= parseFloat(f.base) && f.start && (f.auctionType !== "asincrona" || f.end) && f.terms && f.comm && (!f.buyNow || f.buyNowPrice) && (!f.buyNow || !f.buyNowPrice || parseFloat(f.buyNowPrice) >= parseFloat(f.reserve)) && (f.cat !== "Immobili" || parseInt(f.saldoGiorni, 10) >= 1) && (f.cat !== "Immobili" || !!f.classeEnergetica);
     return true;
   };
@@ -5155,7 +5193,13 @@ function SellModal({
   }, "Principale"), /*#__PURE__*/React.createElement("button", {
     className: "updel",
     onClick: () => delPhoto(i)
-  }, "✕")))))), step === 2 && /*#__PURE__*/React.createElement("div", {
+  }, "✕")))))), /*#__PURE__*/React.createElement("div", {
+    style: { marginTop: "1.2rem", padding: ".8rem .9rem", border: "1px solid var(--border)", borderRadius: "2px", background: "var(--cream)" }
+  }, /*#__PURE__*/React.createElement("div", { style: { fontWeight: 600, fontSize: ".85rem" } }, "Video e virtual tour"),
+  /*#__PURE__*/React.createElement("div", { style: { fontSize: ".74rem", color: "var(--muted)", lineHeight: 1.6, marginTop: ".2rem" } },
+    "Se li hai già, pubblicarli è ", /*#__PURE__*/React.createElement("strong", null, "gratuito"), ": incolla qui il link. ",
+    f.cat === "Immobili" ? "Se invece vuoi che li realizziamo noi, scegli sopra il servizio: in quel caso è a pagamento." : "Il video va caricato prima su YouTube o Vimeo (anche come «non in elenco»)."),
+  /*#__PURE__*/React.createElement(CampiVideoTour, { video: f.videoUrl, tour: f.tourUrl, onVideo: v => upd("videoUrl", v), onTour: v => upd("tourUrl", v) })), step === 2 && /*#__PURE__*/React.createElement("div", {
     className: "sbody"
   }, /*#__PURE__*/React.createElement("div", {
     className: "stitle"
@@ -10035,6 +10079,9 @@ const statoVersoDB = s => s === "approved" ? "attiva" : s === "rejected" ? "rifi
 const oraLocale = d => { const x = new Date(d); x.setMinutes(x.getMinutes() - x.getTimezoneOffset()); return x.toISOString().slice(0, 16); };
 const astaDaDB = a => ({
   id: a.id,
+  videoUrl: a.video_url || "",
+  tourUrl: a.matterport_url || "",
+  fotoService: a.foto_service || "self",
   foto: (a.foto_urls && a.foto_urls[0]) || null,
   fotoUrls: a.foto_urls || [],
   sellerId: a.seller_id,
@@ -10259,6 +10306,7 @@ function ItemsTab() {
     if (!(base > 0)) { setErroreDB("Il prezzo base deve essere maggiore di zero."); return; }
     if (ris !== null && ris < base) { setErroreDB("La riserva non può essere inferiore al prezzo base."); return; }
     if (editF.termineIscr && editF.dataInizio && editF.termineIscr > editF.dataInizio) { setErroreDB("Il termine delle iscrizioni non può essere dopo l'apertura della gara."); return; }
+    if (!videoTourValidi(editF.videoUrl, editF.tourUrl)) { setErroreDB("Controlla i link di video e virtual tour."); return; }
     const patch = {
       titolo: (editF.title || "").trim(),
       descrizione: (editF.descrizione || "").trim(),
@@ -10287,7 +10335,9 @@ function ItemsTab() {
       // Solo l'asincrona ha una scadenza: sincrona e mista chiudono sui rilanci
       data_inizio: editF.dataInizio ? new Date(editF.dataInizio).toISOString() : null,
       termine_iscrizioni: editF.termineIscr ? new Date(editF.termineIscr).toISOString() : null,
-      data_fine: editF.auctionType === "asincrona" && editF.dataFine ? new Date(editF.dataFine).toISOString() : null
+      data_fine: editF.auctionType === "asincrona" && editF.dataFine ? new Date(editF.dataFine).toISOString() : null,
+      video_url: (editF.videoUrl || "").trim() || null,
+      matterport_url: (editF.tourUrl || "").trim() || null
     };
     const { data, error } = await getSB().from("auctions")
       .update(patch).eq("id", editF.id).select().single();
@@ -10624,6 +10674,11 @@ function ItemsTab() {
     className: "afg",
     style: { gridColumn: "1/-1" }
   }, /*#__PURE__*/React.createElement("label", { className: "afl" }, "Descrizione"), /*#__PURE__*/React.createElement("textarea", { className: "afi", rows: 3, value: editF.descrizione || "", onChange: e => upd("descrizione", e.target.value) })), /*#__PURE__*/React.createElement("div", {
+    className: "afg",
+    style: { gridColumn: "1/-1" }
+  }, editF.fotoService && editF.fotoService !== "self" && /*#__PURE__*/React.createElement("div", { style: { fontSize: ".72rem", color: "var(--amber-l)", marginBottom: ".3rem" } },
+    "📸 Il venditore ha ordinato a Bidify: " + (editF.fotoService === "foto" ? "servizio fotografico" : editF.fotoService === "tour" ? "virtual tour" : "foto + virtual tour") + " (a pagamento)"),
+  /*#__PURE__*/React.createElement(CampiVideoTour, { scuro: true, video: editF.videoUrl, tour: editF.tourUrl, onVideo: v => upd("videoUrl", v), onTour: v => upd("tourUrl", v) })), /*#__PURE__*/React.createElement("div", {
     className: "afg"
   }, /*#__PURE__*/React.createElement("label", { className: "afl" }, "Categoria"), /*#__PURE__*/React.createElement("select", { className: "afi", value: editF.categoria || "Altro", onChange: e => { upd("categoria", e.target.value); upd("sottocategoria", ""); } }, categorieAdmin().map(c => /*#__PURE__*/React.createElement("option", { key: c, value: c }, c)))), sottocategorieDi(editF.categoria).length > 0 && /*#__PURE__*/React.createElement("div", {
     className: "afg"
@@ -20090,6 +20145,8 @@ function App() {
           sincRestart: a.sinc_restart_min ?? 2,
           imgs: a.foto_urls?.length ? a.foto_urls : [ITEMS[0].img],
           img: a.foto_urls?.[0] || ITEMS[0].img,
+          matterport: a.matterport_url || "",
+          video: a.video_url || "",
           seller: a.venditore_nome || "—",
           sellerId: a.seller_id,
           termineIscrizioni: a.termine_iscrizioni || a.data_inizio || null,
