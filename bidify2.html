@@ -2851,7 +2851,7 @@ function DetailModal({
     style: {
       marginTop: "1rem"
     }
-  }, item.desc), item.cat === "Immobili" && /*#__PURE__*/React.createElement("div", {
+  }, item.desc), /*#__PURE__*/React.createElement(DomandeLotto, { item: item, user: user, sonoVenditore: sonoVenditore, onAccedi: onAccedi }), item.cat === "Immobili" && /*#__PURE__*/React.createElement("div", {
     style: { marginTop: ".6rem" }
   }, /*#__PURE__*/React.createElement(BadgeClasse, {
     classe: item.classeEnergetica
@@ -4486,7 +4486,7 @@ function SellModal({
     for (let i = 0; i < f.photos.length; i++) {
       const dataUrl = f.photos[i];
       const risposta = await fetch(dataUrl);
-      const blob = await risposta.blob();
+      const blob = await pulisciFoto(await risposta.blob());
       const est = (blob.type.split("/")[1] || "jpg").replace("jpeg", "jpg");
       const path = user.id + "/" + Date.now() + "-" + i + "." + est;
       const { error } = await getSB().storage.from("auction-photos")
@@ -15826,7 +15826,7 @@ function ReputazioneAcquirenteAdmin({ userId }) {
 }
 const VOCI_AVVISI = [
   ["Persone", [["iscrizioni", "Nuovo iscritto"], ["venditori", "Nuovo venditore"], ["documenti", "Documento d'identità o visura caricati da verificare"], ["richieste", "Richiesta di correzione dati"]]],
-  ["Lotti", [["lotti", "Nuovo lotto caricato (anche in asta mista)"], ["lotti_revisione", "Lotto da approvare (in revisione)"], ["foto", "Nuova foto proposta dal venditore"], ["visite", "Richiesta di visita a un immobile"]]],
+  ["Lotti", [["lotti", "Nuovo lotto caricato (anche in asta mista)"], ["lotti_revisione", "Lotto da approvare (in revisione)"], ["foto", "Nuova foto proposta dal venditore"], ["visite", "Richiesta di visita a un immobile"], ["domande", "Domanda o richiesta di foto su un lotto (e messaggi bloccati per contatti)"]]],
   ["Aste e pagamenti", [["iscrizioni_asta", "Nuova iscrizione a un'asta"], ["cauzioni", "Cauzione online da verificare"], ["cartacei", "Deposito cartaceo registrato in segreteria"], ["aggiudicazioni", "Lotto aggiudicato (anche con Compra subito)"], ["chiusure", "Asta chiusa senza aggiudicazione"], ["saldi_pagati", "Saldo del prezzo registrato"], ["saldi_scaduti", "Saldo scaduto o decaduto"]]],
   ["Dopo la vendita", [["consegne_contestate", "Consegna contestata"], ["consegne_confermate", "Consegna confermata"], ["recensioni", "Nuova valutazione o risposta da approvare"]]],
   ["Sala e gara", [["sala", "Nuova prenotazione della sala"], ["chat", "Messaggio di un partecipante nella chat di gara"]]]
@@ -16030,6 +16030,135 @@ function NewsletterAdmin() {
     storico.length > 0 && e("div", { style: box }, tit("Invii precedenti"),
       storico.map((x, i) => e("div", { key: i, style: { fontSize: ".78rem", padding: ".35rem 0", borderBottom: "1px solid rgba(253,250,246,.05)" } },
         new Date(x.created_at).toLocaleString("it-IT", { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" }), " · ", e("strong", null, x.oggetto), " · ", x.destinatari, " destinatari", x.inviata_da ? " · " + x.inviata_da : ""))));
+}
+
+// ── Domande sul lotto e richieste di foto ─────────────────────────
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+function pulisciErr(m) { return String(m || "").replace(/^.*?:\s*(?=[A-ZÈ])/, ""); }
+function DomandeLotto({ item, user, sonoVenditore, onAccedi }) {
+  const e = React.createElement;
+  const [lista, setLista] = React.useState(null);
+  const [testo, setTesto] = React.useState("");
+  const [tipo, setTipo] = React.useState("domanda");
+  const [msg, setMsg] = React.useState("");
+  const [busy, setBusy] = React.useState(false);
+  const [risposte, setRisposte] = React.useState({});
+  const valido = item && UUID_RE.test(String(item.id || ""));
+  const carica = React.useCallback(() => {
+    if (!window.supabase || !valido) return;
+    getSB().rpc("domande_lotto", { p_auction: item.id }).then(({ data }) => setLista(data || []));
+  }, [item && item.id]);
+  React.useEffect(() => { carica(); }, [carica]);
+  if (!valido) return null;
+  const puoRispondere = sonoVenditore || (user && user.isAdmin);
+  const aperto = !["conclusa", "aggiudicata", "annullata", "rifiutata"].includes(item.status);
+  const invia = async () => {
+    setMsg("");
+    if (testo.trim().length < 3) { setMsg("❌ Scrivi la tua " + (tipo === "foto" ? "richiesta" : "domanda") + "."); return; }
+    setBusy(true);
+    const { data, error } = await getSB().rpc("fai_domanda", { p_auction: item.id, p_testo: testo.trim(), p_tipo: tipo });
+    setBusy(false);
+    if (error) { setMsg("❌ " + pulisciErr(error.message)); return; }
+    if (data && data.esito === "bloccata") { setMsg("❌ Il messaggio non è stato pubblicato perché contiene " + data.motivo + ". Per regolamento non si possono scambiare recapiti: venditore e acquirenti comunicano solo tramite Bidify."); return; }
+    setTesto(""); setMsg(tipo === "foto" ? "✓ Richiesta inviata: il venditore riceve un avviso. Le nuove foto compariranno nella galleria dopo il controllo di Bidify." : "✓ Domanda pubblicata: il venditore riceve un avviso e ti arriverà una mail con la risposta.");
+    carica();
+  };
+  const rispondi = async id => {
+    const t = (risposte[id] || "").trim();
+    if (t.length < 2) return;
+    const { data, error } = await getSB().rpc("rispondi_domanda", { p_id: id, p_testo: t });
+    if (error) { setMsg("❌ " + pulisciErr(error.message)); return; }
+    if (data && data.esito === "bloccata") { setMsg("❌ Risposta non pubblicata: contiene " + data.motivo + ". Non è consentito scambiare recapiti."); return; }
+    setRisposte({ ...risposte, [id]: "" }); setMsg("✓ Risposta pubblicata."); carica();
+  };
+  const data = d => new Date(d).toLocaleDateString("it-IT", { day: "2-digit", month: "2-digit", year: "numeric" });
+  const fotoAperte = (lista || []).filter(d => d.tipo === "foto" && !d.risposta).length;
+  return e("div", { className: "domande-lotto", style: { marginTop: "1.4rem", borderTop: "1px solid var(--border)", paddingTop: "1rem" } },
+    e("div", { style: { fontFamily: "'Cormorant Garamond',Georgia,serif", fontSize: "1.25rem", color: "var(--char)", marginBottom: ".2rem" } }, "💬 Domande e risposte", lista && lista.length ? " (" + lista.length + ")" : ""),
+    e("div", { style: { fontSize: ".72rem", color: "var(--muted)", marginBottom: ".7rem" } }, "Domande e risposte sono pubbliche: tutti gli offerenti hanno le stesse informazioni. Non è consentito scambiare recapiti."),
+    fotoAperte > 0 && e("div", { style: { fontSize: ".76rem", padding: ".45rem .7rem", background: "var(--amber-p)", borderRadius: "3px", marginBottom: ".7rem" } }, "📷 ", fotoAperte === 1 ? "C'è una richiesta di foto in attesa di risposta del venditore." : "Ci sono " + fotoAperte + " richieste di foto in attesa di risposta del venditore."),
+    lista === null ? e("div", { style: { fontSize: ".78rem", color: "var(--muted)" } }, "Carico…") :
+      lista.length === 0 ? e("div", { style: { fontSize: ".8rem", color: "var(--muted)", marginBottom: ".6rem" } }, "Ancora nessuna domanda.") :
+      lista.map(d => e("div", { key: d.id, style: { padding: ".6rem 0", borderBottom: "1px solid var(--border)", fontSize: ".84rem" } },
+        e("div", { style: { fontSize: ".68rem", color: "var(--muted)" } }, d.tipo === "foto" ? "📷 Richiesta di foto · " : "❓ ", d.autore, d.mia ? " (tu)" : "", " · ", data(d.created_at)),
+        e("div", { style: { margin: ".15rem 0 .3rem", color: "var(--char)" } }, d.testo),
+        d.risposta ? e("div", { style: { marginLeft: ".8rem", paddingLeft: ".6rem", borderLeft: "2px solid var(--amber)", color: "var(--char)" } },
+            e("div", { style: { fontSize: ".66rem", color: "var(--amber)", textTransform: "uppercase", letterSpacing: ".06em" } }, d.risposta_di === "venditore" ? "Risposta del venditore" : "Risposta di Bidify", " · ", data(d.risposta_at)),
+            d.risposta) :
+          puoRispondere ? e("div", { style: { display: "flex", gap: ".4rem", marginLeft: ".8rem" } },
+            e("input", { value: risposte[d.id] || "", onChange: x => setRisposte({ ...risposte, [d.id]: x.target.value }), placeholder: d.tipo === "foto" ? "Rispondi, oppure carica le foto da Le mie aste" : "Scrivi la risposta", maxLength: 1500, style: { flex: 1, padding: ".4rem .6rem", border: "1px solid var(--border)", borderRadius: "3px", fontFamily: "inherit", fontSize: ".8rem" } }),
+            e("button", { className: "btn-primary", style: { padding: ".4rem .8rem", fontSize: ".72rem" }, onClick: () => rispondi(d.id) }, "Rispondi")) :
+          e("div", { style: { marginLeft: ".8rem", fontSize: ".72rem", color: "var(--muted)", fontStyle: "italic" } }, "In attesa di risposta"))),
+    aperto && !sonoVenditore && (!user || !user.id ?
+      e("div", { style: { marginTop: ".8rem", fontSize: ".8rem" } }, e("button", { className: "bag", onClick: onAccedi, style: { padding: ".45rem .9rem" } }, "Accedi per fare una domanda")) :
+      e("div", { style: { marginTop: ".8rem" } },
+        e("div", { style: { display: "flex", gap: ".4rem", marginBottom: ".4rem" } },
+          [["domanda", "❓ Fai una domanda"], ["foto", "📷 Chiedi altre foto"]].map(([k, l]) => e("button", { key: k, type: "button", onClick: () => setTipo(k),
+            style: { padding: ".35rem .7rem", fontSize: ".74rem", borderRadius: "3px", cursor: "pointer", border: "1px solid " + (tipo === k ? "var(--amber)" : "var(--border)"), background: tipo === k ? "var(--amber-p)" : "transparent", color: "var(--char)", fontFamily: "inherit" } }, l))),
+        e("textarea", { value: testo, onChange: x => setTesto(x.target.value), rows: 3, maxLength: 500, placeholder: tipo === "foto" ? "Cosa vorresti vedere? Es. il retro, l'etichetta, il difetto sullo spigolo…" : "Scrivi la tua domanda al venditore",
+          style: { width: "100%", boxSizing: "border-box", padding: ".55rem .7rem", border: "1px solid var(--border)", borderRadius: "3px", fontFamily: "inherit", fontSize: ".84rem" } }),
+        e("div", { style: { display: "flex", justifyContent: "space-between", alignItems: "center", marginTop: ".35rem", gap: ".6rem" } },
+          e("span", { style: { fontSize: ".66rem", color: "var(--muted)" } }, testo.length, "/500 · Il tuo nome non viene mostrato"),
+          e("button", { className: "btn-primary", disabled: busy, onClick: invia, style: { padding: ".45rem 1rem" } }, busy ? "Invio…" : "Invia")))),
+    msg && e("div", { style: { marginTop: ".5rem", fontSize: ".78rem", color: msg.startsWith("✓") ? "var(--green)" : "#C0392B" } }, msg));
+}
+// Elenco per il venditore (profilo) e per l'admin (tab "Domande")
+function DomandeGestione({ admin }) {
+  const e = React.createElement;
+  const [lista, setLista] = React.useState(null);
+  const [risposte, setRisposte] = React.useState({});
+  const [filtro, setFiltro] = React.useState("aperte");
+  const [msg, setMsg] = React.useState("");
+  const carica = () => { if (window.supabase) getSB().rpc("domande_da_gestire").then(({ data, error }) => { if (error) setMsg("❌ " + error.message); setLista(data || []); }); };
+  React.useEffect(carica, []);
+  const rispondi = async id => {
+    const t = (risposte[id] || "").trim(); if (t.length < 2) return;
+    const { data, error } = await getSB().rpc("rispondi_domanda", { p_id: id, p_testo: t });
+    if (error) { setMsg("❌ " + pulisciErr(error.message)); return; }
+    if (data && data.esito === "bloccata") { setMsg("❌ Risposta non pubblicata: contiene " + data.motivo + "."); return; }
+    setRisposte({ ...risposte, [id]: "" }); setMsg("✓ Risposta pubblicata."); carica();
+  };
+  const rimuovi = async id => {
+    if (!(await chiediDialogo({ titolo: "Rimuovere questa domanda?", testo: "Non sarà più visibile nella scheda del lotto.", confermaTesto: "Rimuovi", pericolo: true }))) return;
+    const { error } = await getSB().rpc("rimuovi_domanda", { p_id: id });
+    if (error) { setMsg("❌ " + error.message); return; } carica();
+  };
+  const scuro = !!admin;
+  const col = scuro ? "var(--warm)" : "var(--char)", muted = scuro ? "rgba(253,250,246,.5)" : "var(--muted)", bordo = scuro ? "rgba(253,250,246,.1)" : "var(--border)";
+  const l = (lista || []).filter(d => filtro === "tutte" ? true : filtro === "bloccate" ? d.stato === "bloccata" : d.stato === "pubblicata" && !d.risposta);
+  const nAperte = (lista || []).filter(d => d.stato === "pubblicata" && !d.risposta).length;
+  const nBlocc = (lista || []).filter(d => d.stato === "bloccata").length;
+  if (!admin && lista && nAperte === 0) return null;
+  return e("div", { style: { color: col, marginTop: admin ? 0 : "1rem", padding: admin ? 0 : ".9rem 1rem", border: admin ? "none" : "1px solid var(--amber)", borderRadius: "3px", background: admin ? "transparent" : "var(--amber-p)" } },
+    e("div", { style: { fontFamily: "'Cormorant Garamond',serif", fontSize: admin ? "1.4rem" : "1.1rem", marginBottom: ".3rem" } }, admin ? "❓ Domande sui lotti" : "💬 Domande sui tuoi lotti in attesa di risposta (" + nAperte + ")"),
+    admin && e("div", { style: { display: "flex", gap: ".4rem", margin: ".4rem 0 .8rem", flexWrap: "wrap" } },
+      [["aperte", "Senza risposta (" + nAperte + ")"], ["bloccate", "Bloccate per contatti (" + nBlocc + ")"], ["tutte", "Tutte"]].map(([k, t]) => e("button", { key: k, className: "bag", onClick: () => setFiltro(k), style: { padding: ".3rem .7rem", fontSize: ".72rem", borderColor: filtro === k ? "var(--amber)" : undefined } }, t))),
+    msg && e("div", { style: { fontSize: ".78rem", marginBottom: ".5rem", color: msg.startsWith("✓") ? "#6fcf97" : "#e05c4e" } }, msg),
+    lista === null ? "Carico…" : l.length === 0 ? e("div", { style: { fontSize: ".8rem", color: muted } }, "Niente da mostrare.") :
+    l.map(d => e("div", { key: d.id, style: { padding: ".6rem 0", borderBottom: "1px solid " + bordo, fontSize: ".82rem" } },
+      e("div", { style: { fontSize: ".68rem", color: muted } }, d.tipo === "foto" ? "📷 Richiesta di foto" : "❓ Domanda", " · ", d.titolo, " · ", d.autore, " · ", new Date(d.created_at).toLocaleString("it-IT", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })),
+      e("div", { style: { margin: ".2rem 0 .35rem" } }, d.testo),
+      d.stato === "bloccata" ? e("div", { style: { fontSize: ".72rem", color: "#e05c4e" } }, "⛔ Bloccata: conteneva ", d.motivo_blocco, ". Non è stata pubblicata.") :
+      d.stato === "rimossa" ? e("div", { style: { fontSize: ".72rem", color: muted } }, "Rimossa dall'amministrazione") :
+      d.risposta ? e("div", { style: { fontSize: ".78rem", paddingLeft: ".6rem", borderLeft: "2px solid var(--amber)" } }, d.risposta) :
+      e("div", { style: { display: "flex", gap: ".4rem", flexWrap: "wrap" } },
+        e("input", { value: risposte[d.id] || "", onChange: x => setRisposte({ ...risposte, [d.id]: x.target.value }), placeholder: d.tipo === "foto" ? "Rispondi, oppure carica le foto dal lotto qui sotto" : "Scrivi la risposta (sarà pubblica)", maxLength: 1500,
+          style: { flex: "1 1 240px", padding: ".4rem .6rem", border: "1px solid " + bordo, borderRadius: "3px", fontFamily: "inherit", fontSize: ".8rem", background: scuro ? "rgba(253,250,246,.06)" : "#fff", color: col } }),
+        e("button", { className: admin ? "baf" : "btn-primary", style: { padding: ".4rem .8rem", fontSize: ".72rem" }, onClick: () => rispondi(d.id) }, admin ? "Rispondi come Bidify" : "Rispondi"),
+        admin && e("button", { className: "bag", style: { padding: ".4rem .7rem", fontSize: ".72rem" }, onClick: () => rimuovi(d.id) }, "Rimuovi")))));
+}
+
+// Ricodifica le foto: toglie i dati nascosti (GPS, modello del telefono, autore) e ridimensiona
+async function pulisciFoto(file) {
+  try {
+    if (!/^image\/(jpeg|png|webp|heic|heif)$/i.test(file.type || "")) return file;
+    const bmp = await createImageBitmap(file, { imageOrientation: "from-image" });
+    const max = 2400, k = Math.min(1, max / Math.max(bmp.width, bmp.height));
+    const c = document.createElement("canvas"); c.width = Math.round(bmp.width * k); c.height = Math.round(bmp.height * k);
+    c.getContext("2d").drawImage(bmp, 0, 0, c.width, c.height);
+    const blob = await new Promise(r => c.toBlob(r, "image/jpeg", 0.88));
+    return blob || file;
+  } catch (e) { return file; }
 }
 
 function AdminPanel({
@@ -16518,7 +16647,7 @@ function AdminPanel({
   }, n)))), /*#__PURE__*/React.createElement("div", {
     style: { display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(150px, 1fr))", gap: ".8rem", marginBottom: "2rem" }
   }, [["Aste", [["items", "🔨 Lotti"], ["immobili", "🏠 Immobili"], ["categorie", "🏷 Categorie"]]],
-      ["Persone", [["users", "👥 Iscritti"], ["verifiche", "🪪 Verifiche"], ["richieste", "✉ Richieste"], ["recensioni", "⭐ Recensioni" + (stats && stats.recensioni ? " (" + stats.recensioni + ")" : "")], ["newsletter", "📣 Newsletter"]]],
+      ["Persone", [["users", "👥 Iscritti"], ["verifiche", "🪪 Verifiche"], ["richieste", "✉ Richieste"], ["recensioni", "⭐ Recensioni" + (stats && stats.recensioni ? " (" + stats.recensioni + ")" : "")], ["newsletter", "📣 Newsletter"], ["domande", "❓ Domande"]]],
       ["Pagamenti", [["cauzione", "🔐 Cauzioni"], ["saldi", "💶 Saldi"], ["contabilita", "📋 Contabilità"]]],
       ["Sistema", [["settings", "⚙️ Impostazioni"], ["royalties", "📈 Royalties"], ["log", "📜 Log attività"]]]].map(([gruppo, voci]) => /*#__PURE__*/React.createElement("div", {
     key: gruppo,
@@ -17121,7 +17250,7 @@ function AdminPanel({
       fontSize: ".72rem"
     },
     onClick: () => setResetEmailSent(false)
-  }, "Invia di nuovo")))))), tab === "royalties" && /*#__PURE__*/React.createElement(RoyaltiesTab, null), tab === "log" && /*#__PURE__*/React.createElement(RegistroTab, null), tab === "cauzione" && /*#__PURE__*/React.createElement(CauzioneTab, null), tab === "richieste" && /*#__PURE__*/React.createElement(RichiesteTab, null), tab === "saldi" && /*#__PURE__*/React.createElement(SaldiTab, null), tab === "verifiche" && /*#__PURE__*/React.createElement(VerificheTab, null), tab === "categorie" && /*#__PURE__*/React.createElement(CategorieTab, null), tab === "immobili" && /*#__PURE__*/React.createElement(ImmobiliTab, null), tab === "contabilita" && /*#__PURE__*/React.createElement(ContabilitaTab, null), tab === "recensioni" && /*#__PURE__*/React.createElement(RecensioniAdmin, null), tab === "newsletter" && /*#__PURE__*/React.createElement(NewsletterAdmin, null), tab === "settings" && /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement(AvvisiAdminImpostazioni, null), /*#__PURE__*/React.createElement("div", {
+  }, "Invia di nuovo")))))), tab === "royalties" && /*#__PURE__*/React.createElement(RoyaltiesTab, null), tab === "log" && /*#__PURE__*/React.createElement(RegistroTab, null), tab === "cauzione" && /*#__PURE__*/React.createElement(CauzioneTab, null), tab === "richieste" && /*#__PURE__*/React.createElement(RichiesteTab, null), tab === "saldi" && /*#__PURE__*/React.createElement(SaldiTab, null), tab === "verifiche" && /*#__PURE__*/React.createElement(VerificheTab, null), tab === "categorie" && /*#__PURE__*/React.createElement(CategorieTab, null), tab === "immobili" && /*#__PURE__*/React.createElement(ImmobiliTab, null), tab === "contabilita" && /*#__PURE__*/React.createElement(ContabilitaTab, null), tab === "recensioni" && /*#__PURE__*/React.createElement(RecensioniAdmin, null), tab === "newsletter" && /*#__PURE__*/React.createElement(NewsletterAdmin, null), tab === "domande" && /*#__PURE__*/React.createElement(DomandeGestione, { admin: true }), tab === "settings" && /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement(AvvisiAdminImpostazioni, null), /*#__PURE__*/React.createElement("div", {
     className: "admtitle"
   }, "Impostazioni piattaforma"), /*#__PURE__*/React.createElement("p", {
     style: {
@@ -18117,7 +18246,9 @@ const coloreStato = s => s === "attiva" || s === "approvata" || s === "aggiudica
 const MAX_FOTO_LOTTO = 10;
 async function caricaFotoLotto(file, userId) {
   if (!/^image\//.test(file.type)) throw new Error("«" + file.name + "» non è un'immagine.");
-  if (file.size > 10 * 1024 * 1024) throw new Error("«" + file.name + "» supera 10 MB.");
+  if (file.size > 25 * 1024 * 1024) throw new Error("«" + file.name + "» supera 25 MB.");
+  const nome = file.name; file = await pulisciFoto(file);
+  if (file.size > 10 * 1024 * 1024) throw new Error("«" + nome + "» supera 10 MB.");
   const est = (file.type.split("/")[1] || "jpg").replace("jpeg", "jpg");
   const path = userId + "/" + Date.now() + "-" + Math.random().toString(36).slice(2, 8) + "." + est;
   const { error } = await getSB().storage.from("auction-photos").upload(path, file, { contentType: file.type, upsert: false });
@@ -19314,7 +19445,7 @@ function ProfileModal({
     }
   }, "Iscritto dal ", new Date(base.created_at).toLocaleDateString("it-IT")), /*#__PURE__*/React.createElement(VerificaAccount, {
     user: { id: base.id || user?.id }
-  }), /*#__PURE__*/React.createElement(NewsletterProfilo, null)), scheda === "vendo" && /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement("div", {
+  }), /*#__PURE__*/React.createElement(NewsletterProfilo, null)), scheda === "vendo" && /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement(DomandeGestione, { admin: false }), /*#__PURE__*/React.createElement("div", {
     style: { fontSize: ".66rem", letterSpacing: ".1em", textTransform: "uppercase", color: "var(--muted)", margin: "1.2rem 0 .6rem" }
   }, "Le mie aste"), /*#__PURE__*/React.createElement(MieAste, {
     userId: base.id || user?.id,
