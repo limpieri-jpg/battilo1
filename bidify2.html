@@ -15953,6 +15953,39 @@ function VisiteAdmin() {
           (d.dispositivi || []).map(p => e("div", { key: p.d, style: { display: "flex", justifyContent: "space-between", fontSize: ".76rem", color: "rgba(253,250,246,.75)", padding: ".25rem 0" } },
             e("span", null, p.d === "mobile" ? "Telefono / tablet" : p.d === "desktop" ? "Computer" : p.d), e("span", null, p.n)))))));
 }
+function ServizioAIAdmin() {
+  const e = React.createElement;
+  const [st, setSt] = React.useState(null);
+  const [data, setData] = React.useState("");
+  const [msg, setMsg] = React.useState("");
+  const carica = React.useCallback(() => {
+    if (!window.supabase) return;
+    getSB().rpc("stato_ai").then(({ data: d, error }) => { if (error) setMsg(error.message); else { setSt(d); setData(d && d.scadenza || ""); } });
+  }, []);
+  React.useEffect(carica, [carica]);
+  const salva = async () => {
+    const { error } = await getSB().rpc("imposta_scadenza_ai", { p_data: data || null });
+    setMsg(error ? "Non salvato: " + error.message : "Scadenza aggiornata.");
+    if (!error) carica();
+  };
+  if (!st) return null;
+  const g = st.giorni;
+  const colore = g == null ? "rgba(253,250,246,.5)" : g < 0 ? "#e07070" : g <= 30 ? "var(--amber-l)" : "#7ecba0";
+  return e("div", { style: { border: "1px solid rgba(253,250,246,.1)", borderRadius: "3px", padding: ".9rem 1rem", marginBottom: "1.6rem", background: "rgba(253,250,246,.03)" } },
+    e("div", { className: "admtitle", style: { marginTop: 0 } }, "✨ Servizio AI (Migliora con AI)"),
+    e("div", { style: { fontSize: ".8rem", color: colore, marginBottom: ".4rem" } },
+      g == null ? "Scadenza della chiave non indicata." : g < 0 ? "⚠ La chiave è SCADUTA dal " + new Date(st.scadenza).toLocaleDateString("it-IT") + ": il tasto non funziona finché non la rinnovi."
+        : "Chiave Anthropic valida fino al " + new Date(st.scadenza).toLocaleDateString("it-IT") + " (" + g + (g === 1 ? " giorno" : " giorni") + ")."),
+    e("div", { style: { fontSize: ".76rem", color: "rgba(253,250,246,.6)" } },
+      "Utilizzi: oggi " + st.oggi + " · questo mese " + st.mese + " (" + st.utenti_mese + (st.utenti_mese === 1 ? " utente" : " utenti") + ") · in totale " + st.totale + "."),
+    e("div", { style: { fontSize: ".72rem", color: "rgba(253,250,246,.4)", marginTop: ".35rem", lineHeight: 1.5 } },
+      "La chiave non è mai qui: sta solo nei segreti di Supabase (ANTHROPIC_API_KEY). Ti arriva una mail 30, 15, 7 e 1 giorno prima della scadenza. Costi e limite di spesa si controllano nella Claude Console."),
+    e("div", { style: { display: "flex", gap: ".5rem", alignItems: "center", marginTop: ".6rem", flexWrap: "wrap" } },
+      e("label", { className: "afl", style: { margin: 0 } }, "Scadenza dopo il rinnovo"),
+      e("input", { className: "afi", type: "date", value: data, onChange: ev => setData(ev.target.value), style: { width: "auto" } }),
+      e("button", { className: "bag", style: { fontSize: ".72rem", padding: ".3rem .75rem" }, onClick: salva }, "Salva"),
+      msg && e("span", { style: { fontSize: ".72rem", color: "rgba(253,250,246,.6)" } }, msg)));
+}
 function PenaliAdmin() {
   const e = React.createElement;
   const [righe, setRighe] = React.useState(null);
@@ -17582,7 +17615,7 @@ function AdminPanel({
       fontSize: ".72rem"
     },
     onClick: () => setResetEmailSent(false)
-  }, "Invia di nuovo")))))), tab === "royalties" && /*#__PURE__*/React.createElement(RoyaltiesTab, null), tab === "log" && /*#__PURE__*/React.createElement(RegistroTab, null), tab === "cauzione" && /*#__PURE__*/React.createElement(CauzioneTab, null), tab === "richieste" && /*#__PURE__*/React.createElement(RichiesteTab, null), tab === "saldi" && /*#__PURE__*/React.createElement(SaldiTab, null), tab === "verifiche" && /*#__PURE__*/React.createElement(VerificheTab, null), tab === "categorie" && /*#__PURE__*/React.createElement(CategorieTab, null), tab === "immobili" && /*#__PURE__*/React.createElement(ImmobiliTab, null), tab === "contabilita" && /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement(ContabilitaTab, null), /*#__PURE__*/React.createElement(PenaliAdmin, null)), tab === "recensioni" && /*#__PURE__*/React.createElement(RecensioniAdmin, null), tab === "newsletter" && /*#__PURE__*/React.createElement(NewsletterAdmin, null), tab === "domande" && /*#__PURE__*/React.createElement(DomandeGestione, { admin: true }), tab === "visite" && /*#__PURE__*/React.createElement(VisiteAdmin, null), tab === "settings" && /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement(AvvisiAdminImpostazioni, null), /*#__PURE__*/React.createElement("div", {
+  }, "Invia di nuovo")))))), tab === "royalties" && /*#__PURE__*/React.createElement(RoyaltiesTab, null), tab === "log" && /*#__PURE__*/React.createElement(RegistroTab, null), tab === "cauzione" && /*#__PURE__*/React.createElement(CauzioneTab, null), tab === "richieste" && /*#__PURE__*/React.createElement(RichiesteTab, null), tab === "saldi" && /*#__PURE__*/React.createElement(SaldiTab, null), tab === "verifiche" && /*#__PURE__*/React.createElement(VerificheTab, null), tab === "categorie" && /*#__PURE__*/React.createElement(CategorieTab, null), tab === "immobili" && /*#__PURE__*/React.createElement(ImmobiliTab, null), tab === "contabilita" && /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement(ContabilitaTab, null), /*#__PURE__*/React.createElement(PenaliAdmin, null)), tab === "recensioni" && /*#__PURE__*/React.createElement(RecensioniAdmin, null), tab === "newsletter" && /*#__PURE__*/React.createElement(NewsletterAdmin, null), tab === "domande" && /*#__PURE__*/React.createElement(DomandeGestione, { admin: true }), tab === "visite" && /*#__PURE__*/React.createElement(VisiteAdmin, null), tab === "settings" && /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement(ServizioAIAdmin, null), /*#__PURE__*/React.createElement(AvvisiAdminImpostazioni, null), /*#__PURE__*/React.createElement("div", {
     className: "admtitle"
   }, "Impostazioni piattaforma"), /*#__PURE__*/React.createElement("p", {
     style: {
