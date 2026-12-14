@@ -15958,9 +15958,11 @@ function ServizioAIAdmin() {
   const [st, setSt] = React.useState(null);
   const [data, setData] = React.useState("");
   const [msg, setMsg] = React.useState("");
+  const [cred, setCred] = React.useState("");
+  const [soglia, setSoglia] = React.useState("10");
   const carica = React.useCallback(() => {
     if (!window.supabase) return;
-    getSB().rpc("stato_ai").then(({ data: d, error }) => { if (error) setMsg(error.message); else { setSt(d); setData(d && d.scadenza || ""); } });
+    getSB().rpc("stato_ai").then(({ data: d, error }) => { if (error) setMsg(error.message); else { setSt(d); setData(d && d.scadenza || ""); if (d && d.credito && d.credito.soglia != null) setSoglia(String(d.credito.soglia)); } });
   }, []);
   React.useEffect(carica, [carica]);
   const salva = async () => {
@@ -15968,8 +15970,18 @@ function ServizioAIAdmin() {
     setMsg(error ? "Non salvato: " + error.message : "Scadenza aggiornata.");
     if (!error) carica();
   };
+  const salvaCredito = async () => {
+    const v = Number(String(cred).replace(",", ".")), so = Number(String(soglia).replace(",", "."));
+    if (!(v >= 0) || !(so >= 0) || cred === "") { setMsg("Scrivi il saldo che vedi nella Claude Console."); return; }
+    const { error } = await getSB().rpc("imposta_credito_ai", { p_credito: v, p_soglia: so });
+    setMsg(error ? "Non salvato: " + error.message : "Saldo registrato: da ora conto le spese da qui.");
+    if (!error) { setCred(""); carica(); }
+  };
   if (!st) return null;
   const g = st.giorni;
+  const cr = st.credito || {};
+  const usd = v => Number(v || 0).toLocaleString("it-IT", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + " $";
+  const basso = cr.credito != null && Number(cr.residuo) < Number(cr.soglia);
   const colore = g == null ? "rgba(253,250,246,.5)" : g < 0 ? "#e07070" : g <= 30 ? "var(--amber-l)" : "#7ecba0";
   return e("div", { style: { border: "1px solid rgba(253,250,246,.1)", borderRadius: "3px", padding: ".9rem 1rem", marginBottom: "1.6rem", background: "rgba(253,250,246,.03)" } },
     e("div", { className: "admtitle", style: { marginTop: 0 } }, "✨ Servizio AI (Migliora con AI)"),
@@ -15977,9 +15989,18 @@ function ServizioAIAdmin() {
       g == null ? "Scadenza della chiave non indicata." : g < 0 ? "⚠ La chiave è SCADUTA dal " + new Date(st.scadenza).toLocaleDateString("it-IT") + ": il tasto non funziona finché non la rinnovi."
         : "Chiave Anthropic valida fino al " + new Date(st.scadenza).toLocaleDateString("it-IT") + " (" + g + (g === 1 ? " giorno" : " giorni") + ")."),
     e("div", { style: { fontSize: ".76rem", color: "rgba(253,250,246,.6)" } },
-      "Utilizzi: oggi " + st.oggi + " · questo mese " + st.mese + " (" + st.utenti_mese + (st.utenti_mese === 1 ? " utente" : " utenti") + ") · in totale " + st.totale + "."),
+      "Utilizzi: oggi " + st.oggi + " · questo mese " + st.mese + " (" + st.utenti_mese + (st.utenti_mese === 1 ? " utente" : " utenti") + ", circa " + usd(st.costo_mese) + ") · in totale " + st.totale + "."),
+    e("div", { style: { fontSize: ".8rem", color: cr.credito == null ? "rgba(253,250,246,.5)" : basso ? "#e07070" : "#7ecba0", marginTop: ".5rem" } },
+      cr.credito == null ? "Credito Anthropic non indicato: scrivi qui sotto il saldo che vedi nella Claude Console (Billing)."
+        : (basso ? "⚠ Credito quasi finito: ricarica nella Claude Console. " : "") + "Credito stimato: circa " + usd(cr.residuo) + " (saldo " + usd(cr.credito) + " del " + new Date(cr.dal).toLocaleDateString("it-IT") + ", spesi da allora " + usd(cr.speso) + "; avviso sotto " + usd(cr.soglia) + ")."),
+    e("div", { style: { display: "flex", gap: ".5rem", alignItems: "center", marginTop: ".45rem", flexWrap: "wrap" } },
+      e("label", { className: "afl", style: { margin: 0 } }, "Saldo Console ($)"),
+      e("input", { className: "afi", inputMode: "decimal", value: cred, placeholder: "es. 20,00", onChange: ev => setCred(ev.target.value), style: { width: "6.5rem" } }),
+      e("label", { className: "afl", style: { margin: 0 } }, "Avvisami sotto ($)"),
+      e("input", { className: "afi", inputMode: "decimal", value: soglia, onChange: ev => setSoglia(ev.target.value), style: { width: "4.5rem" } }),
+      e("button", { className: "bag", style: { fontSize: ".72rem", padding: ".3rem .75rem" }, onClick: salvaCredito }, "Registra saldo")),
     e("div", { style: { fontSize: ".72rem", color: "rgba(253,250,246,.4)", marginTop: ".35rem", lineHeight: 1.5 } },
-      "La chiave non è mai qui: sta solo nei segreti di Supabase (ANTHROPIC_API_KEY). Ti arriva una mail 30, 15, 7 e 1 giorno prima della scadenza. Costi e limite di spesa si controllano nella Claude Console."),
+      "La chiave non è mai qui: sta solo nei segreti di Supabase (ANTHROPIC_API_KEY). Ti arriva una mail 30, 15, 7 e 1 giorno prima della scadenza e quando il credito stimato scende sotto la soglia. La stima conta solo le richieste di Bidify: il saldo vero è quello della Console, aggiornalo qui a ogni ricarica."),
     e("div", { style: { display: "flex", gap: ".5rem", alignItems: "center", marginTop: ".6rem", flexWrap: "wrap" } },
       e("label", { className: "afl", style: { margin: 0 } }, "Scadenza dopo il rinnovo"),
       e("input", { className: "afi", type: "date", value: data, onChange: ev => setData(ev.target.value), style: { width: "auto" } }),
