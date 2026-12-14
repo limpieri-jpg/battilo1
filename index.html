@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bidify.it — Aste online tra privati · Prossimamente</title>
+<meta name="description" content="Bidify.it: aste online tra privati, con la serietà delle aste giudiziarie. Un servizio di Pro.Ges.S. S.r.l. — Lecco. Prossimamente online.">
+<meta property="og:title" content="Bidify.it — Prossimamente">
+<meta property="og:description" content="Aste online tra privati, con la serietà delle aste giudiziarie. Un servizio di Pro.Ges.S. S.r.l.">
+<meta name="theme-color" content="#14110c">
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%}
+body{min-height:100vh;display:flex;flex-direction:column;background:#14110c;color:#efe6d2;
+ font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+ background-image:radial-gradient(ellipse 80% 60% at 50% 0%,rgba(201,168,76,.16),transparent 70%);background-repeat:no-repeat}
+main{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:48px 22px}
+.logo{width:min(340px,78vw);height:auto;margin-bottom:34px}
+.tag{font-size:12px;letter-spacing:.32em;text-transform:uppercase;color:#C9A84C;margin-bottom:18px}
+h1{font-family:Georgia,"Times New Roman",serif;font-weight:400;font-size:clamp(30px,5.4vw,50px);line-height:1.15;max-width:760px}
+h1 em{font-style:italic;color:#E8C97A}
+p.lead{margin-top:20px;max-width:560px;font-size:17px;line-height:1.6;color:#cfc4ab}
+.rule{width:64px;height:1px;background:#C9A84C;opacity:.5;margin:38px auto}
+form{display:flex;gap:10px;flex-wrap:wrap;justify-content:center;width:100%;max-width:520px}
+input[type=email]{flex:1 1 260px;padding:14px 16px;border-radius:10px;border:1px solid rgba(201,168,76,.45);background:rgba(255,255,255,.04);color:#efe6d2;font-size:16px;outline:none}
+input[type=email]:focus{border-color:#E8C97A;background:rgba(255,255,255,.07)}
+button{padding:14px 22px;border:0;border-radius:10px;font-size:16px;font-weight:600;cursor:pointer;color:#1b1508;
+ background:linear-gradient(135deg,#F1D78A,#C9A13E 55%,#9C7425)}
+button:disabled{opacity:.6;cursor:default}
+.small{margin-top:12px;font-size:13px;color:#9d927b;max-width:520px;line-height:1.5}
+.msg{margin-top:16px;min-height:22px;font-size:15px}
+.ok{color:#a6d49a} .err{color:#f0a08a}
+footer{padding:26px 20px 30px;text-align:center;font-size:13px;color:#8f856f;line-height:1.7;border-top:1px solid rgba(201,168,76,.15)}
+footer a{color:#C9A84C;text-decoration:none}
+</style>
+</head>
+<body>
+<main>
+ <svg class="logo" viewBox="0 0 340 80" role="img" aria-label="Bidify.it" xmlns="http://www.w3.org/2000/svg"><defs><linearGradient id="lgbc7udrm" gradientUnits="userSpaceOnUse" x1="4" y1="0" x2="64" y2="64"><stop offset="0" stop-color="#F1D78A"></stop><stop offset="0.55" stop-color="#C9A13E"></stop><stop offset="1" stop-color="#9C7425"></stop></linearGradient><linearGradient id="lgbc7udrt" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0" stop-color="#E8C97A"></stop><stop offset="0.45" stop-color="#C9A84C"></stop><stop offset="1" stop-color="#A07830"></stop></linearGradient></defs><g transform="translate(-3.155,-3.045) scale(1.15)"><g transform="translate(0 6)"><path d="M12 18 V50 M12 18 H22 A8 8 0 0 1 22 34 H12 M12 34 H25 A8 8 0 0 1 25 50 H12 M40.6 13 L52 24.4" fill="none" stroke="url(#lgbc7udrm)" stroke-width="4.6" stroke-linecap="round" stroke-linejoin="round"></path><g transform="translate(37.8 10.2) rotate(-45)" fill="url(#lgbc7udrm)"><rect x="-7" y="-3.5" width="14" height="7" rx="1.5"></rect><rect x="-10.5" y="-5" width="4.5" height="10" rx="1.6"></rect><rect x="6" y="-5" width="4.5" height="10" rx="1.6"></rect></g></g></g><line x1="72" y1="18" x2="72" y2="72" stroke="#C9A84C" stroke-width="0.8" opacity="0.35"></line><text x="84" y="64" font-family="Georgia,'Times New Roman',serif" font-size="42" font-weight="400" letter-spacing="1.5" fill="url(#lgbc7udrt)">Bidify.it</text></svg>
+ <div class="tag">Prossimamente</div>
+ <h1>Aste online tra privati, con la serietà delle <em>aste giudiziarie</em>.</h1>
+ <p class="lead">Bidify porta l'esperienza di chi gestisce da anni vendite giudiziarie nel mondo delle aste tra privati: regole chiare, cauzioni tracciate, offerte trasparenti.</p>
+ <div class="rule"></div>
+ <p class="lead" style="margin-top:0;margin-bottom:18px">Vuoi sapere quando apriamo? Lasciaci la tua email.</p>
+ <form id="f" novalidate>
+  <input type="email" id="email" placeholder="La tua email" autocomplete="email" required>
+  <button id="b" type="submit">Avvisami</button>
+ </form>
+ <div class="msg" id="msg" role="status"></div>
+ <p class="small">Riceverai una mail per confermare l'iscrizione. Ti scriveremo solo per il lancio, le nuove aste e gli eventi; puoi disiscriverti in qualsiasi momento.</p>
+</main>
+<footer>
+ Bidify.it è un servizio di <strong>Procedure Gestite e Servizi S.r.l.</strong> (Pro.Ges.S.)<br>
+ Via Giuseppe Parini 29 – 23900 Lecco · P.IVA 03546380134 · <a href="mailto:info@progess-italia.it">info@progess-italia.it</a>
+</footer>
+<script>
+(function(){
+ var URL="https://oessqklxvbprkfgkxbwe.supabase.co", KEY="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im9lc3Nxa2x4dmJwcmtmZ2t4YndlIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODgyNzEwMzEsImV4cCI6MjEwMzg0NzAzMX0.yN8JUDASWarYaW-sbz9xhBrO8CiSw74mrHwi16_ts7U";
+ function rpc(fn,args){
+  return fetch(URL+"/rest/v1/rpc/"+fn,{method:"POST",headers:{"apikey":KEY,"Authorization":"Bearer "+KEY,"Content-Type":"application/json"},body:JSON.stringify(args)})
+   .then(function(r){return r.json().then(function(j){if(!r.ok)throw new Error((j&&j.message)||"Errore");return j;});});
+ }
+ var msg=document.getElementById("msg");
+ function say(t,ok){msg.textContent=t;msg.className="msg "+(ok?"ok":"err");}
+ var q=new URLSearchParams(location.search);
+ var c=q.get("newsletter_conferma"), d=q.get("disiscrivi");
+ if(c) rpc("conferma_newsletter",{p_token:c}).then(function(e){say("Iscrizione confermata per "+e+". Ti avviseremo al lancio!",true);}).catch(function(e){say(e.message,false);});
+ if(d) rpc("disiscrivi_newsletter",{p_token:d}).then(function(e){say("Fatto: "+e+" non riceverà più la newsletter.",true);}).catch(function(e){say(e.message,false);});
+ document.getElementById("f").addEventListener("submit",function(ev){
+  ev.preventDefault();
+  var em=document.getElementById("email").value.trim(), b=document.getElementById("b");
+  if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(em)){say("Controlla l'indirizzo email.",false);return;}
+  b.disabled=true;
+  rpc("iscrivi_newsletter",{p_email:em}).then(function(r){
+   if(r==="gia_iscritto") say("Questo indirizzo è già iscritto: ti avviseremo noi.",true);
+   else say("Quasi fatto: controlla la posta e conferma l'iscrizione.",true);
+   document.getElementById("email").value="";
+  }).catch(function(e){say(e.message||"Qualcosa non ha funzionato, riprova.",false);}).finally(function(){b.disabled=false;});
+ });
+})();
+</script>
+</body>
+</html>
