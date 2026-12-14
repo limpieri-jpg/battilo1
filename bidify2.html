@@ -10148,6 +10148,28 @@ function ItemsTab() {
     setAste(p => p.map(x => x.id === a.id ? astaDaDB(data) : x));
     return true;
   };
+  const annullaInadempimento = async a => {
+    setErroreDB("");
+    const { data: pv, error: e1 } = await getSB().rpc("anteprima_penale", { p_auction: a.id });
+    if (e1) { setErroreDB("Penale: " + e1.message); return; }
+    const euro = v => "\u20ac " + Number(v || 0).toLocaleString("it-IT", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    const r = await chiediDialogo({
+      titolo: "Annullare \u00ab" + a.title + "\u00bb per inadempimento del venditore?",
+      testo: "Da usare quando il venditore ha venduto o tolto il bene senza ritirare il lotto e senza avvisare.\n\n" +
+        "\u2022 L'asta si chiude: iscritti e offerenti vengono avvisati e le cauzioni restituite per intero.\n" +
+        "\u2022 Al venditore " + (pv.venditore || "") + " (" + (pv.codice || "") + ") viene addebitata una penale di " + euro(pv.importo) +
+        ": commissione del " + pv.pct + "% sul " + pv.base_tipo + " di " + euro(pv.base) + ".\n" +
+        "\u2022 Il suo account viene sospeso e il profilo segnalato come \u00abvenditore poco affidabile\u00bb fino al pagamento.",
+      campi: [{ nome: "nota", etichetta: "Cosa \u00e8 successo (resta agli atti)", multilinea: true, obbligatorio: true }],
+      confermaTesto: "Annulla e addebita la penale", annullaTesto: "Torna indietro", pericolo: true
+    });
+    if (!r) return;
+    const { data, error } = await getSB().rpc("annulla_inadempimento", { p_auction: a.id, p_nota: r.nota.trim() });
+    if (error) { setErroreDB("Inadempimento: " + error.message); return; }
+    const { data: rig } = await getSB().from("auctions").select().eq("id", a.id).single();
+    if (rig) setAste(p => p.map(x => x.id === a.id ? astaDaDB(rig) : x));
+    alert("Fatto. Avvisati: " + (data.avvisati || 0) + " \u00b7 cauzioni restituite per intero: " + (data.restituite || 0) + " \u00b7 penale " + euro(data.penale) + ". La trovi in Contabilit\u00e0, sezione Penali venditori.");
+  };
   const rifiutaProposta = async a => {
     const r = await chiediDialogo({ titolo: "Rifiutare «" + a.title + "»?", testo: "Il lotto non verrà pubblicato e il venditore lo vedrà come rifiutato.", confermaTesto: "Rifiuta", pericolo: true });
     if (r) statoDB(a, "rifiutata");
@@ -10455,7 +10477,12 @@ function ItemsTab() {
     title: "Respinge la proposta del venditore: il lotto non viene pubblicato",
     style: { color: "#e05c4e", borderColor: "rgba(192,57,43,.25)", fontSize: ".7rem", padding: ".32rem .75rem" },
     onClick: () => rifiutaProposta(a)
-  }, "✕ Rifiuta"), ["bozza", "in_revisione", "rifiutata"].includes(a.statusDB) && /*#__PURE__*/React.createElement("button", {
+  }, "✕ Rifiuta"), ["approvata", "attiva"].includes(a.statusDB) && /*#__PURE__*/React.createElement("button", {
+    className: "bag",
+    title: "Il venditore ha venduto o tolto il bene senza ritirare il lotto: annulla, avvisa gli offerenti e addebita la penale",
+    style: { color: "#e05c4e", borderColor: "rgba(192,57,43,.25)", fontSize: ".7rem", padding: ".32rem .75rem" },
+    onClick: () => annullaInadempimento(a)
+  }, "⚠ Inadempimento venditore"), ["bozza", "in_revisione", "rifiutata"].includes(a.statusDB) && /*#__PURE__*/React.createElement("button", {
     className: "baf",
     title: "Pubblica il lotto sul sito",
     style: { fontSize: ".7rem", padding: ".32rem .75rem" },
@@ -15671,14 +15698,63 @@ function SegreteriaPanel({ onEsci, onAdmin }) {
 const NOTA_MODERAZIONE = "Le valutazioni vengono lette dall'amministrazione prima della pubblicazione: quelle offensive, non pertinenti alla vendita o contrarie alle regole del sito non vengono pubblicate.";
 const stelle = (v, dim) => React.createElement("span", { style: { color: "#C8852A", fontSize: dim || "1em", letterSpacing: ".05em" }, title: v ? v + " su 5" : "" },
   [1, 2, 3, 4, 5].map(i => React.createElement("span", { key: i, style: { opacity: i <= Math.round(Number(v || 0)) ? 1 : .25 } }, "★")));
+function PenaliAdmin() {
+  const e = React.createElement;
+  const [righe, setRighe] = React.useState(null);
+  const [err, setErr] = React.useState("");
+  const [tutte, setTutte] = React.useState(false);
+  const carica = React.useCallback(() => {
+    if (!window.supabase) return;
+    getSB().rpc("admin_penali").then(({ data, error }) => { if (error) setErr(error.message); else { setErr(""); setRighe(data || []); } });
+  }, []);
+  React.useEffect(carica, [carica]);
+  const euro = v => "€ " + Number(v || 0).toLocaleString("it-IT", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const chiudi = async (p, esito) => {
+    const r = await chiediDialogo({
+      titolo: esito === "pagata" ? "Penale pagata da " + p.venditore + "?" : "Annullare la penale di " + p.venditore + "?",
+      testo: (esito === "pagata" ? "Conferma solo dopo aver visto l'accredito di " + euro(p.importo) + "." : "La penale viene tolta senza pagamento.") +
+        "\n\nSe non ha altre penali aperte, l'account torna attivo, la segnalazione sparisce dal profilo e gli mandiamo una mail.",
+      confermaTesto: esito === "pagata" ? "Sì, è pagata" : "Annulla la penale", pericolo: esito !== "pagata"
+    });
+    if (!r) return;
+    const { error } = await getSB().rpc("chiudi_penale", { p_id: p.id, p_esito: esito });
+    if (error) { setErr(error.message); return; }
+    carica();
+  };
+  const vis = (righe || []).filter(p => tutte || p.stato === "da_pagare");
+  const aperte = (righe || []).filter(p => p.stato === "da_pagare");
+  return e("div", { style: { marginTop: "2rem" } },
+    e("div", { className: "admtitle" }, "Penali venditori"),
+    e("p", { style: { fontSize: ".76rem", color: "rgba(253,250,246,.45)", margin: ".2rem 0 .8rem" } },
+      "Addebitate con «⚠ Inadempimento venditore» dalla scheda Oggetti. Finché una penale è aperta l'account resta sospeso e il profilo pubblico mostra la segnalazione. ",
+      aperte.length ? e("strong", { style: { color: "#e07070" } }, aperte.length + (aperte.length === 1 ? " aperta" : " aperte") + " · " + euro(aperte.reduce((t, p) => t + Number(p.importo), 0))) : "Nessuna penale aperta."),
+    e("label", { style: { fontSize: ".72rem", color: "rgba(253,250,246,.5)", cursor: "pointer" } },
+      e("input", { type: "checkbox", checked: tutte, onChange: ev => setTutte(ev.target.checked), style: { marginRight: ".35rem" } }), "Mostra anche quelle chiuse"),
+    err && e("div", { style: { color: "#e07070", fontSize: ".76rem", marginTop: ".5rem" } }, err),
+    righe === null ? e("div", { style: { fontSize: ".76rem", color: "rgba(253,250,246,.4)", marginTop: ".6rem" } }, "Carico…") :
+    vis.map(p => e("div", { key: p.id, style: { border: "1px solid rgba(253,250,246,.1)", borderRadius: "2px", padding: ".7rem .85rem", marginTop: ".6rem", background: "rgba(253,250,246,.03)" } },
+      e("div", { style: { display: "flex", justifyContent: "space-between", gap: ".8rem", flexWrap: "wrap" } },
+        e("div", { style: { fontSize: ".82rem", color: "rgba(253,250,246,.9)" } },
+          e("strong", null, p.venditore || "—"), " ", e("span", { style: { color: "rgba(253,250,246,.45)" } }, (p.codice || "") + " · " + (p.email || ""))),
+        e("div", { style: { fontSize: ".9rem", fontWeight: 600, color: p.stato === "da_pagare" ? "#e07070" : "rgba(253,250,246,.5)" } },
+          euro(p.importo), " ", e("span", { style: { fontSize: ".68rem", fontWeight: 400 } }, p.stato === "da_pagare" ? "da pagare" : p.stato === "pagata" ? "pagata" : "annullata"))),
+      e("div", { style: { fontSize: ".72rem", color: "rgba(253,250,246,.55)", marginTop: ".25rem" } },
+        "Lotto: " + (p.titolo || "—") + " · " + p.royalty_pct + "% su " + p.base_tipo + " " + euro(p.base_calcolo) + " · " + new Date(p.created_at).toLocaleDateString("it-IT")),
+      p.motivo && e("div", { style: { fontSize: ".72rem", color: "rgba(253,250,246,.45)", marginTop: ".2rem", fontStyle: "italic" } }, p.motivo),
+      p.stato === "da_pagare" && e("div", { style: { marginTop: ".5rem", display: "flex", gap: ".4rem" } },
+        e("button", { className: "baf", style: { fontSize: ".7rem", padding: ".3rem .7rem" }, onClick: () => chiudi(p, "pagata") }, "✓ Segna pagata"),
+        e("button", { className: "bag", style: { fontSize: ".7rem", padding: ".3rem .7rem" }, onClick: () => chiudi(p, "annullata") }, "Annulla penale")))));
+}
 function ReputazioneVenditore({ sellerId }) {
   const e = React.createElement;
   const [r, setR] = React.useState(null);
   const [lista, setLista] = React.useState(null);
   const [aperta, setAperta] = React.useState(false);
+  const [seg, setSeg] = React.useState(false);
   React.useEffect(() => {
     if (!window.supabase || !sellerId || String(sellerId).length < 20) return;
     getSB().rpc("reputazione_venditore", { p_seller: sellerId }).then(({ data }) => setR(data && data[0] ? data[0] : null));
+    getSB().rpc("venditore_segnalato", { p_seller: sellerId }).then(({ data }) => setSeg(data === true));
   }, [sellerId]);
   const apri = async () => {
     setAperta(!aperta);
@@ -15696,6 +15772,7 @@ function ReputazioneVenditore({ sellerId }) {
   if (pct !== null) pezzi.push(voce(pct + "% consegne senza contestazioni"));
   if (dal) pezzi.push(voce("su Bidify da " + dal));
   return e("div", { style: { marginTop: ".5rem", fontSize: ".72rem", lineHeight: 1.6 } },
+    seg && e("div", { style: { color: "#b3261e", fontWeight: 600, marginBottom: ".2rem" } }, "⚠ Venditore poco affidabile: ha un inadempimento non ancora regolarizzato"),
     e("div", null, pezzi.map((p, i) => e(React.Fragment, { key: i }, i > 0 && sep(), p))),
     Number(r.n_valutazioni) > 0 ? e("div", { style: { marginTop: ".2rem" } },
       stelle(r.media, ".95rem"), " ", e("strong", { style: { color: "var(--char)" } }, Number(r.media).toLocaleString("it")), " ",
@@ -17250,7 +17327,7 @@ function AdminPanel({
       fontSize: ".72rem"
     },
     onClick: () => setResetEmailSent(false)
-  }, "Invia di nuovo")))))), tab === "royalties" && /*#__PURE__*/React.createElement(RoyaltiesTab, null), tab === "log" && /*#__PURE__*/React.createElement(RegistroTab, null), tab === "cauzione" && /*#__PURE__*/React.createElement(CauzioneTab, null), tab === "richieste" && /*#__PURE__*/React.createElement(RichiesteTab, null), tab === "saldi" && /*#__PURE__*/React.createElement(SaldiTab, null), tab === "verifiche" && /*#__PURE__*/React.createElement(VerificheTab, null), tab === "categorie" && /*#__PURE__*/React.createElement(CategorieTab, null), tab === "immobili" && /*#__PURE__*/React.createElement(ImmobiliTab, null), tab === "contabilita" && /*#__PURE__*/React.createElement(ContabilitaTab, null), tab === "recensioni" && /*#__PURE__*/React.createElement(RecensioniAdmin, null), tab === "newsletter" && /*#__PURE__*/React.createElement(NewsletterAdmin, null), tab === "domande" && /*#__PURE__*/React.createElement(DomandeGestione, { admin: true }), tab === "settings" && /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement(AvvisiAdminImpostazioni, null), /*#__PURE__*/React.createElement("div", {
+  }, "Invia di nuovo")))))), tab === "royalties" && /*#__PURE__*/React.createElement(RoyaltiesTab, null), tab === "log" && /*#__PURE__*/React.createElement(RegistroTab, null), tab === "cauzione" && /*#__PURE__*/React.createElement(CauzioneTab, null), tab === "richieste" && /*#__PURE__*/React.createElement(RichiesteTab, null), tab === "saldi" && /*#__PURE__*/React.createElement(SaldiTab, null), tab === "verifiche" && /*#__PURE__*/React.createElement(VerificheTab, null), tab === "categorie" && /*#__PURE__*/React.createElement(CategorieTab, null), tab === "immobili" && /*#__PURE__*/React.createElement(ImmobiliTab, null), tab === "contabilita" && /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement(ContabilitaTab, null), /*#__PURE__*/React.createElement(PenaliAdmin, null)), tab === "recensioni" && /*#__PURE__*/React.createElement(RecensioniAdmin, null), tab === "newsletter" && /*#__PURE__*/React.createElement(NewsletterAdmin, null), tab === "domande" && /*#__PURE__*/React.createElement(DomandeGestione, { admin: true }), tab === "settings" && /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement(AvvisiAdminImpostazioni, null), /*#__PURE__*/React.createElement("div", {
     className: "admtitle"
   }, "Impostazioni piattaforma"), /*#__PURE__*/React.createElement("p", {
     style: {
@@ -18388,7 +18465,7 @@ function MieAste({
       return;
     }
     setCaricamento(true);
-    getSB().from("auctions").select("id, titolo, categoria, status, prezzo_base, tipo_asta, created_at, saldo_stato, foto_urls").eq("seller_id", userId).order("created_at", {
+    getSB().from("auctions").select("id, titolo, categoria, status, prezzo_base, tipo_asta, created_at, saldo_stato, foto_urls, nota_annullamento").eq("seller_id", userId).order("created_at", {
       ascending: false
     }).then(({
       data,
@@ -18415,6 +18492,29 @@ function MieAste({
     const { error } = await getSB().rpc("riproponi_lotto", { p_auction: a.id });
     if (error) { alert("Non riuscito: " + error.message); return; }
     setRiproposta("Bozza creata: la trovi qui sotto, da completare e mandare in approvazione.");
+    carica();
+  };
+  const ritira = async a => {
+    const d = await chiediDialogo({
+      titolo: "Sospendere e ritirare \u201c" + a.titolo + "\u201d?",
+      testo: "L'asta si chiude subito. Avvisiamo noi tutti gli iscritti e gli offerenti, con il motivo che indichi, e restituiamo loro la cauzione per intero.\n\n" +
+        "\u00c8 la strada corretta se il bene non \u00e8 pi\u00f9 disponibile: ritirare il lotto cos\u00ec non comporta alcuna penale. " +
+        "Vendere il bene fuori da Bidify senza ritirarlo e senza avvisare, invece, \u00e8 un inadempimento del mandato.\n\nScegli il motivo:",
+      scelte: [
+        { campo: "motivo", valore: "venduto_altrove", etichetta: "Venduto in altro modo" },
+        { campo: "motivo", valore: "non_disponibile", etichetta: "Non pi\u00f9 disponibile" },
+        { campo: "motivo", valore: "danneggiato", etichetta: "Danneggiato" },
+        { campo: "motivo", valore: "altro", etichetta: "Altro" }
+      ],
+      campi: [{ nome: "nota", etichetta: "Nota per gli offerenti (facoltativa; obbligatoria con \u00abAltro\u00bb)", multilinea: true, max: 500 }],
+      confermaTesto: "Ritira il lotto", annullaTesto: "Torna indietro", pericolo: true
+    });
+    if (!d) return;
+    if (!d.motivo) { alert("Scegli il motivo del ritiro e riprova."); return; }
+    const { data, error } = await getSB().rpc("ritira_lotto", { p_auction: a.id, p_motivo: d.motivo, p_nota: (d.nota || "").trim() || null });
+    if (error) { alert("Non riuscito: " + error.message); return; }
+    const n = data && data.avvisati || 0;
+    setRiproposta("Lotto ritirato. " + (n ? "Abbiamo avvisato " + (n === 1 ? "1 persona" : n + " persone") + " e le cauzioni versate vengono restituite per intero." : "Non c'erano iscritti da avvisare."));
     carica();
   };
   const richiediModificaPosta = a => {
@@ -18490,7 +18590,21 @@ function MieAste({
       color: "var(--amber)",
       cursor: "pointer"
     }
-  }, "✉ Richiedi una correzione"), a.saldo_stato === "decaduto" && /*#__PURE__*/React.createElement("span", {
+  }, "✉ Richiedi una correzione"), ["bozza", "in_revisione", "approvata", "attiva"].includes(a.status) && /*#__PURE__*/React.createElement("span", {
+    onClick: () => ritira(a),
+    style: {
+      fontSize: ".74rem",
+      color: "#b3261e",
+      cursor: "pointer",
+      marginLeft: ".9rem"
+    }
+  }, "⛔ Sospendi e ritira il lotto"), a.status === "annullata" && a.nota_annullamento && /*#__PURE__*/React.createElement("div", {
+    style: {
+      fontSize: ".7rem",
+      color: "var(--muted)",
+      marginTop: ".3rem"
+    }
+  }, a.nota_annullamento), a.saldo_stato === "decaduto" && /*#__PURE__*/React.createElement("span", {
     onClick: () => riproponi(a),
     style: {
       fontSize: ".74rem",
