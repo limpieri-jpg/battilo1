@@ -1569,6 +1569,46 @@ const METODI_CAUZIONE = [{
   nota: "Non ancora attivo",
   attivo: false
 }];
+// ── "Migliora con AI": titolo e descrizione riscritti dal server ─────
+function MiglioraConAI({ titolo, descrizione, categoria, condizioni, sottocategoria, onApplica, scuro }) {
+  const e = React.createElement;
+  const [stato, setStato] = React.useState("");
+  const [prop, setProp] = React.useState(null);
+  const [err, setErr] = React.useState("");
+  const chiedi = async () => {
+    setErr(""); setProp(null);
+    if (!(titolo || "").trim() && !(descrizione || "").trim()) { setErr("Scrivi prima almeno il titolo o due righe di descrizione."); return; }
+    setStato("lavoro");
+    try {
+      const { data, error } = await getSB().functions.invoke("migliora-annuncio", { body: { titolo, descrizione, categoria, condizioni, sottocategoria } });
+      if (error) {
+        let m = error.message;
+        try { const j = await error.context.json(); if (j && j.errore) m = j.errore; } catch (_) {}
+        throw new Error(m);
+      }
+      if (data && data.errore) throw new Error(data.errore);
+      setProp(data);
+    } catch (x) { setErr(String(x.message || x)); }
+    setStato("");
+  };
+  const testo = scuro ? "rgba(253,250,246,.85)" : "var(--char)";
+  const fondo = scuro ? "rgba(253,250,246,.04)" : "var(--cream)";
+  return e("div", { style: { marginTop: ".5rem" } },
+    e("button", { type: "button", onClick: chiedi, disabled: stato === "lavoro", className: scuro ? "bag" : undefined,
+      style: scuro ? { fontSize: ".72rem", padding: ".3rem .75rem" } : { fontSize: ".78rem", padding: ".4rem .85rem", borderRadius: "2px", cursor: "pointer", border: "1px solid var(--amber)", background: "var(--amber-p)", color: "var(--amber)", fontWeight: 600 } },
+      stato === "lavoro" ? "✨ Sto riscrivendo…" : "✨ Migliora con AI"),
+    !scuro && e("span", { style: { fontSize: ".68rem", color: "var(--muted)", marginLeft: ".6rem" } }, "Riscrive titolo e descrizione in modo chiaro, senza inventare nulla."),
+    err && e("div", { style: { fontSize: ".74rem", color: "#b3261e", marginTop: ".35rem" } }, err),
+    prop && e("div", { style: { marginTop: ".6rem", border: "1px solid rgba(200,133,42,.4)", background: fondo, borderRadius: "2px", padding: ".75rem .85rem", color: testo } },
+      e("div", { style: { fontSize: ".66rem", letterSpacing: ".1em", textTransform: "uppercase", color: "var(--amber)", marginBottom: ".35rem" } }, "Proposta"),
+      e("div", { style: { fontFamily: "Georgia,serif", fontSize: ".98rem", marginBottom: ".4rem" } }, prop.titolo),
+      e("div", { style: { fontSize: ".8rem", lineHeight: 1.55, whiteSpace: "pre-line" } }, prop.descrizione),
+      (prop.suggerimenti || []).length > 0 && e("div", { style: { marginTop: ".55rem", fontSize: ".74rem", opacity: .8 } },
+        e("strong", null, "Per vendere meglio, aggiungi: "), prop.suggerimenti.join(" · ")),
+      e("div", { style: { display: "flex", gap: ".45rem", marginTop: ".7rem", flexWrap: "wrap" } },
+        e("button", { type: "button", className: "baf", style: { fontSize: ".74rem", padding: ".35rem .8rem" }, onClick: () => { onApplica(prop.titolo, prop.descrizione); setProp(null); } }, "Usa questo testo"),
+        e("button", { type: "button", className: "bag", style: { fontSize: ".74rem", padding: ".35rem .8rem" }, onClick: () => setProp(null) }, "Lascia il mio"))));
+}
 // ── Video e virtual tour ───────────────────────────────────────────
 const RE_VIDEO = /^https:\/\/(www\.|m\.)?(youtube\.com\/(watch\?v=|shorts\/|embed\/|live\/)[A-Za-z0-9_-]{6,}|youtu\.be\/[A-Za-z0-9_-]{6,}|(player\.)?vimeo\.com\/(video\/)?[0-9]{5,})/i;
 const RE_TOUR = /^https:\/\/([a-z0-9-]+\.)*(matterport\.com|kuula\.co|momento360\.com|roundme\.com|3dvista\.com|panoee\.com|cloudpano\.com|theasys\.io|teliportme\.com|klapty\.com|lapentor\.com)(\/|$)/i;
@@ -4808,7 +4848,8 @@ function SellModal({
     placeholder: "Materiali, dimensioni, età, provenienza, eventuali difetti da dichiarare...",
     value: f.desc,
     onChange: e => upd("desc", e.target.value)
-  })), /*#__PURE__*/React.createElement("div", {
+  }), /*#__PURE__*/React.createElement(MiglioraConAI, { titolo: f.title, descrizione: f.desc, categoria: f.cat, condizioni: f.cond, sottocategoria: f.sottocat,
+    onApplica: (t, d) => { upd("title", t); upd("desc", d); } })), /*#__PURE__*/React.createElement("div", {
     style: {
       borderTop: "1px solid var(--border)",
       paddingTop: "1rem",
@@ -9104,7 +9145,7 @@ function SchedaGara({
   };
   const urgentColor = cd.total < 60 ? "#C0392B" : cd.total < (asta.sincTrigger || 2) * 60 ? "#E6A817" : "#2D6A4F";
   const pad = cd.pad;
-  const apriPannello = () => { window.location.href = window.location.href.split("?")[0] + "?admin"; };
+  const apriPannello = () => { window.location.href = window.location.href.split("?")[0] + "?admbidify"; };
   return /*#__PURE__*/React.createElement("div", {
     style: {
       // computer: altezza fissa, timer e pannello del banco scorrono ciascuno per conto proprio.
@@ -10682,7 +10723,8 @@ function ItemsTab() {
   }, /*#__PURE__*/React.createElement("label", { className: "afl" }, "Titolo"), /*#__PURE__*/React.createElement("input", { className: "afi", type: "text", value: editF.title ?? "", onChange: e => upd("title", e.target.value) })), /*#__PURE__*/React.createElement("div", {
     className: "afg",
     style: { gridColumn: "1/-1" }
-  }, /*#__PURE__*/React.createElement("label", { className: "afl" }, "Descrizione"), /*#__PURE__*/React.createElement("textarea", { className: "afi", rows: 3, value: editF.descrizione || "", onChange: e => upd("descrizione", e.target.value) })), /*#__PURE__*/React.createElement("div", {
+  }, /*#__PURE__*/React.createElement("label", { className: "afl" }, "Descrizione"), /*#__PURE__*/React.createElement("textarea", { className: "afi", rows: 3, value: editF.descrizione || "", onChange: e => upd("descrizione", e.target.value) }), /*#__PURE__*/React.createElement(MiglioraConAI, { scuro: true, titolo: editF.title, descrizione: editF.descrizione, categoria: editF.categoria, condizioni: editF.condizioni, sottocategoria: editF.sottocategoria,
+    onApplica: (t, d) => { upd("title", t); upd("descrizione", d); } })), /*#__PURE__*/React.createElement("div", {
     className: "afg",
     style: { gridColumn: "1/-1" }
   }, editF.fotoService && editF.fotoService !== "self" && /*#__PURE__*/React.createElement("div", { style: { fontSize: ".72rem", color: "var(--amber-l)", marginBottom: ".3rem" } },
@@ -15788,7 +15830,7 @@ function registraVisita(auctionId) {
   try {
     if (!window.supabase) return;
     const qs = window.location.search || "";
-    if (/[?&](admin|gara)\b/.test(qs) || /[?&]gara=/.test(qs)) return;
+    if (/[?&](admbidify|gara)\b/.test(qs) || /[?&]gara=/.test(qs)) return;
     let sid = "";
     try { sid = sessionStorage.getItem("bidify_sessione") || ""; } catch (e) {}
     if (!sid) {
@@ -16417,7 +16459,7 @@ function AdminPanel({
     // Link dalle mail di avviso: ?admin&tab=... apre direttamente la sezione
     try {
       const t = new URLSearchParams(window.location.search).get("tab");
-      if (t) { sessionStorage.setItem("bidify_admin_tab", t); window.history.replaceState({}, "", window.location.pathname + "?admin"); return t; }
+      if (t) { sessionStorage.setItem("bidify_admin_tab", t); window.history.replaceState({}, "", window.location.pathname + "?admbidify"); return t; }
     } catch (_) {}
     try { return sessionStorage.getItem("bidify_admin_tab") || "items"; } catch (_) { return "items"; }
   });
@@ -16873,7 +16915,7 @@ function AdminPanel({
       if (!window.confirm("Vuoi uscire dall'area admin e disconnetterti?")) return;
       try { await sbAuth.signOut(); } catch (e) {}
       try { sessionStorage.removeItem("bidify_admin_tab"); sessionStorage.removeItem("bidify_pagina"); } catch (e) {}
-      window.location.href = window.location.pathname + "?admin";
+      window.location.href = window.location.pathname + "?admbidify";
     }
   }, "⎋ Esci")), /*#__PURE__*/React.createElement("div", {
     className: "admcont"
@@ -19922,7 +19964,7 @@ const DURATA_SESSIONE_MS = 24 * 60 * 60 * 1000; // 24 ore
 
 function App() {
   // Detect ?admin in URL
-  const isAdminUrl = typeof window !== "undefined" && window.location.search.includes("admin");
+  const isAdminUrl = typeof window !== "undefined" && new URLSearchParams(window.location.search).has("admbidify");
   const [page, setPage] = useState(isAdminUrl ? "adminlogin" : "home");
   // F5 nell'area admin: se la sessione è ancora valida si rientra dove si era, senza rifare l'accesso
   const [rientroAdmin, setRientroAdmin] = useState(isAdminUrl && !!window.supabase);
@@ -20502,7 +20544,7 @@ function App() {
       if (!window.confirm("Vuoi uscire dall'area segreteria e disconnetterti?")) return;
       try { sessionStorage.removeItem("bidify_pagina"); } catch (e) {}
       try { await sbAuth.signOut(); } catch (e) {}
-      window.location.href = window.location.pathname + "?admin";
+      window.location.href = window.location.pathname + "?admbidify";
     }
   }));
   if (page === "admin") return /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement("style", null, CSS), modalePassword, /*#__PURE__*/React.createElement(AdminPanel, {
