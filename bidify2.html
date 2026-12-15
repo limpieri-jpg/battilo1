@@ -15955,23 +15955,28 @@ function VisiteAdmin() {
 }
 // Verifica in due passaggi per lo staff: codice dall'app Authenticator oppure via SMS
 async function fattoreDaVerificare() {
-  // Restituisce i fattori attivi (app e/o SMS) se l'accesso deve ancora essere confermato, altrimenti null
+  // Restituisce i metodi con cui confermare l'accesso (app e/o SMS) se serve ancora, altrimenti null
   try {
-    const { data } = await getSB().auth.mfa.getAuthenticatorAssuranceLevel();
-    if (!data || data.nextLevel !== "aal2" || data.currentLevel === "aal2") return null;
+    const { data: st } = await getSB().rpc("sms_staff_stato");
+    if (!st || st.mfa_ok) return null;
     const { data: f } = await getSB().auth.mfa.listFactors();
-    const attivi = ((f && f.all) || []).filter(x => x.status === "verified" && (x.factor_type === "totp" || x.factor_type === "phone"));
-    if (!attivi.length) return null;
-    attivi.sort((x, y) => (x.factor_type === "totp" ? 0 : 1) - (y.factor_type === "totp" ? 0 : 1));
-    return attivi;
+    const appOk = st.attivo ? (st.app_approvate || []) : null;
+    const app = ((f && f.all) || []).filter(x => x.status === "verified" && x.factor_type === "totp" && (!appOk || appOk.includes(x.id)));
+    const metodi = [...app];
+    if (st.attivo) metodi.push({ id: "sms", factor_type: "sms", phone: st.telefono });
+    return metodi.length ? metodi : null;
   } catch (_) { return null; }
+}
+async function testoErroreFunzione(err) {
+  try { const r = err && err.context; if (r && typeof r.json === "function") { const j = await r.json(); return j.errore || j.error || err.message; } } catch (_) {}
+  return err && err.message;
 }
 const nascondiNumero = n => { const t = String(n || "").replace(/\s/g, ""); return t.length > 4 ? t.slice(0, 3) + " ••• •• " + t.slice(-3) : t; };
 function VerificaDuePassaggi({ fattori, onOk, onAnnulla }) {
   const e = React.createElement;
   const [idx, setIdx] = React.useState(0);
   const f = fattori[idx];
-  const sms = f.factor_type === "phone";
+  const sms = f.factor_type === "sms";
   const [codice, setCodice] = React.useState("");
   const [err, setErr] = React.useState("");
   const [info, setInfo] = React.useState("");
@@ -15979,9 +15984,10 @@ function VerificaDuePassaggi({ fattori, onOk, onAnnulla }) {
   const [sfida, setSfida] = React.useState(null);
   const inviaSms = async () => {
     setErr(""); setInfo("Invio dell'SMS…");
-    const { data, error } = await getSB().auth.mfa.challenge({ factorId: f.id });
-    if (error) { setInfo(""); setErr("SMS non inviato: " + error.message); return; }
-    setSfida(data.id); setInfo("SMS inviato al " + nascondiNumero(f.phone) + ". Arriva entro un minuto.");
+    const { data, error } = await getSB().functions.invoke("sms-staff", { body: { azione: "accesso" } });
+    const msg = (data && data.errore) || (error && await testoErroreFunzione(error));
+    if (msg || !data || !data.ok) { setInfo(""); setErr("SMS non inviato: " + (msg || "riprova tra poco")); setSfida(true); return; }
+    setSfida(true); setInfo("SMS inviato al " + data.telefono + ". Arriva entro un minuto e vale 10 minuti.");
   };
   React.useEffect(() => { setCodice(""); setErr(""); setInfo(""); setSfida(null); if (sms) inviaSms(); }, [idx]);
   const verifica = async () => {
@@ -15991,7 +15997,10 @@ function VerificaDuePassaggi({ fattori, onOk, onAnnulla }) {
     let error;
     if (sms) {
       if (!sfida) { setInCorso(false); setErr("Prima chiedi l'SMS."); return; }
-      ({ error } = await getSB().auth.mfa.verify({ factorId: f.id, challengeId: sfida, code: c }));
+      const r = await getSB().rpc("sms_staff_verifica", { p_codice: c });
+      error = r.error || (r.data && r.data.esito !== "ok" ? { message: r.data.esito } : null);
+      if (r.data && r.data.esito === "bloccato") { setInCorso(false); setErr("Troppi tentativi sbagliati: fatti mandare un nuovo SMS."); setCodice(""); return; }
+      if (r.data && r.data.esito === "scaduto") { setInCorso(false); setErr("Codice scaduto: fatti mandare un nuovo SMS."); setCodice(""); return; }
     } else ({ error } = await getSB().auth.mfa.challengeAndVerify({ factorId: f.id, code: c }));
     setInCorso(false);
     if (error) { setErr(sms ? "Codice non valido o scaduto: controlla l'ultimo SMS o fattene mandare un altro." : "Codice non valido o scaduto: riprova con quello che vedi ora nell'app."); setCodice(""); return; }
@@ -16013,7 +16022,7 @@ function VerificaDuePassaggi({ fattori, onOk, onAnnulla }) {
       e("button", { className: "baf", style: { marginTop: "1rem", padding: ".75rem", width: "100%" }, disabled: inCorso, onClick: verifica }, inCorso ? "Verifica…" : "Entra →"),
       sms && e("button", { className: "bag", style: { fontSize: ".74rem", marginTop: ".6rem", width: "100%" }, onClick: inviaSms }, "Mandami un nuovo SMS"),
       altro != null && e("button", { className: "bag", style: { fontSize: ".74rem", marginTop: ".5rem", width: "100%" }, onClick: () => setIdx(altro) },
-        fattori[altro].factor_type === "phone" ? "Usa invece il codice via SMS" : "Usa invece l'app di autenticazione"),
+        fattori[altro].factor_type === "sms" ? "Usa invece il codice via SMS" : "Usa invece l'app di autenticazione"),
       e("button", { className: "bag", style: { fontSize: ".76rem", marginTop: ".5rem", width: "100%" }, onClick: onAnnulla }, "Annulla ed esci")));
 }
 function DuePassaggiAdmin() {
@@ -16029,7 +16038,10 @@ function DuePassaggiAdmin() {
   }, []);
   React.useEffect(carica, [carica]);
   const app = (fattori || []).find(f => f.factor_type === "totp" && f.status === "verified");
-  const cell = (fattori || []).find(f => f.factor_type === "phone" && f.status === "verified");
+  const [sms, setSms] = React.useState(null);
+  const caricaSms = React.useCallback(() => { if (window.supabase) getSB().rpc("sms_staff_stato").then(({ data }) => setSms(data || { attivo: false })); }, []);
+  React.useEffect(caricaSms, [caricaSms]);
+  const cell = sms && sms.attivo ? { phone: sms.telefono } : null;
   const pulisci = async () => { for (const f of (fattori || []).filter(f => f.status !== "verified")) { try { await getSB().auth.mfa.unenroll({ factorId: f.id }); } catch (_) {} } };
   const avviaApp = async () => {
     setMsg(""); await pulisci();
@@ -16040,33 +16052,38 @@ function DuePassaggiAdmin() {
   const avviaSms = async () => {
     const n = numero.replace(/[\s.\-()]/g, "");
     if (!/^\+\d{8,15}$/.test(n)) { setMsg("Scrivi il numero col prefisso internazionale, es. +39 333 1234567."); return; }
-    setMsg(""); await pulisci();
-    const { data, error } = await getSB().auth.mfa.enroll({ factorType: "phone", phone: n, friendlyName: "SMS " + new Date().toISOString().slice(0, 16) });
-    if (error) { setMsg("Non riesco ad attivare l'SMS: " + error.message + (/(sms|phone|provider)/i.test(error.message) ? " (il servizio di invio SMS non è ancora collegato su Supabase)" : "")); return; }
-    const ch = await getSB().auth.mfa.challenge({ factorId: data.id });
-    if (ch.error) { setMsg("SMS non inviato: " + ch.error.message); try { await getSB().auth.mfa.unenroll({ factorId: data.id }); } catch (_) {} return; }
-    setNuovo({ tipo: "phone", id: data.id, sfida: ch.data.id, numero: n });
+    setMsg("Invio dell'SMS…");
+    const { data, error } = await getSB().functions.invoke("sms-staff", { body: { azione: "attivazione", telefono: n } });
+    const err = (data && data.errore) || (error && await testoErroreFunzione(error));
+    if (err || !data || !data.ok) { setMsg("SMS non inviato: " + (err || "riprova tra poco")); return; }
+    setMsg(""); setNuovo({ tipo: "phone", numero: n });
   };
   const conferma = async () => {
     const c = codice.replace(/\D/g, "");
     if (c.length !== 6) { setMsg("Il codice ha 6 cifre."); return; }
-    const { error } = nuovo.tipo === "phone"
-      ? await getSB().auth.mfa.verify({ factorId: nuovo.id, challengeId: nuovo.sfida, code: c })
-      : await getSB().auth.mfa.challengeAndVerify({ factorId: nuovo.id, code: c });
-    if (error) { setMsg(nuovo.tipo === "phone" ? "Codice non valido: controlla l'SMS e riprova." : "Codice non valido: controlla l'ora del telefono e riprova."); setCodice(""); return; }
+    let error = null;
+    if (nuovo.tipo === "phone") {
+      const r = await getSB().rpc("sms_staff_verifica", { p_codice: c });
+      if (r.error) error = r.error;
+      else if (!r.data || r.data.esito !== "ok") error = { message: r.data && r.data.esito === "errato" ? "Codice non valido: controlla l'SMS e riprova." : "Codice scaduto o troppi tentativi: annulla e richiedi l'SMS." };
+    } else {
+      ({ error } = await getSB().auth.mfa.challengeAndVerify({ factorId: nuovo.id, code: c }));
+      if (!error && sms && sms.attivo) { const ap = await getSB().rpc("sms_staff_approva_app"); if (ap.error) error = { message: ap.error.message }; }
+    }
+    if (error) { setMsg(nuovo.tipo === "phone" ? error.message : "Non attivata: " + (error.message || "codice non valido, controlla l'ora del telefono e riprova.")); setCodice(""); return; }
     const t = nuovo.tipo;
     setNuovo(null); setCodice("");
-    setMsg(t === "phone" ? "✓ SMS attivato. All'accesso potrai scegliere di ricevere il codice sul cellulare." : "✓ App attivata. Dal prossimo accesso, dopo la password, ti chiederemo il codice dell'app.");
-    carica();
+    setMsg(t === "phone" ? "✓ SMS attivato. Dal prossimo accesso potrai ricevere il codice sul cellulare." : "✓ App attivata. Dal prossimo accesso, dopo la password, ti chiederemo il codice dell'app.");
+    carica(); caricaSms();
   };
   const disattiva = async (f, nome) => {
     const resta = (app && cell);
     const r = await chiediDialogo({ titolo: "Disattivare " + nome + "?", testo: resta ? "Resterà attivo l'altro metodo." : "L'area admin tornerà protetta solo dalla password.", confermaTesto: "Disattiva", pericolo: !resta });
     if (!r) return;
-    const { error } = await getSB().auth.mfa.unenroll({ factorId: f.id });
-    setMsg(error ? "Non disattivato: " + error.message : nome.charAt(0).toUpperCase() + nome.slice(1) + " disattivato."); carica();
+    const { error } = f === cell ? await getSB().rpc("sms_staff_disattiva") : await getSB().auth.mfa.unenroll({ factorId: f.id });
+    setMsg(error ? "Non disattivato: " + error.message : nome.charAt(0).toUpperCase() + nome.slice(1) + " disattivato."); carica(); caricaSms();
   };
-  if (!fattori) return null;
+  if (!fattori || !sms) return null;
   const protetto = !!(app || cell);
   const box = { border: "1px solid " + (protetto ? "rgba(126,203,160,.35)" : "rgba(224,112,112,.45)"), borderRadius: "3px", padding: ".9rem 1rem", marginBottom: "1.6rem", background: "rgba(253,250,246,.03)" };
   const riga = { display: "flex", alignItems: "center", gap: ".6rem", flexWrap: "wrap", fontSize: ".8rem", marginTop: ".55rem" };
@@ -16081,7 +16098,7 @@ function DuePassaggiAdmin() {
         : !nuovo && bottone("Attiva con l'app", avviaApp, true)),
     e("div", { style: riga },
       e("span", { style: { minWidth: "9.5rem", color: "rgba(253,250,246,.75)" } }, "✉ SMS sul cellulare"),
-      cell ? e(React.Fragment, null, e("span", { style: { color: "#7ecba0" } }, "attivo sul " + nascondiNumero(cell.phone)), bottone("Disattiva", () => disattiva(cell, "l'SMS")))
+      cell ? e(React.Fragment, null, e("span", { style: { color: "#7ecba0" } }, "attivo sul " + cell.phone), bottone("Disattiva", () => disattiva(cell, "l'SMS")))
         : !nuovo && e(React.Fragment, null,
             e("input", { className: "afi", type: "tel", value: numero, onChange: ev => setNumero(ev.target.value), style: { width: "11rem" } }),
             bottone("Attiva con SMS", avviaSms, true))),
@@ -16097,7 +16114,7 @@ function DuePassaggiAdmin() {
     nuovo && e("div", { style: { display: "flex", gap: ".5rem", marginTop: ".5rem" } },
       e("input", { className: "afi", inputMode: "numeric", autoComplete: "one-time-code", maxLength: 7, value: codice, placeholder: "123456", style: { width: "8rem", letterSpacing: ".2em" }, onChange: ev => setCodice(ev.target.value), onKeyDown: ev => { if (ev.key === "Enter") conferma(); } }),
       bottone("Conferma", conferma, true),
-      bottone("Annulla", async () => { const id = nuovo.id; setNuovo(null); setCodice(""); try { await getSB().auth.mfa.unenroll({ factorId: id }); } catch (_) {} carica(); })),
+      bottone("Annulla", async () => { const n = nuovo; setNuovo(null); setCodice(""); if (n.tipo === "totp") { try { await getSB().auth.mfa.unenroll({ factorId: n.id }); } catch (_) {} } carica(); })),
     msg && e("div", { style: { fontSize: ".74rem", color: "rgba(253,250,246,.65)", marginTop: ".5rem" } }, msg),
     e("div", { style: { fontSize: ".7rem", color: "rgba(253,250,246,.38)", marginTop: ".5rem", lineHeight: 1.5 } }, "Se perdi il telefono e non hai un metodo di riserva, per rientrare il metodo va tolto dal pannello di Supabase (Authentication → Users)."));
 }
