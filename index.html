@@ -16,7 +16,10 @@ body{min-height:100vh;display:flex;flex-direction:column;background:#14110c;colo
  background-image:radial-gradient(ellipse 80% 60% at 50% 0%,rgba(201,168,76,.16),transparent 70%);background-repeat:no-repeat}
 main{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:48px 22px}
 .logo{width:min(340px,78vw);height:auto;margin-bottom:34px}
-.tag{font-size:12px;letter-spacing:.32em;text-transform:uppercase;color:#C9A84C;margin-bottom:18px}
+.tag{display:inline-flex;align-items:center;gap:14px;font-size:clamp(17px,2.4vw,24px);font-weight:700;letter-spacing:.3em;text-transform:uppercase;color:#F1D78A;margin-bottom:26px;padding:10px 26px 10px calc(26px + .3em);border:1px solid rgba(232,201,122,.55);border-radius:999px;background:rgba(201,168,76,.1);box-shadow:0 0 28px rgba(201,168,76,.22);text-shadow:0 0 18px rgba(232,201,122,.35)}
+.tag::before{content:"";width:9px;height:9px;border-radius:50%;background:#E8C97A;box-shadow:0 0 10px #E8C97A;animation:pulse 2s ease-in-out infinite}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.35}}
+@media (prefers-reduced-motion:reduce){.tag::before{animation:none}}
 h1{font-family:Georgia,"Times New Roman",serif;font-weight:400;font-size:clamp(30px,5.4vw,50px);line-height:1.15;max-width:760px}
 h1 em{font-style:italic;color:#E8C97A}
 p.lead{margin-top:20px;max-width:560px;font-size:17px;line-height:1.6;color:#cfc4ab}
