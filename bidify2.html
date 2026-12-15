@@ -3232,7 +3232,7 @@ function DetailModal({
       fontSize: ".74rem",
       color: "var(--muted)"
     }
-  }, "Da versare per partecipare. Se non risulti aggiudicatario ti viene restituita entro 48 ore lavorative, al netto di 5 € di spese bancarie.", item.cat === "Immobili" && " Per gli immobili la cauzione viene trattenuta come caparra in caso di aggiudicazione."), /*#__PURE__*/React.createElement("div", {
+  }, "Cauzione infruttifera (non produce interessi) da versare per partecipare. Se non risulti aggiudicatario ti viene restituita entro 48 ore lavorative, al netto di 5 € di spese bancarie.", item.cat === "Immobili" && " Per gli immobili, in caso di aggiudicazione, la cauzione viene trattenuta e imputata al prezzo."), /*#__PURE__*/React.createElement("div", {
     style: {
       marginTop: ".55rem"
     }
@@ -5793,7 +5793,7 @@ function SellModal({
       fontSize: ".74rem",
       color: "var(--muted)"
     }
-  }, "Gli acquirenti dovranno versare una cauzione prima di fare offerte. Viene restituita a chi non risulta aggiudicatario. La cauzione è configurabile dall'amministratore della piattaforma.")), /*#__PURE__*/React.createElement("div", {
+  }, "Gli acquirenti dovranno versare una cauzione infruttifera prima di fare offerte. Viene restituita a chi non risulta aggiudicatario. La cauzione è configurabile dall'amministratore della piattaforma.")), /*#__PURE__*/React.createElement("div", {
     className: "roybox"
   }, "💰 ", /*#__PURE__*/React.createElement("strong", null, "Commissione Bidify: ", getRoyalty(f.cat, f.base), "%"), f.cat === "Immobili" ? /*#__PURE__*/React.createElement("span", {
     style: {
@@ -6819,7 +6819,7 @@ function ContabilitaTab() {
     style: {
       color: "#6aabdf"
     }
-  }, eurFmt(a.commissione)), " · caparra trattenuta ", eurFmt(a.caparra))), /*#__PURE__*/React.createElement("div", {
+  }, eurFmt(a.commissione)), " · cauzione trattenuta ", eurFmt(a.caparra))), /*#__PURE__*/React.createElement("div", {
     className: "modseller",
     style: {
       marginTop: ".2rem",
@@ -6915,7 +6915,7 @@ const DEMO_CAUZIONI = [{
   versata: "01/03/2026",
   status: "trattenuta",
   metodo: "Bonifico",
-  note: "Aggiudicatario — caparra"
+  note: "Aggiudicatario — cauzione trattenuta"
 }, {
   id: "C005",
   userId: "#U003",
@@ -7343,7 +7343,7 @@ function CauzioneTab() {
   const trova = id => cauzioni.find(c => c.id === id);
   const conferma    = id => cambiaStatoCauzione(trova(id), "versata");
   const restituisci = id => cambiaStatoCauzione(trova(id), "restituita");
-  const trattieni   = id => cambiaStatoCauzione(trova(id), "trattenuta", "Aggiudicatario — caparra trattenuta");
+  const trattieni   = id => cambiaStatoCauzione(trova(id), "trattenuta", "Aggiudicatario — cauzione trattenuta");
   return /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement(AbilitazioniLotto, null), /*#__PURE__*/React.createElement("div", {
     className: "admtitle"
   }, "🔐 Gestione Cauzioni"), /*#__PURE__*/React.createElement("div", {
@@ -7611,13 +7611,13 @@ function CauzioneTab() {
       fontFamily: "'DM Sans',sans-serif",
       whiteSpace: "nowrap"
     }
-  }, "🔒 Trattieni caparra")), c.status === "trattenuta" && /*#__PURE__*/React.createElement("span", {
+  }, "🔒 Trattieni cauzione")), c.status === "trattenuta" && /*#__PURE__*/React.createElement("span", {
     style: {
       fontSize: ".68rem",
       color: "#e05c4e",
       fontStyle: "italic"
     }
-  }, "🔒 Caparra trattenuta"), c.status === "restituita" && /*#__PURE__*/React.createElement("span", {
+  }, "🔒 Cauzione trattenuta"), c.status === "restituita" && /*#__PURE__*/React.createElement("span", {
     style: {
       fontSize: ".68rem",
       color: "#3aaa78"
@@ -8948,7 +8948,7 @@ function SchedaGara({
     if (!ancheSottoRiserva) {
       const d = await chiediDialogo({
         titolo: "Chiudere la gara e aggiudicare?",
-        testo: "Si aggiudica al miglior offerente.\n\nLa cauzione dell'aggiudicatario viene trattenuta a titolo di caparra, tutte le altre vengono restituite.",
+        testo: "Si aggiudica al miglior offerente.\n\nLa cauzione infruttifera dell'aggiudicatario viene trattenuta, tutte le altre vengono restituite.",
         confermaTesto: "Aggiudica", pericolo: true
       });
       if (!d) return;
@@ -11235,7 +11235,7 @@ const PAGINE_SITO = {
    {
     "h": "In due righe",
     "p": [
-     "Ti registri, versi la cauzione del lotto che ti interessa, attendi l'abilitazione e offri. Se vinci la cauzione diventa un acconto sul prezzo; se non vinci torna sul tuo conto."
+     "Ti registri, versi la cauzione infruttifera del lotto che ti interessa, attendi l'abilitazione e offri. Se vinci la cauzione diventa un acconto sul prezzo; se non vinci torna sul tuo conto."
     ]
    }
   ]
@@ -11255,7 +11255,7 @@ const PAGINE_SITO = {
     "h": "2. Scegli il lotto e leggi le condizioni",
     "p": [
      "Sulla scheda di ogni lotto trovi prezzo base, rilancio minimo, cauzione richiesta, tipo di asta e data di apertura. Per le aste miste trovi anche sede e orario della sala.",
-     "La cauzione è normalmente il 10% del prezzo base, salvo diversa indicazione sul lotto.",
+     "La cauzione è infruttifera (non produce interessi) ed è normalmente il 10% del prezzo base, salvo diversa indicazione sul lotto.",
      "Sulla scheda trovi anche come va letto il prezzo. Chi vende da privato vende senza IVA. Un'azienda può indicare il prezzo IVA inclusa oppure oltre IVA: in questo caso le offerte sono al netto dell'IVA, e al saldo si aggiunge l'IVA sul prezzo con l'aliquota indicata. Per gli immobili la scheda dice se la vendita è soggetta a imposta di registro, che paghi al notaio, o a IVA: in questo caso l'aliquota dipende da molti fattori, e l'importo dell'IVA ti viene comunicato prima della scadenza del saldo. Se trovi scritto «tassazione da verificare», il venditore non ha ancora potuto indicarlo: le eventuali imposte ti vengono comunicate prima della scadenza del saldo."
     ]
    },
