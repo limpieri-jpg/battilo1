@@ -1727,7 +1727,8 @@ async function chiamaPayPal(body) {
 function PulsantePayPal({ clientId, fonte, auctionId, offerta, controlla, onErrore, onFatto }) {
   const box = React.useRef(null);
   const [stato, setStato] = React.useState("carico");
-  const cb = React.useRef({}); cb.current = { offerta, controlla, onErrore, onFatto };
+  const cb = React.useRef({}); Object.assign(cb.current, { offerta, controlla, onErrore, onFatto });
+  const annullaOrdine = () => { const o = cb.current._ordine; cb.current._ordine = null; if (o) chiamaPayPal({ azione: "annulla", order_id: o }).catch(() => {}); };
   React.useEffect(() => {
     let vivo = true, btn = null;
     caricaSdkPayPal(clientId).then(paypal => {
@@ -1737,14 +1738,14 @@ function PulsantePayPal({ clientId, fonte, auctionId, offerta, controlla, onErro
         fundingSource: fonte === "card" ? paypal.FUNDING.CARD : paypal.FUNDING.PAYPAL,
         style: { layout: "vertical", label: "pay", height: 44 },
         onClick: (_d, act) => { const m = cb.current.controlla(); if (m) { cb.current.onErrore(m); return act.reject(); } cb.current.onErrore(""); return act.resolve(); },
-        createOrder: async () => { const r = await chiamaPayPal({ azione: "crea", auction_id: auctionId, offerta: cb.current.offerta(), fonte }); cb.current._importo = r.importo; return r.order_id; },
+        createOrder: async () => { const r = await chiamaPayPal({ azione: "crea", auction_id: auctionId, offerta: cb.current.offerta(), fonte }); cb.current._importo = r.importo; cb.current._ordine = r.order_id; return r.order_id; },
         onApprove: async d => {
           setStato("autorizzo");
           try { const r = await chiamaPayPal({ azione: "autorizza", order_id: d.orderID }); cb.current.onFatto({ importo: cb.current._importo, in_verifica: !!r.in_verifica }); }
           catch (e) { cb.current.onErrore(String(e.message || e)); setStato("pronto"); }
         },
-        onCancel: () => cb.current.onErrore("Pagamento annullato: la cauzione non è stata versata."),
-        onError: e => cb.current.onErrore(String((e && e.message) || "PayPal ha segnalato un errore. Riprova o usa il bonifico.").replace(/^Error:\s*/, ""))
+        onCancel: () => { annullaOrdine(); cb.current.onErrore("Pagamento annullato: la cauzione non è stata versata. Puoi riprovare quando vuoi."); },
+        onError: e => { annullaOrdine(); cb.current.onErrore(String((e && e.message) || "PayPal ha segnalato un errore. Riprova o usa il bonifico.").replace(/^Error:\s*/, "")); }
       });
       if (!btn.isEligible()) { setStato("non_disponibile"); return; }
       btn.render(box.current).then(() => vivo && setStato("pronto"));
