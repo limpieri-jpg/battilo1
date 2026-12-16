@@ -1770,7 +1770,8 @@ function ModalCauzione({
   // La cauzione e il 10% dell'offerta indicata, non del prezzo base
   const offertaNum = parseFloat(String(offerta).replace(",", ".")) || 0;
   const cauzioneMin = Number(item.cauzioneMin || 0);
-  const cauzioneDovuta = Math.max(Math.round(Math.max(offertaNum, baseOfferta) * 10) / 100, cauzioneMin);
+  const cauzionePct = item.cauzionePct == null ? 10 : Number(item.cauzionePct);
+  const cauzioneDovuta = Math.max(Math.round(Math.max(offertaNum, baseOfferta) * cauzionePct) / 100, cauzioneMin);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
   const [esito, setEsito] = useState(null); // { codice_causale, importo }
@@ -1917,7 +1918,7 @@ function ModalCauzione({
       fontSize: ".84rem",
       lineHeight: 1.5
     }
-  }, "Per partecipare a ", /*#__PURE__*/React.createElement("strong", null, item.title), " indichi la tua prima offerta e versi una cauzione pari al 10% dell'offerta" + (cauzioneMin > 0 ? " (minimo € " + cauzioneMin.toLocaleString("it") + " fissato dal venditore)" : "") + ", cioè", " ", /*#__PURE__*/React.createElement("strong", null, "€ ", cauzioneDovuta.toLocaleString("it", { minimumFractionDigits: 2, maximumFractionDigits: 2 })), ". Se non risulti aggiudicatario ti viene restituita entro 48 ore lavorative, trattenendo 5 € di spese bancarie (per intero se l'asta viene annullata)."), /*#__PURE__*/React.createElement("div", {
+  }, "Per partecipare a ", /*#__PURE__*/React.createElement("strong", null, item.title), " indichi la tua prima offerta e versi una cauzione " + (cauzionePct > 0 ? "pari al " + cauzionePct + "% dell'offerta" + (cauzioneMin > 0 ? " (minimo € " + cauzioneMin.toLocaleString("it") + ")" : "") : "fissa") + ", cioè", " ", /*#__PURE__*/React.createElement("strong", null, "€ ", cauzioneDovuta.toLocaleString("it", { minimumFractionDigits: 2, maximumFractionDigits: 2 })), ". Se non risulti aggiudicatario ti viene restituita entro 48 ore lavorative, trattenendo 5 € di spese bancarie (per intero se l'asta viene annullata)."), /*#__PURE__*/React.createElement("div", {
     style: {
       marginBottom: "1.1rem"
     }
@@ -2844,7 +2845,7 @@ function DetailModal({
   const [modalCauzione, setModalCauzione] = useState(false);
   const riservaRaggiunta = riserva.ok;
   const basePrice = item.basePrice || Math.round(bestBid * 0.6);
-  const cauzione = Math.max(Math.round(basePrice * 10 / 100), Number(item.cauzioneMin || 0));
+  const cauzione = Math.max(Math.round(basePrice * (item.cauzionePct == null ? 10 : Number(item.cauzionePct)) / 100), Number(item.cauzioneMin || 0));
   const cent = v => Math.round(v * 100) / 100;
   const ivaPrezzo = item.prezzoIva === "esclusa" ? cent(bestBid * (Number(item.aliquotaIva) || 0) / 100) : 0;
   const totaleBene = cent(bestBid + ivaPrezzo);
@@ -10473,6 +10474,9 @@ const astaDaDB = a => ({
   prezzoBase: a.prezzo_base,
   prezzoRiserva: null,   // letto da riserva_gestore all'apertura della scheda
   incrementoMin: a.incremento_min ?? 10,
+  cauzioneMode: a.cauzione_mode || "pct",
+  cauzioneFixed: a.cauzione_fixed == null ? null : Number(a.cauzione_fixed),
+  cauzionePct: a.cauzione_pct == null ? 10 : Number(a.cauzione_pct),
   dataInizio: a.data_inizio ? oraLocale(a.data_inizio) : "",
   termineIscr: a.termine_iscrizioni ? oraLocale(a.termine_iscrizioni) : "",
   dataFine: a.data_fine ? oraLocale(a.data_fine) : "",
@@ -10646,7 +10650,12 @@ function ItemsTab() {
   const openEdit = async a => {
     setErroreDB("");
     setEditAsta(a);
-    setEditF({ ...a });
+    setEditF({ ...a, cauzioneMin: a.cauzioneMode === "fixed" && a.cauzioneFixed != null ? String(a.cauzioneFixed) : "", cauzioneBloccata: false });
+    // Cauzione: non si cambia se qualcuno l'ha già versata o è in attesa di accredito
+    if (window.supabase && a.id && String(a.id).length > 20) {
+      getSB().from("deposits").select("id", { count: "exact", head: true }).eq("auction_id", a.id).in("status", ["attesa", "versata", "fuori_termine"])
+        .then(({ count }) => { if (count) setEditF(p => p.id === a.id ? { ...p, cauzioneBloccata: true } : p); });
+    }
     // L'importo della riserva non sta nella lista: e protetto e
     // si chiede al server, che lo concede solo ad admin e venditore.
     if (window.supabase && a.id && String(a.id).length > 20) {
@@ -10683,7 +10692,19 @@ function ItemsTab() {
     if (ris !== null && ris < base) { setErroreDB("La riserva non può essere inferiore al prezzo base."); return; }
     if (editF.termineIscr && editF.dataInizio && editF.termineIscr > editF.dataInizio) { setErroreDB("Il termine delle iscrizioni non può essere dopo l'apertura della gara."); return; }
     if (!videoTourValidi(editF.videoUrl, editF.tourUrl)) { setErroreDB("Controlla i link di video e virtual tour."); return; }
+    // Cauzione decisa dall'amministratore: importo libero. Vuoto = 10% dell'offerta.
+    // Sotto il 10% del prezzo base diventa una cauzione fissa (non più legata all'offerta).
+    let patchCauzione = {};
+    if (!editF.cauzioneBloccata) {
+      const cTxt = String(editF.cauzioneMin ?? "").trim().replace(",", ".");
+      const c = cTxt === "" ? null : parseFloat(cTxt);
+      if (c !== null && !(c > 0)) { setErroreDB("La cauzione deve essere un importo maggiore di zero, oppure lascia il campo vuoto per il 10% dell'offerta."); return; }
+      const nuova = c === null ? { cauzione_mode: "pct", cauzione_pct: 10 } : { cauzione_mode: "fixed", cauzione_fixed: c, cauzione_pct: c < Math.round(base * 10) / 100 ? 0 : 10 };
+      const vecchia = { cauzione_mode: editAsta.cauzioneMode || "pct", cauzione_fixed: editAsta.cauzioneFixed, cauzione_pct: editAsta.cauzionePct == null ? 10 : editAsta.cauzionePct };
+      if (nuova.cauzione_mode !== vecchia.cauzione_mode || nuova.cauzione_pct !== vecchia.cauzione_pct || (nuova.cauzione_mode === "fixed" && nuova.cauzione_fixed !== vecchia.cauzione_fixed)) patchCauzione = nuova;
+    }
     const patch = {
+      ...patchCauzione,
       titolo: (editF.title || "").trim(),
       descrizione: (editF.descrizione || "").trim(),
       categoria: editF.categoria,
@@ -11076,6 +11097,8 @@ function ItemsTab() {
   }, /*#__PURE__*/React.createElement("label", { className: "afl" }, "Riserva (€)"), /*#__PURE__*/React.createElement("input", { className: "afi", type: "number", value: editF.prezzoRiserva ?? "", onChange: e => upd("prezzoRiserva", e.target.value) })), /*#__PURE__*/React.createElement("div", {
     className: "afg"
   }, /*#__PURE__*/React.createElement("label", { className: "afl" }, "Rilancio minimo (€)"), /*#__PURE__*/React.createElement("input", { className: "afi", type: "number", value: editF.incrementoMin ?? "", onChange: e => upd("incrementoMin", e.target.value) })), /*#__PURE__*/React.createElement("div", {
+    className: "afg"
+  }, /*#__PURE__*/React.createElement("label", { className: "afl" }, "Cauzione (€)"), /*#__PURE__*/React.createElement("input", { className: "afi", type: "number", inputMode: "decimal", min: 0, step: "1", value: editF.cauzioneMin ?? "", disabled: !!editF.cauzioneBloccata, placeholder: "Vuoto = 10% dell'offerta", onChange: e => upd("cauzioneMin", e.target.value) }), /*#__PURE__*/React.createElement("div", { style: { fontSize: ".72rem", color: "var(--muted)", marginTop: ".25rem", lineHeight: 1.35 } }, editF.cauzioneBloccata ? "Non modificabile: c'è già chi ha versato la cauzione o è in attesa di accredito." : (() => { const b = parseFloat(editF.prezzoBase) || 0, dieci = Math.round(b * 10) / 100, c = parseFloat(String(editF.cauzioneMin ?? "").replace(",", ".")); return String(editF.cauzioneMin ?? "").trim() === "" ? "10% della prima offerta di ciascun partecipante." : c < dieci ? "Cauzione fissa di € " + c.toLocaleString("it") + " per tutti (sotto il 10% del prezzo base)." : "10% dell'offerta, con un minimo di € " + (c || 0).toLocaleString("it") + "."; })())), /*#__PURE__*/React.createElement("div", {
     className: "afg"
   }, /*#__PURE__*/React.createElement("label", { className: "afl" }, "Stato"), /*#__PURE__*/React.createElement("select", { className: "afi", value: editF.statusDB || "bozza", onChange: e => upd("statusDB", e.target.value) }, STATI_ASTA.map(s => /*#__PURE__*/React.createElement("option", { key: s, value: s }, etichettaStato(s)))))), /*#__PURE__*/React.createElement("div", {
     style: {
@@ -20847,6 +20870,7 @@ function App() {
           secondsLeft: a.sinc_durata_min * 60,
           prezzoBase: a.prezzo_base,
           cauzioneMin: a.cauzione_mode === "fixed" ? Number(a.cauzione_fixed) || 0 : 0,
+          cauzionePct: a.cauzione_pct == null ? 10 : Number(a.cauzione_pct),
           incrementoMin: a.incremento_min ?? 10,
           sincDurata: a.sinc_durata_min ?? 2,
           sincTrigger: a.sinc_trigger_min ?? 2,
