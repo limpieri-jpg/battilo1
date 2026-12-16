@@ -5973,65 +5973,14 @@ function SellModal({
       marginTop: ".2rem"
     }
   }, "Il prezzo \"Compra subito\" dovrebbe essere ≥ del prezzo di riserva. Una volta usato da un acquirente, l'asta si chiude immediatamente."))), /*#__PURE__*/React.createElement("div", {
-    style: {
-      marginTop: "1.2rem",
-      borderTop: "1px solid var(--border)",
-      paddingTop: "1.2rem"
-    }
+    style: { marginTop: "1.2rem", borderTop: "1px solid var(--border)", paddingTop: "1.2rem" }
   }, /*#__PURE__*/React.createElement("div", {
-    style: {
-      fontSize: ".68rem",
-      letterSpacing: ".08em",
-      textTransform: "uppercase",
-      color: "var(--muted)",
-      marginBottom: ".85rem"
-    }
-  }, "💳 Metodi di pagamento accettati"), /*#__PURE__*/React.createElement("label", {
-    className: "chrow"
-  }, /*#__PURE__*/React.createElement("input", {
-    type: "checkbox",
-    checked: f.payBonificoEnabled,
-    onChange: e => upd("payBonificoEnabled", e.target.checked)
-  }), /*#__PURE__*/React.createElement("span", null, "🏦 ", /*#__PURE__*/React.createElement("strong", null, "Bonifico bancario"), " — L'acquirente riceverà le tue coordinate IBAN dopo l'aggiudicazione")), f.payBonificoEnabled && /*#__PURE__*/React.createElement("div", {
-    className: "frow",
-    style: {
-      marginLeft: "1.5rem",
-      marginBottom: ".8rem"
-    }
-  }, /*#__PURE__*/React.createElement("div", {
-    className: "fg"
-  }, /*#__PURE__*/React.createElement("label", {
-    className: "fl"
-  }, "IBAN"), /*#__PURE__*/React.createElement("input", {
-    className: "fi",
-    placeholder: "IT60 X054 2811 1010 0000 0123 456",
-    value: f.ibanVend,
-    onChange: e => upd("ibanVend", e.target.value)
-  })), /*#__PURE__*/React.createElement("div", {
-    className: "fg"
-  }, /*#__PURE__*/React.createElement("label", {
-    className: "fl"
-  }, "Intestatario conto"), /*#__PURE__*/React.createElement("input", {
-    className: "fi",
-    placeholder: "Nome Cognome",
-    value: f.intestatario,
-    onChange: e => upd("intestatario", e.target.value)
-  }))), /*#__PURE__*/React.createElement("label", {
-    className: "chrow"
-  }, /*#__PURE__*/React.createElement("input", {
-    type: "checkbox",
-    checked: f.payCardEnabled,
-    onChange: e => upd("payCardEnabled", e.target.checked)
-  }), /*#__PURE__*/React.createElement("span", null, "💳 ", /*#__PURE__*/React.createElement("strong", null, "Carta di credito / debito"), " — Pagamento sicuro tramite circuito Bidify (Visa, Mastercard, Amex)")), /*#__PURE__*/React.createElement("label", {
-    className: "chrow",
-    style: {
-      marginBottom: "0"
-    }
-  }, /*#__PURE__*/React.createElement("input", {
-    type: "checkbox",
-    checked: f.payPaypalEnabled,
-    onChange: e => upd("payPaypalEnabled", e.target.checked)
-  }), /*#__PURE__*/React.createElement("span", null, "🅿 ", /*#__PURE__*/React.createElement("strong", null, "PayPal"), " — L'acquirente potrà pagare con il proprio conto PayPal")))), step === 3 && /*#__PURE__*/React.createElement("div", {
+    style: { fontSize: ".68rem", letterSpacing: ".08em", textTransform: "uppercase", color: "var(--muted)", marginBottom: ".6rem" }
+  }, "💶 Come ricevi il pagamento"), /*#__PURE__*/React.createElement("div", {
+    style: { fontSize: ".8rem", lineHeight: 1.55, color: "var(--char)" }
+  }, "L'acquirente non paga te: versa la cauzione e il saldo a Bidify (Procedure Gestite e Servizi S.r.l.). ",
+    "Quando la consegna risulta confermata ti giriamo il prezzo di aggiudicazione per intero, senza commissioni a tuo carico, entro 24 ore lavorative, sul conto che hai indicato e verificato nella tua area personale (per gli immobili, dall'accredito del saldo). ",
+    "Non devi indicare qui nessun IBAN."))), step === 3 && /*#__PURE__*/React.createElement("div", {
     className: "sbody"
   }, /*#__PURE__*/React.createElement("div", {
     className: "stitle"
