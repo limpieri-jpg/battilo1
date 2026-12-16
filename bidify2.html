@@ -404,6 +404,7 @@ body{font-family:'DM Sans',sans-serif;background:var(--cream);color:var(--char);
 .user-chip:hover{border-color:var(--amber);}
 .avatar{width:26px;height:26px;border-radius:50%;background:var(--amber);color:#fff;font-size:.7rem;display:flex;align-items:center;justify-content:center;font-weight:500;}
 /* HERO */
+.hbox-evento{animation:evFade .6s ease;}@keyframes evFade{from{opacity:0;transform:translateY(6px);}to{opacity:1;transform:none;}}
 .hero{background:var(--char);padding:5rem 2rem 4rem;position:relative;overflow:hidden;}
 .hero::before{content:'';position:absolute;inset:0;background:radial-gradient(ellipse at 68% 50%,rgba(200,133,42,.22) 0%,transparent 60%);}
 .hero-inner{max-width:1100px;margin:0 auto;display:grid;grid-template-columns:1fr 1fr;gap:4rem;align-items:center;position:relative;}
@@ -10888,14 +10889,14 @@ function ItemsTab() {
     onClick: async () => {
       let modifica;
       if (a.evento) {
-        const r = await chiediDialogo({ titolo: "Asta evento", testo: "«" + a.title + "» è l'asta evento in home. Vuoi toglierla dal riquadro? Al suo posto tornerà «Come funziona».", confermaTesto: "Togli dal riquadro" });
+        const r = await chiediDialogo({ titolo: "Asta evento", testo: "«" + a.title + "» è tra le aste evento in home. Vuoi toglierla dal riquadro? Se non ne restano altre, tornerà «Come funziona».", confermaTesto: "Togli dal riquadro" });
         if (!r) return;
         modifica = { evento_attivo: false };
       } else {
-        const altra = aste.find(x => x.evento && x.id !== a.id);
+        const altre = aste.filter(x => x.evento && x.id !== a.id);
         const r = await chiediDialogo({
           titolo: "Asta evento",
-          testo: "Il lotto comparirà nel riquadro in alto della home al posto di «Come funziona». Quando l'asta finisce, il riquadro torna da solo su «Come funziona»." + (altra ? " Prenderà il posto di «" + altra.title + "»." : ""),
+          testo: "Il lotto comparirà nel riquadro in alto della home al posto di «Come funziona». Se le aste evento sono più di una, si alternano ogni 6 secondi. Quando l'asta finisce esce da sola dal riquadro; se non ne restano, torna «Come funziona»." + (altre.length ? " Oggi nel riquadro ci sono già: " + altre.map(x => "«" + x.title + "»").join(", ") + "." : ""),
           campi: [
             { nome: "etichetta", etichetta: "Etichetta", valore: a.eventoEtichetta || "Asta di beneficenza", obbligatorio: true, suggerimento: "Es. Asta di beneficenza, Asta del lancio, Asta Super" },
             { nome: "percEntrambi", etichetta: "Entrambi: stessa % su bene e diritti d'asta", valore: a.eventoPercLotto && a.eventoPercLotto === a.eventoPercDiritti ? a.eventoPercLotto : "", tipo: "number", suggerimento: "Es. 100 — se lo compili, lascia vuoti i due campi sotto" },
@@ -10913,11 +10914,6 @@ function ItemsTab() {
         if (![pE, pL, pD].every(x => Number.isInteger(x) && x >= 0 && x <= 100)) { setErroreDB("Asta evento: le percentuali devono essere numeri interi tra 0 e 100."); return; }
         const benef = pL > 0 || pD > 0;
         if (benef && !r.beneficiario.trim()) { setErroreDB("Asta evento: indica a chi va la beneficenza."); return; }
-        if (altra) {
-          const { error: e0 } = await getSB().from("auctions").update({ evento_attivo: false }).eq("id", altra.id);
-          if (e0) { setErroreDB("Asta evento: " + e0.message); return; }
-          setAste(p => p.map(x => x.id === altra.id ? { ...x, evento: false } : x));
-        }
         modifica = { evento_attivo: true, evento_etichetta: r.etichetta.trim(), evento_perc_lotto: pL || null, evento_perc_diritti: pD || null, evento_beneficiario: benef ? r.beneficiario.trim() : null };
       }
       const { data, error } = await getSB().from("auctions").update(modifica).eq("id", a.id).select().single();
@@ -20727,7 +20723,16 @@ function App() {
   // Asta evento: occupa il riquadro in alto finché è aperta, poi torna «Come funziona»
   const [oraHome, setOraHome] = useState(() => Date.now());
   useEffect(() => { const t = setInterval(() => setOraHome(Date.now()), 30000); return () => clearInterval(t); }, []);
-  const astaEvento = items.find(it => it.evento && eventoAncoraAperto(it, oraHome)) || null;
+  const asteEvento = items.filter(it => it.evento && eventoAncoraAperto(it, oraHome))
+    .sort((a, b) => ((inizioEvento(a) || 0) - (inizioEvento(b) || 0)));
+  const [idxEvento, setIdxEvento] = useState(0);
+  const [pausaEvento, setPausaEvento] = useState(false);
+  useEffect(() => {
+    if (asteEvento.length < 2 || pausaEvento) return;
+    const t = setInterval(() => setIdxEvento(i => (i + 1) % asteEvento.length), 6000);
+    return () => clearInterval(t);
+  }, [asteEvento.length, pausaEvento]);
+  const astaEvento = asteEvento.length ? asteEvento[idxEvento % asteEvento.length] : null;
   const [loadingAuctions, setLoadingAuctions] = useState(() => !!window.supabase);
   // Visite ai lotti: una per lotto e per sessione del browser
   React.useEffect(() => {
@@ -21320,10 +21325,21 @@ function App() {
   }, "Esplora le aste"), /*#__PURE__*/React.createElement("button", {
     className: "bho",
     onClick: () => user?.isSeller ? setShowSell(true) : setShowReg(true)
-  }, "Metti in vendita →"))), astaEvento ? /*#__PURE__*/React.createElement(RiquadroEvento, {
+  }, "Metti in vendita →"))), astaEvento ? /*#__PURE__*/React.createElement("div", {
+    style: { position: "relative" },
+    onMouseEnter: () => setPausaEvento(true),
+    onMouseLeave: () => setPausaEvento(false)
+  }, /*#__PURE__*/React.createElement(RiquadroEvento, {
+    key: astaEvento.id,
     item: astaEvento,
     onApri: () => setSelItem(astaEvento)
-  }) : /*#__PURE__*/React.createElement("div", {
+  }), asteEvento.length > 1 && /*#__PURE__*/React.createElement("div", {
+    style: { display: "flex", justifyContent: "center", gap: ".45rem", marginTop: ".7rem" }
+  }, asteEvento.map((ev, i) => /*#__PURE__*/React.createElement("button", {
+    key: ev.id, type: "button", "aria-label": "Mostra " + ev.title,
+    onClick: () => setIdxEvento(i),
+    style: { width: "9px", height: "9px", padding: 0, borderRadius: "50%", border: "none", cursor: "pointer", background: i === idxEvento % asteEvento.length ? "#E8C97A" : "rgba(253,250,246,.3)" }
+  })))) : /*#__PURE__*/React.createElement("div", {
     className: "hbox"
   }, /*#__PURE__*/React.createElement("h3", null, "Come funziona"), [
     ["1", "Iscriviti e completa il profilo", "Registrazione gratuita, con documento d'identità per partecipare alle aste."],
