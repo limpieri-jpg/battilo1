@@ -1769,7 +1769,8 @@ function ModalCauzione({
   const [offerta, setOfferta] = useState(baseOfferta ? String(baseOfferta) : "");
   // La cauzione e il 10% dell'offerta indicata, non del prezzo base
   const offertaNum = parseFloat(String(offerta).replace(",", ".")) || 0;
-  const cauzioneDovuta = Math.round(Math.max(offertaNum, baseOfferta) * 10) / 100;
+  const cauzioneMin = Number(item.cauzioneMin || 0);
+  const cauzioneDovuta = Math.max(Math.round(Math.max(offertaNum, baseOfferta) * 10) / 100, cauzioneMin);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
   const [esito, setEsito] = useState(null); // { codice_causale, importo }
@@ -1916,7 +1917,7 @@ function ModalCauzione({
       fontSize: ".84rem",
       lineHeight: 1.5
     }
-  }, "Per partecipare a ", /*#__PURE__*/React.createElement("strong", null, item.title), " indichi la tua prima offerta e versi una cauzione pari al 10% dell'offerta, cioè", " ", /*#__PURE__*/React.createElement("strong", null, "€ ", cauzioneDovuta.toLocaleString("it", { minimumFractionDigits: 2, maximumFractionDigits: 2 })), ". Se non risulti aggiudicatario ti viene restituita entro 48 ore lavorative, trattenendo 5 € di spese bancarie (per intero se l'asta viene annullata)."), /*#__PURE__*/React.createElement("div", {
+  }, "Per partecipare a ", /*#__PURE__*/React.createElement("strong", null, item.title), " indichi la tua prima offerta e versi una cauzione pari al 10% dell'offerta" + (cauzioneMin > 0 ? " (minimo € " + cauzioneMin.toLocaleString("it") + " fissato dal venditore)" : "") + ", cioè", " ", /*#__PURE__*/React.createElement("strong", null, "€ ", cauzioneDovuta.toLocaleString("it", { minimumFractionDigits: 2, maximumFractionDigits: 2 })), ". Se non risulti aggiudicatario ti viene restituita entro 48 ore lavorative, trattenendo 5 € di spese bancarie (per intero se l'asta viene annullata)."), /*#__PURE__*/React.createElement("div", {
     style: {
       marginBottom: "1.1rem"
     }
@@ -2843,7 +2844,7 @@ function DetailModal({
   const [modalCauzione, setModalCauzione] = useState(false);
   const riservaRaggiunta = riserva.ok;
   const basePrice = item.basePrice || Math.round(bestBid * 0.6);
-  const cauzione = Math.round(basePrice * 10 / 100);
+  const cauzione = Math.max(Math.round(basePrice * 10 / 100), Number(item.cauzioneMin || 0));
   const cent = v => Math.round(v * 100) / 100;
   const ivaPrezzo = item.prezzoIva === "esclusa" ? cent(bestBid * (Number(item.aliquotaIva) || 0) / 100) : 0;
   const totaleBene = cent(bestBid + ivaPrezzo);
@@ -4661,6 +4662,7 @@ function SellModal({
     tourUrl: "",
     // Tipo e parametri asta
     auctionType: "sincrona",
+    cauzioneMin: "",
     // Sincrona: durata in minuti, trigger restart, durata restart
     sincDurata: 2,
     sincTrigger: 2,
@@ -4731,6 +4733,8 @@ function SellModal({
     setErrPub("");
     if (!window.supabase) { setErrPub("Supabase non raggiungibile."); return; }
     if (!user?.id) { setErrPub("Sessione non valida: esci e rientra."); return; }
+    { const b = parseFloat(f.base) || 0, c = parseFloat(String(f.cauzioneMin).replace(",", ".")) || 0;
+      if (f.cauzioneMin !== "" && c < Math.round(b * 10) / 100) { setErrPub("La cauzione minima non può essere inferiore al 10% del prezzo base (€ " + (Math.round(b * 10) / 100).toLocaleString("it") + ")."); return; } }
     setPubblicando(true);
     try {
       const foto = f.photos.length ? await caricaFoto() : [];
@@ -4747,6 +4751,8 @@ function SellModal({
         tipo_asta: f.auctionType,
         prezzo_base: parseFloat(f.base) || 0,
         incremento_min: parseFloat(f.step) || 10,
+        ...(() => { const b = parseFloat(f.base) || 0, c = parseFloat(String(f.cauzioneMin).replace(",", ".")) || 0;
+          return c > Math.round(b * 10) / 100 ? { cauzione_mode: "fixed", cauzione_fixed: c, cauzione_pct: 10 } : { cauzione_mode: "pct", cauzione_pct: 10 }; })(),
         buy_now: !!f.buyNow,
         buy_now_prezzo: f.buyNow && f.buyNowPrice ? parseFloat(f.buyNowPrice) : null,
         royalty_pct: getRoyalty(f.cat, f.base),
@@ -5875,12 +5881,15 @@ function SellModal({
     style: {
       marginBottom: ".85rem"
     }
-  }, "🔐 ", /*#__PURE__*/React.createElement("strong", null, "Cauzione per i partecipanti: ", CAUZIONE_MODE === "pct" ? `${CAUZIONE_PCT}% del prezzo base` : `€ ${CAUZIONE_FIXED}`), /*#__PURE__*/React.createElement("br", null), /*#__PURE__*/React.createElement("span", {
-    style: {
-      fontSize: ".74rem",
-      color: "var(--muted)"
-    }
-  }, "Gli acquirenti dovranno versare una cauzione infruttifera prima di fare offerte. Viene restituita a chi non risulta aggiudicatario. La cauzione è configurabile dall'amministratore della piattaforma.")), /*#__PURE__*/React.createElement("div", {
+  }, "🔐 ", /*#__PURE__*/React.createElement("strong", null, "Cauzione minima per i partecipanti (€)"), /*#__PURE__*/React.createElement("br", null),
+    (() => { const b = parseFloat(f.base) || 0, dieci = Math.round(b * 10) / 100, c = parseFloat(String(f.cauzioneMin).replace(",", ".")) || 0, basso = f.cauzioneMin !== "" && c < dieci;
+      return React.createElement(React.Fragment, null,
+        React.createElement("input", { className: "fi", type: "number", inputMode: "decimal", min: dieci || 0, step: "1", value: f.cauzioneMin, placeholder: dieci ? String(dieci) + " (10% del prezzo base)" : "10% del prezzo base",
+          onChange: e => setF({ ...f, cauzioneMin: e.target.value }), style: { width: "100%", maxWidth: "260px", margin: ".35rem 0 .25rem" } }),
+        basso && React.createElement("div", { style: { fontSize: ".72rem", color: "#b3261e" } }, "Non può essere inferiore al 10% del prezzo base (€ " + dieci.toLocaleString("it") + ")."),
+        React.createElement("span", { style: { fontSize: ".74rem", color: "var(--muted)", display: "block" } },
+          "Lascia vuoto per il 10% del prezzo base. Puoi chiedere di più: con un prezzo base basso, una cauzione più alta scoraggia chi non intende davvero comprare. Ogni offerente versa comunque almeno il 10% della propria offerta; la cauzione è infruttifera e viene restituita a chi non risulta aggiudicatario."));
+    })()), /*#__PURE__*/React.createElement("div", {
     className: "roybox"
   }, "💰 ", /*#__PURE__*/React.createElement("strong", null, "Commissione Bidify: ", getRoyalty(f.cat, f.base), "%"), f.cat === "Immobili" ? /*#__PURE__*/React.createElement("span", {
     style: {
@@ -20748,6 +20757,7 @@ function App() {
           dataFine: a.data_fine,
           secondsLeft: a.sinc_durata_min * 60,
           prezzoBase: a.prezzo_base,
+          cauzioneMin: a.cauzione_mode === "fixed" ? Number(a.cauzione_fixed) || 0 : 0,
           incrementoMin: a.incremento_min ?? 10,
           sincDurata: a.sinc_durata_min ?? 2,
           sincTrigger: a.sinc_trigger_min ?? 2,
