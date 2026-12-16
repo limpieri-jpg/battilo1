@@ -20052,7 +20052,7 @@ const CAMPI_PROFILO = [{
   ph: "IT60X0542811101000000123456"
 }];
 function SchedeProfilo({ scheda, onScheda, venditore }) {
-  const voci = [["dati", "👤 I miei dati"], ["compro", "🛒 Compro"]].concat(venditore ? [["vendo", "🏪 Le mie aste"], ["sala", "🏛️ Sala"]] : []);
+  const voci = [["dati", "👤 I miei dati"], ["compro", "🛒 Aste a cui partecipo"]].concat(venditore ? [["vendo", "🏪 Le mie aste"], ["sala", "🏛️ Sala"]] : []);
   return /*#__PURE__*/React.createElement("div", {
     style: { display: "flex", gap: ".3rem", borderBottom: "1px solid var(--border)", marginBottom: "1.2rem", flexWrap: "wrap" }
   }, voci.map(([k, l]) => /*#__PURE__*/React.createElement("button", {
