@@ -4615,6 +4615,28 @@ function MiePrenotazioniSala() {
             /*#__PURE__*/React.createElement("button", { className: "btn-ghost", onClick: () => { setNuova(false); setScelta(null); } }, "Chiudi"))),
     msg.t && /*#__PURE__*/React.createElement("div", { style: { fontSize: ".78rem", marginTop: ".5rem", color: msg.ok ? "#1e7a3c" : "#b3261e" } }, msg.t));
 }
+// Nel modulo "Vendi": il conto su cui Pro.Ges.S. girerà il prezzo (quello registrato nel profilo).
+function IbanVenditore({ userId }) {
+  const e = React.createElement;
+  const [p, setP] = React.useState(null);
+  React.useEffect(() => {
+    if (!window.supabase || !userId) { setP({}); return; }
+    getSB().from("profiles").select("iban, intestatario").eq("id", userId).maybeSingle().then(({ data }) => setP(data || {}));
+  }, [userId]);
+  const nota = e("div", { style: { fontSize: ".76rem", color: "var(--muted)", lineHeight: 1.5, marginTop: ".45rem" } },
+    "L'acquirente versa cauzione e saldo a Pro.Ges.S. (Bidify). Quando conferma di aver ricevuto il lotto, Pro.Ges.S. ti fa il bonifico del prezzo di aggiudicazione per intero, senza commissioni a tuo carico, entro 24 ore lavorative, su questo IBAN (per gli immobili, dall'accredito del saldo).");
+  if (!p) return e("div", { style: { fontSize: ".78rem", color: "var(--muted)" } }, "Carico…");
+  if (!p.iban) return e("div", null,
+    e("div", { style: { fontSize: ".8rem", color: "#b3261e", fontWeight: 600 } }, "Non hai ancora indicato l'IBAN su cui ricevere il prezzo."),
+    e("div", { style: { fontSize: ".76rem", color: "var(--char)", marginTop: ".2rem" } }, "Puoi pubblicare il lotto, ma aggiungilo dalla tua area personale (scheda «I miei dati», campo IBAN) prima della fine dell'asta: senza un conto verificato a tuo nome non possiamo pagarti."), nota);
+  const iban = String(p.iban).replace(/\s+/g, "");
+  return e("div", null,
+    e("div", { style: { display: "flex", gap: ".6rem", alignItems: "baseline", flexWrap: "wrap" } },
+      e("code", { style: { fontSize: ".88rem", background: "var(--cream)", border: "1px solid var(--border)", padding: ".3rem .55rem", borderRadius: "2px" } }, iban.slice(0, 4) + " •••• •••• " + iban.slice(-4)),
+      p.intestatario && e("span", { style: { fontSize: ".78rem", color: "var(--muted)" } }, "intestato a " + p.intestatario)),
+    e("div", { style: { fontSize: ".74rem", color: "var(--muted)", marginTop: ".3rem" } }, "È l'IBAN del tuo profilo: per cambiarlo vai nella tua area personale (serve il codice di conferma via mail)."),
+    nota);
+}
 function SellModal({
   user,
   onClose
@@ -5976,11 +5998,7 @@ function SellModal({
     style: { marginTop: "1.2rem", borderTop: "1px solid var(--border)", paddingTop: "1.2rem" }
   }, /*#__PURE__*/React.createElement("div", {
     style: { fontSize: ".68rem", letterSpacing: ".08em", textTransform: "uppercase", color: "var(--muted)", marginBottom: ".6rem" }
-  }, "💶 Come ricevi il pagamento"), /*#__PURE__*/React.createElement("div", {
-    style: { fontSize: ".8rem", lineHeight: 1.55, color: "var(--char)" }
-  }, "L'acquirente non paga te: versa la cauzione e il saldo a Bidify (Procedure Gestite e Servizi S.r.l.). ",
-    "Quando la consegna risulta confermata ti giriamo il prezzo di aggiudicazione per intero, senza commissioni a tuo carico, entro 24 ore lavorative, sul conto che hai indicato e verificato nella tua area personale (per gli immobili, dall'accredito del saldo). ",
-    "Non devi indicare qui nessun IBAN."))), step === 3 && /*#__PURE__*/React.createElement("div", {
+  }, "🏦 IBAN su cui ricevi il prezzo"), /*#__PURE__*/React.createElement(IbanVenditore, { userId: user && user.id }))), step === 3 && /*#__PURE__*/React.createElement("div", {
     className: "sbody"
   }, /*#__PURE__*/React.createElement("div", {
     className: "stitle"
