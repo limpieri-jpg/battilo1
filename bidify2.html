@@ -8967,6 +8967,17 @@ function SchedaGara({
     }));
     setOfferte(lista);
     if (lista.length) setOffertaCorrente(Math.max(...lista.map(o => o.importo)));
+    // Esito deciso fuori dalla consolle (chiusura automatica, decisione del venditore sulla riserva)
+    if (isOperatore) {
+      const { data: st } = await getSB().from("auctions").select("status, esito_chiusura, prezzo_aggiudicazione, riserva_attesa_fino, riserva_decisione, riserva_offerta").eq("id", asta.id).maybeSingle();
+      if (st) {
+        const migliore = lista.length ? lista.reduce((m, o) => o.importo > m.importo ? o : m, lista[0]) : null;
+        if (st.status === "aggiudicata") setChiusuraEsito(x => x && x.esito === "aggiudicata" ? x : { esito: "aggiudicata", aggiudicatario: migliore ? migliore.label : "miglior offerente", importo: st.prezzo_aggiudicazione, daServer: true, perRiserva: st.riserva_decisione === "accettata" });
+        else if (st.status === "conclusa" && st.esito_chiusura === "deserta") setChiusuraEsito({ esito: "deserta" });
+        else if (st.status === "conclusa" && st.esito_chiusura === "riserva_non_raggiunta") setChiusuraEsito({ esito: "riserva_rifiutata", importo: st.riserva_offerta, motivo: st.riserva_decisione });
+        else if (st.riserva_attesa_fino && !st.riserva_decisione) setChiusuraEsito({ esito: "attesa_venditore", importo: st.riserva_offerta, fino: st.riserva_attesa_fino });
+      }
+    }
   }, [asta.id, garaLive, isOperatore]);
 
   React.useEffect(() => { ricaricaGara(); }, [ricaricaGara]);
@@ -9786,7 +9797,11 @@ function SchedaGara({
     }
   }, chiusuraEsito.esito === "aggiudicata"
       ? "🏆 Aggiudicato a " + chiusuraEsito.aggiudicatario + " per € " + Number(chiusuraEsito.importo).toLocaleString("it")
-        + ". Cauzioni: " + chiusuraEsito.cauzioni_trattenute + " trattenuta, " + chiusuraEsito.cauzioni_restituite + " restituite."
+        + (chiusuraEsito.daServer ? (chiusuraEsito.perRiserva ? ": il venditore ha accettato l'offerta sotto riserva." : ".") : ". Cauzioni: " + chiusuraEsito.cauzioni_trattenute + " trattenuta, " + chiusuraEsito.cauzioni_restituite + " restituite.")
+      : chiusuraEsito.esito === "attesa_venditore"
+      ? "⚖️ Miglior offerta € " + Number(chiusuraEsito.importo).toLocaleString("it") + ", sotto il prezzo di riserva: in attesa della decisione del venditore fino al " + new Date(chiusuraEsito.fino).toLocaleString("it-IT", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }) + ". Se non risponde, il lotto non viene aggiudicato."
+      : chiusuraEsito.esito === "riserva_rifiutata"
+      ? "Il venditore " + (chiusuraEsito.motivo === "scaduta" ? "non ha risposto entro il termine" : "ha rifiutato") + " l'offerta di € " + Number(chiusuraEsito.importo).toLocaleString("it") + " sotto riserva: lotto non aggiudicato, cauzioni da restituire."
       : chiusuraEsito.esito === "deserta"
       ? "🚫 Asta deserta: nessuna offerta ricevuta. Il venditore è stato avvisato via mail per fissare un nuovo esperimento."
       : chiusuraEsito.esito === "invenduto"
@@ -19278,6 +19293,7 @@ function DecisioniRiserva() {
     if (error) { setMsg("⚠ " + String(error.message).replace(/^.*?:\s*/, "")); return; }
     setMsg(accetta ? "✓ Offerta accettata: il lotto «" + r.titolo + "» è aggiudicato." : "Offerta rifiutata: l'asta di «" + r.titolo + "» è chiusa senza aggiudicazione.");
     carica();
+    window.dispatchEvent(new CustomEvent("bidify-mie-aste"));
   };
   return e("div", { style: { marginBottom: "1.2rem" } },
     righe.map(r => e("div", { key: r.auction_id, style: { border: "2px solid var(--amber)", background: "rgba(200,133,42,.07)", borderRadius: "3px", padding: ".9rem 1rem", marginBottom: ".7rem" } },
@@ -19313,6 +19329,7 @@ function MieAste({
     });
   };
   useEffect(carica, [userId]);
+  useEffect(() => { const h = () => carica(); window.addEventListener("bidify-mie-aste", h); const t = setInterval(h, 60000); return () => { window.removeEventListener("bidify-mie-aste", h); clearInterval(t); }; }, [userId]);
   const [correzioneSu, setCorrezioneSu] = React.useState(null);
   const richiediModifica = a => setCorrezioneSu(a);
   const [riproposta, setRiproposta] = React.useState("");
