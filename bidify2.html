@@ -10521,9 +10521,9 @@ function ItemsTab() {
   const [fTesto, setFTesto] = React.useState("");
   const [stat, setStat] = React.useState({});
 
-  const ricarica = React.useCallback(() => {
+  const ricarica = React.useCallback(silenzioso => {
     if (!window.supabase) { setAste(DEMO_ASTE); setCaricamento(false); return; }
-    setCaricamento(true);
+    if (silenzioso !== true) setCaricamento(true);
     getSB().from("auctions").select("*").order("created_at", { ascending: false })
       .then(({ data, error }) => {
         if (error) { setErroreDB(error.message); setCaricamento(false); return; }
@@ -10547,6 +10547,15 @@ function ItemsTab() {
       });
   }, []);
   React.useEffect(() => { ricarica(); }, [ricarica]);
+  // Nuovi lotti e cambi di stato compaiono da soli, senza ricaricare la pagina
+  React.useEffect(() => {
+    if (!window.supabase) return;
+    let t = null;
+    const tra = () => { clearTimeout(t); t = setTimeout(() => ricarica(true), 800); };
+    const ch = getSB().channel("admin-lotti").on("postgres_changes", { event: "*", schema: "public", table: "auctions" }, tra).subscribe();
+    const ripasso = setInterval(() => ricarica(true), 60000);
+    return () => { clearTimeout(t); clearInterval(ripasso); getSB().removeChannel(ch); };
+  }, [ricarica]);
 
   const cambiaStato = async (a, nuovo) => {
     setErroreDB("");
@@ -19241,6 +19250,45 @@ function ProponiFotoVenditore({ asta, userId }) {
         attese.map(p => /*#__PURE__*/React.createElement("img", { key: p.id, src: p.url, alt: "", style: { width: "54px", height: "42px", objectFit: "cover", borderRadius: "2px", opacity: .75, border: "1px dashed var(--amber)" } })))),
     msg && /*#__PURE__*/React.createElement("div", { style: { marginTop: ".4rem", color: msg.startsWith("❌") ? "var(--red)" : "#1e7a3c" } }, msg));
 }
+// Asta chiusa sotto la riserva: il venditore accetta o rifiuta la migliore offerta (48 ore; il silenzio vale come rifiuto)
+function DecisioniRiserva() {
+  const e = React.createElement;
+  const [righe, setRighe] = React.useState([]);
+  const [msg, setMsg] = React.useState("");
+  const [busy, setBusy] = React.useState(false);
+  const carica = React.useCallback(() => {
+    if (!window.supabase) return;
+    getSB().rpc("riserve_in_attesa").then(({ data }) => setRighe(data || []));
+  }, []);
+  React.useEffect(() => { carica(); }, [carica]);
+  if (!righe.length && !msg) return null;
+  const eur = v => "€ " + Number(v || 0).toLocaleString("it-IT", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const decidi = async (r, accetta) => {
+    const ok = await chiediDialogo({
+      titolo: accetta ? "Accetti l'offerta di " + eur(r.offerta) + "?" : "Rifiuti l'offerta?",
+      testo: accetta
+        ? "Il lotto «" + r.titolo + "» viene aggiudicato al miglior offerente per " + eur(r.offerta) + ", sotto il tuo prezzo di riserva" + (r.riserva ? " di " + eur(r.riserva) : "") + ". La decisione è definitiva."
+        : "L'asta di «" + r.titolo + "» si chiude senza aggiudicazione e le cauzioni vengono restituite. Potrai fissare un nuovo esperimento.",
+      confermaTesto: accetta ? "Accetto e aggiudico" : "Rifiuto", pericolo: !accetta
+    });
+    if (!ok) return;
+    setBusy(true); setMsg("");
+    const { error } = await getSB().rpc("decisione_riserva", { p_auction: r.auction_id, p_accetta: accetta });
+    setBusy(false);
+    if (error) { setMsg("⚠ " + String(error.message).replace(/^.*?:\s*/, "")); return; }
+    setMsg(accetta ? "✓ Offerta accettata: il lotto «" + r.titolo + "» è aggiudicato." : "Offerta rifiutata: l'asta di «" + r.titolo + "» è chiusa senza aggiudicazione.");
+    carica();
+  };
+  return e("div", { style: { marginBottom: "1.2rem" } },
+    righe.map(r => e("div", { key: r.auction_id, style: { border: "2px solid var(--amber)", background: "rgba(200,133,42,.07)", borderRadius: "3px", padding: ".9rem 1rem", marginBottom: ".7rem" } },
+      e("div", { style: { fontWeight: 700, fontSize: ".9rem", marginBottom: ".3rem" } }, "⚖️ Devi decidere: «" + r.titolo + "»"),
+      e("div", { style: { fontSize: ".84rem", lineHeight: 1.5 } }, "L'asta si è chiusa con una migliore offerta di ", e("strong", null, eur(r.offerta)), r.riserva ? ", sotto il tuo prezzo di riserva di " + eur(r.riserva) + "." : ", sotto il tuo prezzo di riserva."),
+      e("div", { style: { fontSize: ".76rem", color: "var(--muted)", margin: ".3rem 0 .6rem" } }, "Hai tempo fino al " + new Date(r.fino).toLocaleString("it-IT", { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" }) + ". Se non rispondi, l'offerta si considera non accettata e il lotto non viene aggiudicato."),
+      e("div", { style: { display: "flex", gap: ".5rem", flexWrap: "wrap" } },
+        e("button", { className: "btn-primary", disabled: busy, onClick: () => decidi(r, true) }, "Accetto l'offerta"),
+        e("button", { className: "btn-ghost", disabled: busy, onClick: () => decidi(r, false) }, "Rifiuto")))),
+    msg && e("div", { style: { fontSize: ".8rem", color: msg[0] === "⚠" ? "#b3261e" : "#2f7d55" } }, msg));
+}
 function MieAste({
   userId,
   email
@@ -19318,7 +19366,7 @@ function MieAste({
       color: "var(--muted)"
     }
   }, "Lettura delle tue aste…");
-  return /*#__PURE__*/React.createElement("div", null, aste.length === 0 && /*#__PURE__*/React.createElement("div", {
+  return /*#__PURE__*/React.createElement("div", null, /*#__PURE__*/React.createElement(DecisioniRiserva, null), aste.length === 0 && /*#__PURE__*/React.createElement("div", {
     style: {
       fontSize: ".8rem",
       color: "var(--muted)"
