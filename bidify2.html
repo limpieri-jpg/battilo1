@@ -16860,6 +16860,131 @@ const MODELLI_NEWSLETTER = {
   beneficenza: ["Asta di beneficenza", "🎗 Asta di beneficenza: partecipa anche tu", "Ciao {nome},\n\nè in programma un'asta di beneficenza: il ricavato andrà a [beneficiario].\n\nLotti: [elenco]\nQuando: [data e ora]\n\nOgni offerta aiuta. Grazie!\n\nIl team di Bidify"],
   auguri: ["Auguri", "🎄 Buone feste da Bidify", "Ciao {nome},\n\ntutto il team di Bidify ti augura buone feste e un sereno anno nuovo.\n\nGrazie per averci accompagnato quest'anno!\n\nIl team di Bidify"]
 };
+// Scheda Social: interruttore, coda e post pubblicati con visualizzazioni, anteprima, sospendi, rimuovi.
+function SocialAdmin() {
+  const e = React.createElement;
+  const [righe, setRighe] = React.useState(null);
+  const [attivo, setAttivo] = React.useState(null);
+  const [q, setQ] = React.useState("");
+  const [filtro, setFiltro] = React.useState("tutti");
+  const [msg, setMsg] = React.useState("");
+  const [busy, setBusy] = React.useState(null);
+  const [anteprima, setAnteprima] = React.useState({});
+  const carica = React.useCallback(async () => {
+    const [a, b] = await Promise.all([getSB().rpc("social_elenco"), getSB().rpc("social_attivo")]);
+    if (a.error) { setMsg("⚠ " + String(a.error.message).replace(/^.*?:\s*/, "")); setRighe([]); return; }
+    setRighe(a.data || []); setAttivo(b.data === true);
+  }, []);
+  React.useEffect(() => { carica(); const t = setInterval(carica, 60000); return () => clearInterval(t); }, [carica]);
+  const funz = async corpo => {
+    const { data, error } = await getSB().functions.invoke("social-pubblica", { body: corpo });
+    if (error) {
+      let m = error.message;
+      try { const j = await error.context.json(); if (j && j.errore) m = j.errore; } catch (x) {}
+      throw new Error(m);
+    }
+    if (data && data.errore) throw new Error(data.errore);
+    return data;
+  };
+  const esegui = async (id, fn, okMsg) => {
+    setBusy(id); setMsg("");
+    try { const r = await fn(); if (okMsg) setMsg("✓ " + (typeof okMsg === "function" ? okMsg(r) : okMsg)); await carica(); }
+    catch (x) { setMsg("⚠ " + String(x.message || x)); }
+    setBusy(null);
+  };
+  const cambiaAttivo = async () => {
+    const nuovo = !attivo;
+    const d = await chiediDialogo({
+      titolo: nuovo ? "Accendere la pubblicazione automatica?" : "Spegnere la pubblicazione automatica?",
+      testo: nuovo ? "Da subito i post in coda escono su Facebook e Instagram, ogni 10 minuti fra le 8 e le 21. I post «sospesi» restano fermi." : "I nuovi post restano in coda e non escono finché non la riaccendi. Puoi sempre pubblicare un singolo post con «Pubblica ora».",
+      confermaTesto: nuovo ? "Accendi" : "Spegni", pericolo: !nuovo
+    });
+    if (!d) return;
+    const r = await getSB().rpc("social_imposta_attivo", { p_attivo: nuovo });
+    if (r.error) { setMsg("⚠ " + r.error.message); return; }
+    setAttivo(r.data === true);
+  };
+  const mostraAnteprima = id => esegui(id, async () => {
+    if (anteprima[id]) { setAnteprima(p => { const c = { ...p }; delete c[id]; return c; }); return; }
+    const r = await funz({ azione: "anteprima", id });
+    const p = r && r.post && r.post[0];
+    if (p) setAnteprima(x => ({ ...x, [id]: p }));
+  });
+  const pubblicaOra = async x => {
+    const d = await chiediDialogo({ titolo: "Pubblicare adesso?", testo: "«" + (x.titolo || "") + "» esce subito su Facebook e Instagram, anche se la pubblicazione automatica è spenta.", confermaTesto: "Pubblica" });
+    if (d) esegui(x.id, () => funz({ azione: "pubblica_ora", id: x.id }), r => String(r.esito || "").includes(":pubblicato") ? "Pubblicato su Facebook e Instagram." : "Esito: " + r.esito);
+  };
+  const sospendi = (x, s) => esegui(x.id, async () => { const r = await getSB().rpc("social_sospendi", { p_id: x.id, p_sospendi: s }); if (r.error) throw new Error(String(r.error.message).replace(/^.*?:\s*/, "")); }, s ? "Post sospeso: non uscirà finché non lo riprendi." : "Post rimesso in coda.");
+  const nascondi = x => esegui(x.id, () => funz({ azione: x.fb_nascosto ? "mostra" : "nascondi", id: x.id }), x.fb_nascosto ? "Post di nuovo visibile su Facebook." : "Post nascosto su Facebook (resta visibile solo a te).");
+  const rimuovi = async x => {
+    const d = await chiediDialogo({ titolo: "Rimuovere il post?", testo: "Il post su Facebook viene cancellato definitivamente." + (x.ig_media_id ? "\nInstagram non permette di cancellare i post dal programma: dopo ti do il link per cancellarlo dall'app." : ""), confermaTesto: "Rimuovi", pericolo: true });
+    if (!d) return;
+    esegui(x.id, () => funz({ azione: "rimuovi", id: x.id }), r => "Post cancellato da Facebook." + (r.instagram_da_cancellare ? " Su Instagram cancellalo dall'app" + (typeof r.instagram_da_cancellare === "string" ? ": " + r.instagram_da_cancellare : ".") : ""));
+  };
+  const aggiornaNumeri = () => esegui("stat", () => funz({ azione: "statistiche" }), r => "Numeri aggiornati (" + (r.aggiornati || 0) + " post)." + (r.note && r.note.length ? " Nota: " + r.note.join(" · ") : ""));
+
+  const EV = { nuovo: "🔨 Nuovo lotto", in_partenza: "⏰ In partenza", aggiudicato: "✅ Aggiudicato" };
+  const ST = { in_attesa: ["in coda", "#e0b070"], pubblicato: ["pubblicato", "#7ecba0"], errore: ["errore", "#e07070"], saltato: ["saltato", "rgba(253,250,246,.45)"], sospeso: ["sospeso", "#9fb4e0"], rimosso: ["rimosso", "rgba(253,250,246,.45)"] };
+  const FILTRI = [["tutti", "Tutti"], ["in_attesa", "In coda"], ["pubblicato", "Pubblicati"], ["sospeso", "Sospesi"], ["errore", "Errori"], ["rimosso", "Rimossi"]];
+  const data = d => d ? new Date(d).toLocaleString("it", { day: "2-digit", month: "2-digit", year: "2-digit", hour: "2-digit", minute: "2-digit" }) : "—";
+  const num = n => n == null ? "—" : Number(n).toLocaleString("it");
+  const t = q.trim().toLowerCase();
+  const visti = (righe || []).filter(x => (filtro === "tutti" || x.stato === filtro) && (!t || String(x.titolo || "").toLowerCase().includes(t)));
+  const conta = k => (righe || []).filter(x => x.stato === k).length;
+  const campo = { padding: ".5rem .7rem", background: "rgba(253,250,246,.06)", border: "1px solid rgba(253,250,246,.18)", borderRadius: "3px", color: "var(--warm)", fontSize: ".82rem" };
+  const btn = { padding: ".28rem .65rem", fontSize: ".72rem" };
+  const box = { border: "1px solid rgba(253,250,246,.1)", borderRadius: "3px", padding: ".85rem 1rem", marginBottom: ".7rem" };
+
+  return e("div", { style: { color: "var(--warm)" } },
+    e("h3", { style: { fontFamily: "'Cormorant Garamond',serif", fontWeight: 400, fontSize: "1.4rem", marginBottom: ".2rem" } }, "📱 Social"),
+    e("div", { style: { fontSize: ".76rem", color: "rgba(253,250,246,.5)", marginBottom: "1rem", lineHeight: 1.5 } },
+      "Post automatici sulla pagina Facebook Bidify.it e su Instagram bidify.it: nuovo lotto, asta in partenza (24 ore prima), lotto aggiudicato. I lotti senza foto e quelli «TEST BIDIFY» non vengono pubblicati."),
+    e("div", { style: { ...box, display: "flex", alignItems: "center", justifyContent: "space-between", gap: "1rem", flexWrap: "wrap", borderColor: attivo ? "rgba(126,203,160,.45)" : "rgba(224,176,112,.45)" } },
+      e("div", null,
+        e("div", { style: { fontWeight: 600 } }, "Pubblicazione automatica: ", e("span", { style: { color: attivo ? "#7ecba0" : "#e0b070" } }, attivo === null ? "…" : attivo ? "ACCESA" : "SPENTA")),
+        e("div", { style: { fontSize: ".74rem", color: "rgba(253,250,246,.5)", marginTop: ".2rem" } }, attivo ? "I post in coda escono ogni 10 minuti fra le 8 e le 21." : "I post si accumulano in coda e non escono. Puoi pubblicarne uno con «Pubblica ora».")),
+      e("button", { className: attivo ? "bag" : "baf", onClick: cambiaAttivo, disabled: attivo === null }, attivo ? "Spegni" : "Accendi")),
+    msg && e("div", { style: { margin: ".2rem 0 .8rem", fontSize: ".82rem", color: msg.startsWith("✓") ? "#7ecba0" : "#e07070", wordBreak: "break-word" } }, msg),
+    e("div", { style: { display: "flex", gap: ".5rem", flexWrap: "wrap", alignItems: "center", marginBottom: ".8rem" } },
+      e("input", { value: q, onChange: x => setQ(x.target.value), placeholder: "🔍 Cerca lotto", style: { ...campo, width: "220px" } }),
+      FILTRI.map(([k, l]) => e("button", { key: k, className: "bag", style: { ...btn, borderColor: filtro === k ? "var(--amber)" : undefined, color: filtro === k ? "var(--amber)" : undefined }, onClick: () => setFiltro(k) }, l + (k !== "tutti" && righe ? " (" + conta(k) + ")" : ""))),
+      e("button", { className: "bag", style: { ...btn, marginLeft: "auto" }, disabled: busy === "stat", onClick: aggiornaNumeri }, busy === "stat" ? "Aggiorno…" : "↻ Aggiorna visualizzazioni")),
+    righe === null ? "Carico…" : visti.length === 0 ? e("div", { style: { color: "rgba(253,250,246,.45)", fontSize: ".82rem" } }, righe.length ? "Nessun post con questi filtri." : "Ancora nessun post: compariranno qui alla pubblicazione del primo lotto.") :
+      visti.map(x => {
+        const [stl, stc] = ST[x.stato] || [x.stato, "#ccc"];
+        const ap = anteprima[x.id];
+        const occ = busy === x.id;
+        return e("div", { key: x.id, style: { ...box, display: "flex", gap: ".9rem", alignItems: "flex-start", opacity: ["rimosso", "saltato"].includes(x.stato) ? .6 : 1 } },
+          x.foto ? e("img", { src: x.foto, alt: "", style: { width: "64px", height: "64px", objectFit: "cover", borderRadius: "3px", flex: "0 0 auto" } }) : e("div", { style: { width: "64px", height: "64px", background: "rgba(253,250,246,.06)", flex: "0 0 auto" } }),
+          e("div", { style: { flex: "1 1 auto", minWidth: 0 } },
+            e("div", { style: { display: "flex", gap: ".5rem", flexWrap: "wrap", alignItems: "baseline" } },
+              e("strong", null, x.titolo || "(lotto eliminato)"),
+              e("span", { style: { fontSize: ".72rem", color: "rgba(253,250,246,.55)" } }, EV[x.evento] || x.evento),
+              e("span", { style: { fontSize: ".68rem", padding: ".08rem .45rem", border: "1px solid " + stc, color: stc, borderRadius: "10px" } }, stl),
+              x.fb_nascosto && e("span", { style: { fontSize: ".68rem", color: "#9fb4e0" } }, "nascosto su Facebook")),
+            e("div", { style: { fontSize: ".74rem", color: "rgba(253,250,246,.55)", marginTop: ".25rem" } },
+              x.pubblicato_at ? "Pubblicato il " + data(x.pubblicato_at) : "In coda dal " + data(x.creato_at)),
+            (x.fb_post_id || x.ig_media_id) && e("div", { style: { display: "flex", gap: "1.2rem", flexWrap: "wrap", fontSize: ".78rem", marginTop: ".35rem" } },
+              x.fb_post_id && e("span", null, "Facebook: ", e("strong", null, num(x.fb_views)), " visualizzazioni · ", num(x.fb_interazioni), " interazioni ", x.stato !== "rimosso" && e("a", { href: "https://www.facebook.com/" + x.fb_post_id, target: "_blank", rel: "noopener", style: { color: "var(--amber)" } }, "apri ↗")),
+              x.ig_media_id && e("span", null, "Instagram: ", e("strong", null, num(x.ig_views)), " visualizzazioni · ", num(x.ig_interazioni), " interazioni ", x.ig_permalink && e("a", { href: x.ig_permalink, target: "_blank", rel: "noopener", style: { color: "var(--amber)" } }, "apri ↗")),
+              x.stat_at && e("span", { style: { color: "rgba(253,250,246,.4)", fontSize: ".7rem" } }, "aggiornato " + data(x.stat_at))),
+            x.errore && e("div", { style: { fontSize: ".74rem", color: "#e07070", marginTop: ".3rem" } }, "⚠ " + x.errore),
+            ap && e("div", { style: { marginTop: ".5rem", display: "grid", gridTemplateColumns: "repeat(auto-fit,minmax(220px,1fr))", gap: ".6rem" } },
+              [["Facebook", ap.fb], ["Instagram", ap.ig]].map(([n, tx]) => e("div", { key: n, style: { background: "rgba(253,250,246,.04)", border: "1px solid rgba(253,250,246,.1)", borderRadius: "3px", padding: ".55rem .7rem" } },
+                e("div", { style: { fontSize: ".66rem", textTransform: "uppercase", letterSpacing: ".08em", color: "var(--amber)", marginBottom: ".3rem" } }, n),
+                e("div", { style: { whiteSpace: "pre-wrap", fontSize: ".78rem", lineHeight: 1.45 } }, tx)))),
+            e("div", { style: { display: "flex", gap: ".4rem", flexWrap: "wrap", marginTop: ".55rem" } },
+              ["in_attesa", "errore", "sospeso"].includes(x.stato) && e("button", { className: "bag", style: btn, disabled: occ, onClick: () => mostraAnteprima(x.id) }, ap ? "Chiudi anteprima" : "👁 Anteprima"),
+              ["in_attesa", "errore"].includes(x.stato) && e("button", { className: "baf", style: btn, disabled: occ, onClick: () => pubblicaOra(x) }, occ ? "…" : "📤 Pubblica ora"),
+              ["in_attesa", "errore"].includes(x.stato) && e("button", { className: "bag", style: btn, disabled: occ, onClick: () => sospendi(x, true) }, "⏸ Sospendi"),
+              ["sospeso", "saltato"].includes(x.stato) && e("button", { className: "bag", style: btn, disabled: occ, onClick: () => sospendi(x, false) }, "▶ Rimetti in coda"),
+              x.stato === "pubblicato" && x.fb_post_id && e("button", { className: "bag", style: btn, disabled: occ, onClick: () => nascondi(x) }, x.fb_nascosto ? "👁 Mostra su Facebook" : "🙈 Nascondi su Facebook"),
+              x.stato === "pubblicato" && x.fb_post_id && e("button", { className: "bag", style: { ...btn, color: "#e07070", borderColor: "rgba(224,112,112,.5)" }, disabled: occ, onClick: () => rimuovi(x) }, "🗑 Rimuovi"))));
+      }),
+    e("div", { style: { fontSize: ".7rem", color: "rgba(253,250,246,.4)", marginTop: ".6rem", lineHeight: 1.5 } },
+      "Le visualizzazioni si aggiornano da sole ogni 3 ore. Su Instagram Meta non consente di cancellare o nascondere un post dal programma: si fa dall'app, dal link «apri»."));
+}
+
 function NewsletterAdmin() {
   const e = React.createElement;
   const [lista, setLista] = React.useState(null);
@@ -17556,7 +17681,7 @@ function AdminPanel({
   }, n)))), /*#__PURE__*/React.createElement("div", {
     style: { display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(150px, 1fr))", gap: ".8rem", marginBottom: "2rem" }
   }, [["Aste", [["items", "🔨 Lotti"], ["immobili", "🏠 Immobili"], ["categorie", "🏷 Categorie"]]],
-      ["Persone", [["users", "👥 Iscritti"], ["verifiche", "🪪 Verifiche"], ["richieste", "✉ Richieste"], ["recensioni", "⭐ Recensioni" + (stats && stats.recensioni ? " (" + stats.recensioni + ")" : "")], ["newsletter", "📣 Newsletter"], ["domande", "❓ Domande"]]],
+      ["Persone", [["users", "👥 Iscritti"], ["verifiche", "🪪 Verifiche"], ["richieste", "✉ Richieste"], ["recensioni", "⭐ Recensioni" + (stats && stats.recensioni ? " (" + stats.recensioni + ")" : "")], ["newsletter", "📣 Newsletter"], ["social", "📱 Social"], ["domande", "❓ Domande"]]],
       ["Pagamenti", [["cauzione", "🔐 Cauzioni"], ["saldi", "💶 Saldi"], ["contabilita", "📋 Contabilità"]]],
       ["Sistema", [["settings", "⚙️ Impostazioni"], ["visite", "📊 Visite"], ["royalties", "📈 Royalties"], ["log", "📜 Log attività"]]]].map(([gruppo, voci]) => /*#__PURE__*/React.createElement("div", {
     key: gruppo,
@@ -18159,7 +18284,7 @@ function AdminPanel({
       fontSize: ".72rem"
     },
     onClick: () => setResetEmailSent(false)
-  }, "Invia di nuovo")))))), tab === "royalties" && /*#__PURE__*/React.createElement(RoyaltiesTab, null), tab === "log" && /*#__PURE__*/React.createElement(RegistroTab, null), tab === "cauzione" && /*#__PURE__*/React.createElement(CauzioneTab, null), tab === "richieste" && /*#__PURE__*/React.createElement(RichiesteTab, null), tab === "saldi" && /*#__PURE__*/React.createElement(SaldiTab, null), tab === "verifiche" && /*#__PURE__*/React.createElement(VerificheTab, null), tab === "categorie" && /*#__PURE__*/React.createElement(CategorieTab, null), tab === "immobili" && /*#__PURE__*/React.createElement(ImmobiliTab, null), tab === "contabilita" && /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement(ContabilitaTab, null), /*#__PURE__*/React.createElement(PenaliAdmin, null)), tab === "recensioni" && /*#__PURE__*/React.createElement(RecensioniAdmin, null), tab === "newsletter" && /*#__PURE__*/React.createElement(NewsletterAdmin, null), tab === "domande" && /*#__PURE__*/React.createElement(DomandeGestione, { admin: true }), tab === "visite" && /*#__PURE__*/React.createElement(VisiteAdmin, null), tab === "settings" && /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement(DuePassaggiAdmin, null), /*#__PURE__*/React.createElement(ServizioAIAdmin, null), /*#__PURE__*/React.createElement(AvvisiAdminImpostazioni, null), /*#__PURE__*/React.createElement("div", {
+  }, "Invia di nuovo")))))), tab === "royalties" && /*#__PURE__*/React.createElement(RoyaltiesTab, null), tab === "log" && /*#__PURE__*/React.createElement(RegistroTab, null), tab === "cauzione" && /*#__PURE__*/React.createElement(CauzioneTab, null), tab === "richieste" && /*#__PURE__*/React.createElement(RichiesteTab, null), tab === "saldi" && /*#__PURE__*/React.createElement(SaldiTab, null), tab === "verifiche" && /*#__PURE__*/React.createElement(VerificheTab, null), tab === "categorie" && /*#__PURE__*/React.createElement(CategorieTab, null), tab === "immobili" && /*#__PURE__*/React.createElement(ImmobiliTab, null), tab === "contabilita" && /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement(ContabilitaTab, null), /*#__PURE__*/React.createElement(PenaliAdmin, null)), tab === "recensioni" && /*#__PURE__*/React.createElement(RecensioniAdmin, null), tab === "newsletter" && /*#__PURE__*/React.createElement(NewsletterAdmin, null), tab === "social" && /*#__PURE__*/React.createElement(SocialAdmin, null), tab === "domande" && /*#__PURE__*/React.createElement(DomandeGestione, { admin: true }), tab === "visite" && /*#__PURE__*/React.createElement(VisiteAdmin, null), tab === "settings" && /*#__PURE__*/React.createElement(React.Fragment, null, /*#__PURE__*/React.createElement(DuePassaggiAdmin, null), /*#__PURE__*/React.createElement(ServizioAIAdmin, null), /*#__PURE__*/React.createElement(AvvisiAdminImpostazioni, null), /*#__PURE__*/React.createElement("div", {
     className: "admtitle"
   }, "Impostazioni piattaforma"), /*#__PURE__*/React.createElement("p", {
     style: {
