@@ -2446,6 +2446,17 @@ function MieiAcquisti() {
       p_testo: d.testo
     }, "Segnalazione inviata: il pagamento al venditore è sospeso. Ti contatteremo.");
   };
+  const annullaRitardo = async r => {
+    const d = await chiediDialogo({
+      titolo: "Annullare l'acquisto?",
+      testo: "Il venditore non ha spedito né consegnato «" + r.titolo + "» entro il termine. Annullando, l'acquisto passa all'amministrazione per il rimborso di quanto hai pagato e il venditore non riceve il prezzo. Se nel frattempo il bene ti arriva, scrivici prima di annullare.",
+      confermaTesto: "Annulla l'acquisto",
+      pericolo: true
+    });
+    if (d) esegui(r.auction_id, "annulla_per_mancata_spedizione", {
+      p_auction: r.auction_id
+    }, "Acquisto annullato: l'amministrazione ti contatterà per il rimborso.");
+  };
   const nuovoCodice = async r => {
     const d = await chiediDialogo({
       titolo: "Nuovo codice di consegna",
@@ -2478,7 +2489,7 @@ function MieiAcquisti() {
       stato = "Saldato. Per il rogito accordati con il venditore.";
     } else if (r.consegna === "da_consegnare") {
       colore = "#C8852A";
-      stato = "Saldato. In attesa di consegna: se ritiri di persona, dai al venditore il codice che hai ricevuto per posta solo dopo aver controllato il bene.";
+      stato = "Saldato. In attesa di consegna: se ritiri di persona, dai al venditore il codice che hai ricevuto per posta solo dopo aver controllato il bene." + (r.scadenza_spedizione ? " Il venditore deve spedire o consegnare entro il " + giornoIt(r.scadenza_spedizione) + "." : "") + (r.annullabile_dal ? new Date(r.annullabile_dal) <= new Date() ? " Il termine è passato da tempo senza spedizione: puoi annullare l'acquisto e chiedere il rimborso." : new Date(r.scadenza_spedizione) <= new Date() ? " Il venditore è in ritardo: se non spedisce, dal " + giornoIt(r.annullabile_dal) + " potrai annullare l'acquisto." : "" : "");
     } else if (r.consegna === "spedito") {
       colore = "#C8852A";
       stato = "Spedito con " + (r.corriere || "corriere") + ", numero " + (r.numero_spedizione || "—") + ". Conferma o segnala un problema entro il " + giornoIt(r.scadenza_conferma) + ": dopo, la consegna si considera avvenuta.";
@@ -2512,7 +2523,7 @@ function MieiAcquisti() {
         gap: ".4rem",
         flexWrap: "wrap"
       }
-    }, tastino("Ho ricevuto il bene", () => ricevuto(r), "#2f8a60", busy !== r.auction_id), tastino("Segnala un problema", () => problema(r), "#C0392B", busy !== r.auction_id), r.consegna === "da_consegnare" && tastino("Rimandami il codice", () => nuovoCodice(r), "var(--muted)", busy !== r.auction_id))), r.auction_id);
+    }, tastino("Ho ricevuto il bene", () => ricevuto(r), "#2f8a60", busy !== r.auction_id), tastino("Segnala un problema", () => problema(r), "#C0392B", busy !== r.auction_id), r.consegna === "da_consegnare" && tastino("Rimandami il codice", () => nuovoCodice(r), "var(--muted)", busy !== r.auction_id), r.consegna === "da_consegnare" && r.annullabile_dal && new Date(r.annullabile_dal) <= new Date() && tastino("Annulla: non è stato spedito", () => annullaRitardo(r), "#C0392B", busy !== r.auction_id))), r.auction_id);
   }));
 }
 function MieVendite() {
@@ -2635,7 +2646,8 @@ function MieVendite() {
       stato = "Saldato: il prezzo ti viene girato entro ventiquattro ore lavorative.";
     } else if (r.consegna === "da_consegnare") {
       colore = "#C8852A";
-      stato = "Saldato. Consegna il bene: al ritiro fatti dare il codice di consegna, oppure segna la spedizione.";
+      if (r.in_ritardo) colore = "#C0392B";
+      stato = "Saldato. Consegna il bene: al ritiro fatti dare il codice di consegna, oppure segna la spedizione." + (r.scadenza_spedizione ? r.in_ritardo ? " In ritardo: dovevi spedire o consegnare entro il " + giornoIt(r.scadenza_spedizione) + ". Fallo subito: il ritardo resta nella tua scheda di venditore e, passati alcuni giorni, chi ha comprato può annullare." : " Termine per spedire o consegnare: " + giornoIt(r.scadenza_spedizione) + "." : "");
     } else if (r.consegna === "spedito") {
       colore = "#C8852A";
       stato = "Spedito con " + (r.corriere || "—") + ", numero " + (r.numero_spedizione || "—") + ". Se l'acquirente non segnala problemi, la consegna si chiude il " + giornoIt(r.scadenza_conferma) + ".";
@@ -16692,6 +16704,7 @@ function ReputazioneVenditore({ sellerId }) {
   if (r.verificato) pezzi.push(voce("✓ Identità verificata", "var(--green)"));
   pezzi.push(voce(Number(r.vendite_concluse) === 1 ? "1 vendita conclusa" : (r.vendite_concluse || 0) + " vendite concluse"));
   if (pct !== null) pezzi.push(voce(pct + "% consegne senza contestazioni"));
+  if (Number(r.spedizioni_in_ritardo) > 0) pezzi.push(voce(Number(r.spedizioni_in_ritardo) === 1 ? "1 spedizione in ritardo" : r.spedizioni_in_ritardo + " spedizioni in ritardo", "#b3261e"));
   if (dal) pezzi.push(voce("su Bidify da " + dal));
   return e("div", { style: { marginTop: ".5rem", fontSize: ".72rem", lineHeight: 1.6 } },
     seg && e("div", { style: { color: "#b3261e", fontWeight: 600, marginBottom: ".2rem" } }, "⚠ Venditore poco affidabile: ha un inadempimento non ancora regolarizzato"),
@@ -16827,7 +16840,7 @@ const VOCI_AVVISI = [
   ["Persone", [["iscrizioni", "Nuovo iscritto"], ["venditori", "Nuovo venditore"], ["documenti", "Documento d'identità o visura caricati da verificare"], ["richieste", "Richiesta di correzione dati"]]],
   ["Lotti", [["lotti", "Nuovo lotto caricato (anche in asta mista)"], ["lotti_revisione", "Lotto da approvare (in revisione)"], ["foto", "Nuova foto proposta dal venditore"], ["visite", "Richiesta di visita a un immobile"], ["domande", "Domanda o richiesta di foto su un lotto (e messaggi bloccati per contatti)"]]],
   ["Aste e pagamenti", [["iscrizioni_asta", "Nuova iscrizione a un'asta"], ["cauzioni", "Cauzione online da verificare"], ["cartacei", "Deposito cartaceo registrato in segreteria"], ["aggiudicazioni", "Lotto aggiudicato (anche con Compra subito)"], ["chiusure", "Asta chiusa senza aggiudicazione"], ["saldi_pagati", "Saldo del prezzo registrato"], ["saldi_scaduti", "Saldo scaduto o decaduto"]]],
-  ["Dopo la vendita", [["consegne_contestate", "Consegna contestata"], ["consegne_confermate", "Consegna confermata"], ["recensioni", "Nuova valutazione o risposta da approvare"]]],
+  ["Dopo la vendita", [["consegne_contestate", "Consegna contestata o annullata per mancata spedizione"], ["spedizione_ritardo", "Venditore in ritardo con la spedizione"], ["iban_cambiato", "Un iscritto ha cambiato il conto per gli incassi"], ["consegne_confermate", "Consegna confermata"], ["recensioni", "Nuova valutazione o risposta da approvare"]]],
   ["Sala e gara", [["sala", "Nuova prenotazione della sala"], ["chat", "Messaggio di un partecipante nella chat di gara"]]]
 ];
 const AVVISI_SPENTI = ["iscrizioni_asta", "cartacei", "saldi_pagati", "consegne_confermate", "chat"];
