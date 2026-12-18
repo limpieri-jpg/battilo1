@@ -13896,7 +13896,7 @@ function DocumentiUtenteAdmin({ userId }) {
   const [err, setErr] = React.useState("");
   const leggiDoc = React.useCallback(() => {
     if (!window.supabase || !userId) { setD({}); return; }
-    getSB().rpc("admin_documenti_utente", { p_user: userId }).then(({ data, error }) => { if (error) { setErr(error.message); setD({}); } else { setErr(""); setD(data || {}); } });
+    Promise.all([getSB().rpc("admin_documenti_utente", { p_user: userId }), getSB().from("profiles").select("iban, intestatario, iban_verificato_at, codice").eq("id", userId).maybeSingle()]).then(([{ data, error }, pr]) => { if (error) { setErr(error.message); setD({}); } else { setErr(""); setD(Object.assign({}, data || {}, pr && pr.data ? { iban: pr.data.iban, intestatario: pr.data.intestatario, iban_verificato_at: pr.data.iban_verificato_at, codice: pr.data.codice } : {})); } });
   }, [userId]);
   React.useEffect(() => { leggiDoc(); }, [leggiDoc]);
   useRinfresco(leggiDoc, 20000);
@@ -13905,7 +13905,7 @@ function DocumentiUtenteAdmin({ userId }) {
     let nota = null;
     if (!ok) {
       const dd = await chiediDialogo({
-        titolo: cosa === "visura" ? "Respingere la visura camerale" : "Respingere il documento",
+        titolo: cosa === "visura" ? "Respingere la visura camerale" : cosa === "iban" ? "Respingere la verifica dell'IBAN" : "Respingere il documento",
         testo: "Scrivi il motivo: lo vede l'utente nella sua area personale.",
         campi: [{ nome: "nota", etichetta: "Motivo", obbligatorio: true, multilinea: true }],
         confermaTesto: "Respingi",
@@ -13917,13 +13917,13 @@ function DocumentiUtenteAdmin({ userId }) {
     setLavoro(true);
     const res = cosa === "visura"
       ? await getSB().rpc("verifica_visura", { p_user: userId, p_ok: ok, p_nota: nota })
-      : await getSB().rpc("verifica_venditore", { p_user: userId, p_cosa: "documento", p_ok: ok, p_nota: nota });
+      : await getSB().rpc("verifica_venditore", { p_user: userId, p_cosa: cosa === "iban" ? "iban" : "documento", p_ok: ok, p_nota: nota });
     setLavoro(false);
     if (res.error) { alert(res.error.message); return; }
     leggiDoc();
   };
   const azioni = cosa => /*#__PURE__*/React.createElement("div", { style: { display: "flex", gap: ".4rem", flexWrap: "wrap", padding: ".2rem 0 .5rem" } },
-    /*#__PURE__*/React.createElement("button", { className: "bag", disabled: lavoro, style: { padding: ".3rem .8rem", fontSize: ".7rem", borderColor: "#2f8a60", color: "#7ecba0" }, onClick: () => decidiDoc(cosa, true) }, cosa === "visura" ? "✓ Visura valida" : "✓ Documento valido"),
+    /*#__PURE__*/React.createElement("button", { className: "bag", disabled: lavoro, style: { padding: ".3rem .8rem", fontSize: ".7rem", borderColor: "#2f8a60", color: "#7ecba0" }, onClick: () => decidiDoc(cosa, true) }, cosa === "visura" ? "✓ Visura valida" : cosa === "iban" ? "✓ Bonifico ricevuto, IBAN verificato" : "✓ Documento valido"),
     /*#__PURE__*/React.createElement("button", { className: "bag", disabled: lavoro, style: { padding: ".3rem .8rem", fontSize: ".7rem", borderColor: "#C0392B", color: "#e07070" }, onClick: () => decidiDoc(cosa, false) }, "✗ Respingi"));
   const data = x => x ? new Date(x).toLocaleDateString("it") : "";
   const riga = (etichetta, testo, percorso, stato) => /*#__PURE__*/React.createElement("div", {
@@ -13942,6 +13942,8 @@ function DocumentiUtenteAdmin({ userId }) {
     d.doc_url && !d.doc_verificato_at && azioni("documento"),
     riga("Visura camerale", d.visura_url ? (d.visura_data ? "del " + data(d.visura_data) : "caricata") : "Nessuna visura (solo per le aziende)", d.visura_url, d.visura_url ? (d.visura_verificata_at ? { ok: true, t: "✓ verificata il " + data(d.visura_verificata_at) } : { ok: false, t: "da verificare" }) : null),
     d.visura_url && !d.visura_verificata_at && azioni("visura"),
+    riga("Conto per gli incassi", d.iban ? d.iban + (d.intestatario ? " · intestato a " + d.intestatario : "") + (d.iban_verificato_at ? "" : " · causale attesa: VERIFICA #" + String(d.codice || "").padStart(4, "0")) : "Nessun IBAN indicato", null, d.iban ? (d.iban_verificato_at ? { ok: true, t: "✓ verificato il " + data(d.iban_verificato_at) } : { ok: false, t: "da verificare" }) : null),
+    d.iban && !d.iban_verificato_at && azioni("iban"),
     tit("✍ Condizioni e mandati sottoscritti"),
     acc.length === 0 ? /*#__PURE__*/React.createElement("div", { style: { color: "rgba(253,250,246,.35)", fontStyle: "italic" } }, "Nessuna sottoscrizione.") :
       acc.map((x, i) => /*#__PURE__*/React.createElement("div", { key: i, style: { padding: ".25rem 0", color: "rgba(253,250,246,.7)" } }, x.titolo + (x.versione ? " (v. " + x.versione + ")" : "") + " — " + new Date(x.quando).toLocaleString("it") + (x.metodo ? " · " + x.metodo : ""))),
