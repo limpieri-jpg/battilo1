@@ -13900,6 +13900,31 @@ function DocumentiUtenteAdmin({ userId }) {
   }, [userId]);
   React.useEffect(() => { leggiDoc(); }, [leggiDoc]);
   useRinfresco(leggiDoc, 20000);
+  const [lavoro, setLavoro] = React.useState(false);
+  const decidiDoc = async (cosa, ok) => {
+    let nota = null;
+    if (!ok) {
+      const dd = await chiediDialogo({
+        titolo: cosa === "visura" ? "Respingere la visura camerale" : "Respingere il documento",
+        testo: "Scrivi il motivo: lo vede l'utente nella sua area personale.",
+        campi: [{ nome: "nota", etichetta: "Motivo", obbligatorio: true, multilinea: true }],
+        confermaTesto: "Respingi",
+        pericolo: true
+      });
+      if (!dd) return;
+      nota = dd.nota;
+    }
+    setLavoro(true);
+    const res = cosa === "visura"
+      ? await getSB().rpc("verifica_visura", { p_user: userId, p_ok: ok, p_nota: nota })
+      : await getSB().rpc("verifica_venditore", { p_user: userId, p_cosa: "documento", p_ok: ok, p_nota: nota });
+    setLavoro(false);
+    if (res.error) { alert(res.error.message); return; }
+    leggiDoc();
+  };
+  const azioni = cosa => /*#__PURE__*/React.createElement("div", { style: { display: "flex", gap: ".4rem", flexWrap: "wrap", padding: ".2rem 0 .5rem" } },
+    /*#__PURE__*/React.createElement("button", { className: "bag", disabled: lavoro, style: { padding: ".3rem .8rem", fontSize: ".7rem", borderColor: "#2f8a60", color: "#7ecba0" }, onClick: () => decidiDoc(cosa, true) }, cosa === "visura" ? "✓ Visura valida" : "✓ Documento valido"),
+    /*#__PURE__*/React.createElement("button", { className: "bag", disabled: lavoro, style: { padding: ".3rem .8rem", fontSize: ".7rem", borderColor: "#C0392B", color: "#e07070" }, onClick: () => decidiDoc(cosa, false) }, "✗ Respingi"));
   const data = x => x ? new Date(x).toLocaleDateString("it") : "";
   const riga = (etichetta, testo, percorso, stato) => /*#__PURE__*/React.createElement("div", {
     style: { display: "flex", alignItems: "center", gap: ".7rem", flexWrap: "wrap", padding: ".45rem 0", borderBottom: "1px solid rgba(253,250,246,.07)" }
@@ -13914,7 +13939,9 @@ function DocumentiUtenteAdmin({ userId }) {
   return /*#__PURE__*/React.createElement("div", { style: box }, tit("📄 Documenti dell'iscritto"),
     err && /*#__PURE__*/React.createElement("div", { style: { color: "#e07070", marginBottom: ".4rem" } }, err),
     riga("Documento d'identità", d.doc_url ? [d.doc_tipo, d.doc_numero && "n. " + d.doc_numero, d.doc_scadenza && "scade il " + data(d.doc_scadenza)].filter(Boolean).join(" · ") || "caricato" : "Nessun documento caricato", d.doc_url, d.doc_url ? (d.doc_verificato_at ? { ok: true, t: "✓ verificato il " + data(d.doc_verificato_at) } : { ok: false, t: "da verificare" }) : null),
+    d.doc_url && !d.doc_verificato_at && azioni("documento"),
     riga("Visura camerale", d.visura_url ? (d.visura_data ? "del " + data(d.visura_data) : "caricata") : "Nessuna visura (solo per le aziende)", d.visura_url, d.visura_url ? (d.visura_verificata_at ? { ok: true, t: "✓ verificata il " + data(d.visura_verificata_at) } : { ok: false, t: "da verificare" }) : null),
+    d.visura_url && !d.visura_verificata_at && azioni("visura"),
     tit("✍ Condizioni e mandati sottoscritti"),
     acc.length === 0 ? /*#__PURE__*/React.createElement("div", { style: { color: "rgba(253,250,246,.35)", fontStyle: "italic" } }, "Nessuna sottoscrizione.") :
       acc.map((x, i) => /*#__PURE__*/React.createElement("div", { key: i, style: { padding: ".25rem 0", color: "rgba(253,250,246,.7)" } }, x.titolo + (x.versione ? " (v. " + x.versione + ")" : "") + " — " + new Date(x.quando).toLocaleString("it") + (x.metodo ? " · " + x.metodo : ""))),
