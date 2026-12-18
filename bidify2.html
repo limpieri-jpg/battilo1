@@ -12544,6 +12544,21 @@ function VerificaAccount({
   }, [carica]);
   useRinfresco(carica, 15000);
   if (!uid || !st) return null;
+  const cambiaConto = async () => {
+    const d = await chiediDialogo({
+      titolo: "Sostituisci il conto per gli incassi",
+      testo: "Il nuovo conto va verificato da capo: dovrai fare da quel conto un bonifico di 0,01 € con causale " + (st.causale_iban || "VERIFICA") + ". Finché non arriva, non possiamo bonificarti incassi. Ti mandiamo anche una mail di conferma del cambio.",
+      campi: [{ nome: "iban", etichetta: "Nuovo IBAN", obbligatorio: true, max: 40 }, { nome: "intestatario", etichetta: "Intestatario del conto", obbligatorio: true, max: 120 }],
+      confermaTesto: "Sostituisci il conto"
+    });
+    if (!d) return;
+    const iban = (d.iban || "").replace(/\s/g, "").toUpperCase();
+    if (!/^[A-Z]{2}[0-9]{2}[A-Z0-9]{11,30}$/.test(iban)) { alert("IBAN non valido: controlla di averlo scritto per intero."); return; }
+    if (iban === (st.iban || "").replace(/\s/g, "").toUpperCase()) { alert("È lo stesso conto di adesso."); return; }
+    const r = await getSB().from("profiles").update({ iban, intestatario: (d.intestatario || "").trim() }).eq("id", uid);
+    if (r.error) { alert("Conto non sostituito: " + r.error.message); return; }
+    carica();
+  };
   const caricaDocumento = async () => {
     if (!form.numero.trim() || !form.scadenza || !form.file) {
       setMsg({
@@ -12858,7 +12873,7 @@ function VerificaAccount({
   })))))), st.azienda && passo("2b", "Visura camerale", st.visura_verificata, st.visura_caricata && !st.visura_verificata, !st.visura_caricata ? formVisura : /*#__PURE__*/React.createElement("div", null, st.visura_verificata ? "Rilasciata il " + dataIt(st.visura_data) + ", da aggiornare entro il " + dataIt(st.visura_scadenza) : "La stiamo verificando: ti avvisiamo per posta.", avvisoScadenza(st.visura_scadenza, "La visura"), visInScadenza || rifai.visura ? formVisura : /*#__PURE__*/React.createElement("div", null, link("Carica una visura aggiornata", () => setRifai(r => ({
     ...r,
     visura: true
-  })))))), passo(3, "Mandato a vendere", st.mandato, false, st.mandato ? null : mandatoPronto ? /*#__PURE__*/React.createElement("span", null, "Serve per mettere in vendita: lo sottoscrivi con due codici che ti mandiamo per posta. ", link("Leggi e sottoscrivi", () => setAperto("mandato"))) : "Il mandato non è ancora pubblicato."), passo(4, "Conto per ricevere gli incassi", st.iban_verificato, false, st.iban_verificato ? "IBAN " + st.iban : !st.iban ? "Indica il tuo IBAN nei recapiti di questa pagina: è il conto su cui ti giriamo il prezzo." : /*#__PURE__*/React.createElement("span", null, "Per verificare che il conto ", /*#__PURE__*/React.createElement("strong", null, st.iban), " sia tuo, fai da quel conto un bonifico di ", /*#__PURE__*/React.createElement("strong", null, "0,01 €"), " a", " ", banca && banca.intestatario ? banca.intestatario : "Procedure Gestite e Servizi S.r.l.", banca && banca.iban ? /*#__PURE__*/React.createElement("span", null, ", IBAN ", /*#__PURE__*/React.createElement("strong", null, banca.iban)) : null, ", con causale ", /*#__PURE__*/React.createElement("strong", null, st.causale_iban), ". Quando arriva lo verifichiamo e ti avvisiamo.")), aperto === "condizioni" && testiPronti && /*#__PURE__*/React.createElement(TestoDaAccettare, {
+  })))))), passo(3, "Mandato a vendere", st.mandato, false, st.mandato ? null : mandatoPronto ? /*#__PURE__*/React.createElement("span", null, "Serve per mettere in vendita: lo sottoscrivi con due codici che ti mandiamo per posta. ", link("Leggi e sottoscrivi", () => setAperto("mandato"))) : "Il mandato non è ancora pubblicato."), passo(4, "Conto per ricevere gli incassi", st.iban_verificato, false, st.iban_verificato ? /*#__PURE__*/React.createElement("span", null, "IBAN " + st.iban + " ", link("Sostituisci con un altro conto", cambiaConto)) : !st.iban ? "Indica il tuo IBAN nei recapiti di questa pagina: è il conto su cui ti giriamo il prezzo." : /*#__PURE__*/React.createElement("span", null, "Per verificare che il conto ", /*#__PURE__*/React.createElement("strong", null, st.iban), " sia tuo, fai da quel conto un bonifico di ", /*#__PURE__*/React.createElement("strong", null, "0,01 €"), " a", " ", banca && banca.intestatario ? banca.intestatario : "Procedure Gestite e Servizi S.r.l.", banca && banca.iban ? /*#__PURE__*/React.createElement("span", null, ", IBAN ", /*#__PURE__*/React.createElement("strong", null, banca.iban)) : null, ", con causale ", /*#__PURE__*/React.createElement("strong", null, st.causale_iban), ". Quando arriva lo verifichiamo e ti avvisiamo. ", link("Hai sbagliato o vuoi usare un altro conto?", cambiaConto))), aperto === "condizioni" && testiPronti && /*#__PURE__*/React.createElement(TestoDaAccettare, {
     titolo: "Condizioni d'uso",
     testo: docs.condizioni,
     clausole: docs.condizioni_clausole,
