@@ -2402,6 +2402,7 @@ function MieiAcquisti() {
   React.useEffect(() => {
     carica();
   }, [carica]);
+  useRinfresco(carica, 15000);
   const esegui = async (id, fn, args, ok) => {
     setBusy(id);
     setMsg("");
@@ -2533,6 +2534,7 @@ function MieVendite() {
   React.useEffect(() => {
     carica();
   }, [carica]);
+  useRinfresco(carica, 15000);
   const inserisciCodice = async r => {
     const d = await chiediDialogo({
       titolo: "Codice di consegna",
@@ -6250,6 +6252,7 @@ function VenditoriTab() {
   React.useEffect(() => {
     carica();
   }, [carica]);
+  useRinfresco(carica, 15000);
   const verifica = async (id, val) => {
     setBusy(id);
     const {
@@ -6703,6 +6706,7 @@ function ContabilitaTab() {
   React.useEffect(() => {
     carica();
   }, [carica]);
+  useRinfresco(carica, 15000);
   const completa = async (a, fatta) => {
     setBusy(a.id + a.tipo);
     const {
@@ -12538,6 +12542,7 @@ function VerificaAccount({
   React.useEffect(() => {
     carica();
   }, [carica]);
+  useRinfresco(carica, 15000);
   if (!uid || !st) return null;
   const caricaDocumento = async () => {
     if (!form.numero.trim() || !form.scadenza || !form.file) {
@@ -12871,6 +12876,18 @@ function VerificaAccount({
 }
 
 // La scheda dell'operatore: chi aspetta una verifica, e l'interruttore.
+// Ricarica periodica e al ritorno sulla finestra (i profili non passano dal realtime).
+function useRinfresco(fn, ms) {
+  const rif = React.useRef(fn);
+  rif.current = fn;
+  React.useEffect(() => {
+    const tick = () => { if (document.visibilityState === "visible") rif.current(); };
+    const id = setInterval(tick, ms || 20000);
+    window.addEventListener("focus", tick);
+    document.addEventListener("visibilitychange", tick);
+    return () => { clearInterval(id); window.removeEventListener("focus", tick); document.removeEventListener("visibilitychange", tick); };
+  }, [ms]);
+}
 function VerificheTab() {
   const [righe, setRighe] = React.useState([]);
   const [obbl, setObbl] = React.useState(null);
@@ -12892,6 +12909,7 @@ function VerificheTab() {
   React.useEffect(() => {
     carica();
   }, [carica]);
+  useRinfresco(carica, 15000);
   const cambiaObbligo = async () => {
     const nuovo = !obbl;
     const d = await chiediDialogo({
@@ -13449,6 +13467,7 @@ function ImmobileRiservato({
   React.useEffect(() => {
     carica();
   }, [carica]);
+  useRinfresco(carica, 15000);
   const apri = async d => {
     const sb = getSB();
     const r = await sb.rpc("apri_documento_immobile", {
@@ -13875,10 +13894,12 @@ function RuoloUtenteAdmin({ u, onCambia }) {
 function DocumentiUtenteAdmin({ userId }) {
   const [d, setD] = React.useState(null);
   const [err, setErr] = React.useState("");
-  React.useEffect(() => {
+  const leggiDoc = React.useCallback(() => {
     if (!window.supabase || !userId) { setD({}); return; }
-    getSB().rpc("admin_documenti_utente", { p_user: userId }).then(({ data, error }) => { if (error) { setErr(error.message); setD({}); } else setD(data || {}); });
+    getSB().rpc("admin_documenti_utente", { p_user: userId }).then(({ data, error }) => { if (error) { setErr(error.message); setD({}); } else { setErr(""); setD(data || {}); } });
   }, [userId]);
+  React.useEffect(() => { leggiDoc(); }, [leggiDoc]);
+  useRinfresco(leggiDoc, 20000);
   const data = x => x ? new Date(x).toLocaleDateString("it") : "";
   const riga = (etichetta, testo, percorso, stato) => /*#__PURE__*/React.createElement("div", {
     style: { display: "flex", alignItems: "center", gap: ".7rem", flexWrap: "wrap", padding: ".45rem 0", borderBottom: "1px solid rgba(253,250,246,.07)" }
@@ -14030,6 +14051,7 @@ function ImmobiliTab() {
   React.useEffect(() => {
     carica();
   }, [carica]);
+  useRinfresco(carica, 15000);
   const agisci = async (r, azione) => {
     let data = null,
       nota = null;
@@ -17298,16 +17320,20 @@ function AdminPanel({
   const [sbUsers, setSbUsers] = React.useState([]);
   const [ricaricaU, setRicaricaU] = React.useState(0);
   const [loadingUsers, setLoadingUsers] = React.useState(false);
+  const silenziosoU = React.useRef(false);
+  useRinfresco(() => { silenziosoU.current = true; setRicaricaU(x => x + 1); }, 20000);
 
   // Carica utenti reali da Supabase
   React.useEffect(() => {
     if (!window.supabase) return;
-    setLoadingUsers(true);
+    const silenzioso = silenziosoU.current;
+    silenziosoU.current = false;
+    if (!silenzioso) setLoadingUsers(true);
     getSB().rpc("admin_iscritti").then(({
       data,
       error
     }) => {
-      if (error) alert("Anagrafica non caricata: " + error.message);
+      if (error && !silenzioso) alert("Anagrafica non caricata: " + error.message);
       if (data) {
         // Mappa al formato usato nel template
         const mapped = data.map(u => ({
@@ -17338,6 +17364,7 @@ function AdminPanel({
           ruolo: u.ruolo || "acquirente"
         }));
         setSbUsers(mapped);
+        setSelectedUser(su => su && su.id ? mapped.find(x => x.id === su.id) || su : su);
       }
       setLoadingUsers(false);
     });
@@ -17994,7 +18021,7 @@ function AdminPanel({
       textTransform: "uppercase",
       letterSpacing: ".06em"
     }
-  }, selectedUser.type === "venditore" ? "🏪 Venditore" : "👤 Acquirente"), /*#__PURE__*/React.createElement("span", {
+  }, selectedUser.type === "admin" ? "🛡 Amministratore" : selectedUser.type === "segreteria" ? "🗂 Segreteria" : selectedUser.type === "venditore" ? "🏪 Venditore" : "👤 Acquirente"), /*#__PURE__*/React.createElement("span", {
     style: {
       fontSize: ".68rem",
       padding: ".2rem .6rem",
@@ -18019,7 +18046,7 @@ function AdminPanel({
       gap: ".7rem",
       fontSize: ".78rem"
     }
-  }, [["Email", selectedUser.email], ["Telefono", selectedUser.phone || "—"], ["Codice fiscale", selectedUser.taxCode || "—"], ["Aste create", selectedUser.aste], ["Offerte effettuate", selectedUser.offerte], ["Cauzioni attive", selectedUser.cauzioni], ["Indirizzo", selectedUser.indirizzo ? selectedUser.indirizzo + (selectedUser.cap ? " — " + selectedUser.cap : "") + (selectedUser.citta ? " " + selectedUser.citta : "") + (selectedUser.provincia ? " (" + selectedUser.provincia + ")" : "") : null], ["SDI / Codice destinatario", selectedUser.sdi || "0000000"], ["PEC", selectedUser.pec || null]].map(([k, v]) => /*#__PURE__*/React.createElement("div", {
+  }, [["Email", selectedUser.email], ["Telefono", selectedUser.phone || "—"], ["Codice fiscale", selectedUser.taxCode || "—"], ["Aste create", selectedUser.aste], ["Offerte effettuate", selectedUser.offerte], ["Cauzioni attive", selectedUser.cauzioni], ["Indirizzo", selectedUser.indirizzo ? selectedUser.indirizzo + (selectedUser.cap ? " — " + selectedUser.cap : "") + (selectedUser.citta ? " " + selectedUser.citta : "") + (selectedUser.provincia ? " (" + selectedUser.provincia + ")" : "") : null], ["SDI / Codice destinatario", selectedUser.sdi || "—"], ["PEC", selectedUser.pec || null], ["IBAN", selectedUser.iban || "—"]].map(([k, v]) => /*#__PURE__*/React.createElement("div", {
     key: k,
     style: {
       background: "rgba(253,250,246,.04)",
@@ -19961,6 +19988,7 @@ function RichiesteTab() {
   React.useEffect(() => {
     carica();
   }, [carica]);
+  useRinfresco(carica, 15000);
   const rispondi = async (r, stato) => {
     let testo = null;
     if (stato === "risolta" || stato === "respinta") {
@@ -20287,6 +20315,20 @@ function ProfileModal({
     return o;
   });
   const isSocieta = (base.entity_type || "privato") !== "privato";
+  React.useEffect(() => {
+    if (edit) return;
+    const o = {};
+    CAMPI_PROFILO.forEach(c => {
+      o[c.k] = base[c.k] || "";
+    });
+    setF(o);
+  }, [sbProfile, edit]);
+  useRinfresco(async () => {
+    const uid = base.id || user?.id;
+    if (edit || saving || !uid || !window.supabase) return;
+    const { data } = await sbDB.getProfile(uid);
+    if (data && onSaved) onSaved(data);
+  }, 20000);
   const upd = (k, v) => setF(p => ({
     ...p,
     [k]: v
