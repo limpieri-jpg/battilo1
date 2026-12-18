@@ -12543,6 +12543,7 @@ function VerificaAccount({
     carica();
   }, [carica]);
   useRinfresco(carica, 15000);
+  useCanaleProfili(uid, carica);
   if (!uid || !st) return null;
   const cambiaConto = async () => {
     const d = await chiediDialogo({
@@ -12903,6 +12904,27 @@ function useRinfresco(fn, ms) {
     return () => { clearInterval(id); window.removeEventListener("focus", tick); document.removeEventListener("visibilitychange", tick); };
   }, [ms]);
 }
+// Canale in tempo reale sui profili: un canale solo per la tabella profiles, aperto dopo la sessione.
+function useCanaleProfili(uid, fn) {
+  const rif = React.useRef(fn);
+  rif.current = fn;
+  React.useEffect(() => {
+    if (!window.supabase) return;
+    let vivo = true, ch = null, attesa = null;
+    (async () => {
+      const sb = getSB();
+      await sb.auth.getSession();
+      if (!vivo) return;
+      const opz = { event: "*", schema: "public", table: "profiles" };
+      if (uid) opz.filter = "id=eq." + uid;
+      ch = sb.channel("profili:" + (uid || "tutti") + ":" + Math.random().toString(36).slice(2, 8)).on("postgres_changes", opz, () => {
+        clearTimeout(attesa);
+        attesa = setTimeout(() => { if (vivo) rif.current(); }, 300);
+      }).subscribe();
+    })();
+    return () => { vivo = false; clearTimeout(attesa); if (ch) getSB().removeChannel(ch); };
+  }, [uid]);
+}
 function VerificheTab() {
   const [righe, setRighe] = React.useState([]);
   const [obbl, setObbl] = React.useState(null);
@@ -12925,6 +12947,7 @@ function VerificheTab() {
     carica();
   }, [carica]);
   useRinfresco(carica, 15000);
+  useCanaleProfili(null, carica);
   const cambiaObbligo = async () => {
     const nuovo = !obbl;
     const d = await chiediDialogo({
@@ -13915,6 +13938,7 @@ function DocumentiUtenteAdmin({ userId }) {
   }, [userId]);
   React.useEffect(() => { leggiDoc(); }, [leggiDoc]);
   useRinfresco(leggiDoc, 20000);
+  useCanaleProfili(userId, leggiDoc);
   const [lavoro, setLavoro] = React.useState(false);
   const decidiDoc = async (cosa, ok) => {
     let nota = null;
@@ -17366,6 +17390,7 @@ function AdminPanel({
   const [loadingUsers, setLoadingUsers] = React.useState(false);
   const silenziosoU = React.useRef(false);
   useRinfresco(() => { silenziosoU.current = true; setRicaricaU(x => x + 1); }, 20000);
+  useCanaleProfili(null, () => { silenziosoU.current = true; setRicaricaU(x => x + 1); });
 
   // Carica utenti reali da Supabase
   React.useEffect(() => {
@@ -20367,12 +20392,14 @@ function ProfileModal({
     });
     setF(o);
   }, [sbProfile, edit]);
-  useRinfresco(async () => {
+  const rileggiProfilo = async () => {
     const uid = base.id || user?.id;
     if (edit || saving || !uid || !window.supabase) return;
     const { data } = await sbDB.getProfile(uid);
     if (data && onSaved) onSaved(data);
-  }, 20000);
+  };
+  useRinfresco(rileggiProfilo, 20000);
+  useCanaleProfili(base.id || user?.id || null, rileggiProfilo);
   const upd = (k, v) => setF(p => ({
     ...p,
     [k]: v
